@@ -1573,7 +1573,7 @@
       nudgeTable();
     } else if (code === "KeyM") {
       const m = sound.toggleMute();
-      muteBtn.textContent = m ? "🔇 MUTED" : "🔊 SOUND ON";
+      muteBtn.textContent = m ? "SOUND: OFF" : "SOUND: ON";
     } else if (code === "KeyR" || (code === "Enter" && gameOver)) {
       resetGame();
     }
@@ -1639,7 +1639,7 @@
 
   muteBtn.addEventListener("click", () => {
     const m = sound.toggleMute();
-    muteBtn.textContent = m ? "🔇 MUTED" : "🔊 SOUND ON";
+    muteBtn.textContent = m ? "SOUND: OFF" : "SOUND: ON";
   });
 
   newBtn.addEventListener("click", resetGame);

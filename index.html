@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BIG SKY HUNT '78 — Montana Hunting Pinball</title>
+  <title>BIG SKY HUNT '78 — Montana Arcade Pinball</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="arcade-room">
     <div class="cabinet">
-      <!-- Top Backglass / Marquee -->
+      <!-- Top Arcade Backglass & Color DMD -->
       <header class="backglass">
         <div class="marquee-banner">
           <div class="marquee-bolts">
@@ -17,9 +17,9 @@
             <span class="bolt"></span>
           </div>
           <div class="marquee-title-wrap">
-            <div class="marquee-sub">★ BIG SKY AMUSEMENT CO. ★ BOZEMAN, MT ★ EST. 1978 ★</div>
-            <h1 class="marquee-title">BIG SKY HUNT '78</h1>
-            <div class="marquee-tagline">TREASURE STATE OLD-SCHOOL HUNTING PINBALL</div>
+            <div class="marquee-sub">★ BIG SKY PINBALL CO. ★ BOZEMAN, MONTANA ★ DELUXE EDITION ★</div>
+            <h1 class="marquee-title">BIG SKY HUNT</h1>
+            <div class="marquee-tagline">WHITETAIL • BULL ELK • GRIZZLY • 360° LOOP-DE-LOOP</div>
           </div>
           <div class="marquee-bolts">
             <span class="bolt"></span>
@@ -27,7 +27,6 @@
           </div>
         </div>
 
-        <!-- Score Reels / 7-Segment LED Display -->
         <div class="score-board">
           <div class="score-box">
             <div class="score-label">SCORE</div>
@@ -42,21 +41,20 @@
             <div id="ball-display" class="led-digits led-green">1 / 3</div>
           </div>
           <div class="score-box small">
-            <div class="score-label">BONUS</div>
-            <div id="mult-display" class="led-digits led-amber">1X</div>
+            <div class="score-label">MULTIPLIER</div>
+            <div id="mult-display" class="led-digits led-cyan">1X</div>
           </div>
         </div>
 
-        <!-- Status / Callout Ticker -->
-        <div class="callout-bar">
-          <span id="callout-text">PULL PLUNGER (SPACE / ↓) TO START THE HUNT!</span>
+        <div class="dmd-bar">
+          <span id="callout-text">PULL PLUNGER (SPACE / ↓) — SHOOT LEFT RAMP FOR THE 360° LOOP-DE-LOOP!</span>
         </div>
       </header>
 
-      <!-- Main Body: Playfield + Side Cabinet Panel -->
+      <!-- Playfield + Side Mission & Controls Panel -->
       <div class="cabinet-body">
         <div class="playfield-frame">
-          <canvas id="pinball-canvas" width="520" height="820"></canvas>
+          <canvas id="pinball-canvas" width="540" height="860"></canvas>
           <div id="tilt-overlay" class="overlay hidden">
             <div class="overlay-card tilt-card">
               <h2>TILT!</h2>
@@ -65,28 +63,75 @@
           </div>
           <div id="gameover-overlay" class="overlay hidden">
             <div class="overlay-card">
-              <div class="trophy-badge">★ HUNT COMPLETE ★</div>
+              <div class="trophy-badge">★ MONTANA HUNT COMPLETE ★</div>
               <h2>GAME OVER</h2>
               <div class="final-stats">
                 <div><span>FINAL SCORE</span><strong id="final-score">0</strong></div>
-                <div><span>TROPHIES BAGGED</span><strong id="final-trophies">0</strong></div>
+                <div><span>PUZZLES BEATEN</span><strong id="final-trophies">0 / 4</strong></div>
+                <div><span>LOOPS RIDDEN</span><strong id="final-loops">0</strong></div>
                 <div><span>BEST SCORE</span><strong id="final-best">0</strong></div>
               </div>
-              <button id="play-again-btn" class="arcade-btn">INSERT COIN / PLAY AGAIN (ENTER)</button>
+              <button id="play-again-btn" class="arcade-btn">PLAY AGAIN (ENTER)</button>
             </div>
           </div>
         </div>
 
-        <!-- Right Side Wooden Apron / Controls & Legend -->
         <aside class="side-panel">
-          <div class="wood-card">
+          <!-- Interactive Hunting Puzzles -->
+          <div class="arcade-card">
+            <h3>HUNTING PUZZLES TO BEAT</h3>
+            <div class="puzzle-list">
+              <div class="puzzle-item" id="puzzle-deer">
+                <div class="p-head">
+                  <span class="lamp"></span>
+                  <span class="p-title">1. TRACK THE WHITETAIL</span>
+                  <span class="p-status" id="status-deer">0/3</span>
+                </div>
+                <div class="p-desc">Hit glowing W → T → M Deer targets in order!</div>
+                <div class="p-bar"><div class="p-fill" id="fill-deer"></div></div>
+              </div>
+
+              <div class="puzzle-item" id="puzzle-elk">
+                <div class="p-head">
+                  <span class="lamp"></span>
+                  <span class="p-title">2. ELK BUGLE LOOP COMBO</span>
+                  <span class="p-status" id="status-elk">LOOP FIRST</span>
+                </div>
+                <div class="p-desc">Ride the 360° Left Loop, then shoot Right Elk Ramp!</div>
+                <div class="p-bar"><div class="p-fill" id="fill-elk"></div></div>
+              </div>
+
+              <div class="puzzle-item" id="puzzle-bear">
+                <div class="p-head">
+                  <span class="lamp"></span>
+                  <span class="p-title">3. GRIZZLY BOSS SHOWDOWN</span>
+                  <span class="p-status" id="status-bear">0/5 HITS</span>
+                </div>
+                <div class="p-desc">Bash the giant center Grizzly 5x for 3-Ball Multiball!</div>
+                <div class="p-bar"><div class="p-fill" id="fill-bear"></div></div>
+              </div>
+
+              <div class="puzzle-item" id="puzzle-grand">
+                <div class="p-head">
+                  <span class="lamp"></span>
+                  <span class="p-title">4. BIG SKY GRAND SLAM</span>
+                  <span class="p-status" id="status-grand">LOCKED</span>
+                </div>
+                <div class="p-desc">Beat all 3 puzzles for 2X Wizard Mode frenzy!</div>
+                <div class="p-bar"><div class="p-fill" id="fill-grand"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div class="arcade-card">
             <h3>CONTROLS</h3>
             <ul class="controls-list">
               <li><kbd>Z</kbd> / <kbd>←</kbd> / <kbd>L-Shift</kbd> <span>Left Flipper</span></li>
               <li><kbd>/</kbd> / <kbd>→</kbd> / <kbd>R-Shift</kbd> <span>Right Flipper</span></li>
               <li><kbd>SPACE</kbd> / <kbd>↓</kbd> <span>Hold &amp; Release Plunger</span></li>
-              <li><kbd>X</kbd> / <kbd>↑</kbd> <span>Nudge Cabinet</span></li>
-              <li><kbd>M</kbd> <span>Mute / Sound</span></li>
+              <li><kbd>X</kbd> / <kbd>↑</kbd> <span>Nudge Table</span></li>
+              <li><kbd>M</kbd> <span>Sound Toggle</span></li>
               <li><kbd>R</kbd> <span>New Game</span></li>
             </ul>
             <div class="touch-controls">
@@ -100,55 +145,13 @@
             </div>
           </div>
 
-          <div class="wood-card">
-            <h3>MONTANA TROPHY LOG</h3>
-            <div class="trophy-grid">
-              <div class="trophy-item" id="trophy-deer">
-                <span class="lamp"></span>
-                <div>
-                  <div class="t-name">WHITETAIL &amp; MULE DEER</div>
-                  <div class="t-desc">Drop all 3 Deer Targets (Left)</div>
-                </div>
-              </div>
-              <div class="trophy-item" id="trophy-buck">
-                <span class="lamp"></span>
-                <div>
-                  <div class="t-name">6x6 BULL ELK</div>
-                  <div class="t-desc">Drop all 3 Elk Antler Targets (Right)</div>
-                </div>
-              </div>
-              <div class="trophy-item" id="trophy-duck">
-                <span class="lamp"></span>
-                <div>
-                  <div class="t-name">YELLOWSTONE MALLARDS</div>
-                  <div class="t-desc">Light M-O-N-T Top Rollover Lanes</div>
-                </div>
-              </div>
-              <div class="trophy-item" id="trophy-bear">
-                <span class="lamp"></span>
-                <div>
-                  <div class="t-name">BOB MARSHALL GRIZZLY</div>
-                  <div class="t-desc">Rip the Grizzly Trail Spinner</div>
-                </div>
-              </div>
-              <div class="trophy-item" id="trophy-elk">
-                <span class="lamp"></span>
-                <div>
-                  <div class="t-name">BIG SKY MULTIBALL</div>
-                  <div class="t-desc">Bag Any 3 Trophies for 2-Ball Frenzy!</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="wood-card rules-card">
-            <h3>OLD-SCHOOL SCORING</h3>
-            <p>• <strong>Deer, Bear &amp; Campfire Bumpers:</strong> 150–300 pts</p>
-            <p>• <strong>M-O-N-T Top Lanes:</strong> +1X Bonus Multiplier</p>
-            <p>• <strong>Whitetail &amp; Mule Deer Targets (Left):</strong> 500 pts + 2,500 Sweep</p>
-            <p>• <strong>Bull Elk Targets (Right):</strong> 500 pts + 2,500 Sweep</p>
-            <p>• <strong>Montana Cabin Kickout Hole:</strong> 1,500 pts + Skill Bonus</p>
-            <p>• <strong>Extra Ball:</strong> Awarded at 25,000 pts!</p>
+          <!-- Table Guide -->
+          <div class="arcade-card rules-card">
+            <h3>SHOT GUIDE</h3>
+            <p>• <strong>Left Cyan Ramp:</strong> 360° Big Sky Loop-de-Loop + Wireform Return</p>
+            <p>• <strong>Right Amber Ramp:</strong> Yellowstone River Rail + Elk Combo</p>
+            <p>• <strong>Center Grizzly Toy:</strong> Boss Bash Target + Multiball</p>
+            <p>• <strong>M-O-N-T Top Lanes:</strong> Raise Multiplier up to 5X</p>
           </div>
         </aside>
       </div>

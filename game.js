@@ -3,10 +3,10 @@
 
   const canvas = document.getElementById("pinball-canvas");
   const ctx = canvas.getContext("2d");
-  const W = canvas.width;   // 520
-  const H = canvas.height;  // 820
+  const W = canvas.width;   // 540
+  const H = canvas.height;  // 860
 
-  // UI elements
+  // HUD elements
   const scoreEl = document.getElementById("score-display");
   const highScoreEl = document.getElementById("highscore-display");
   const ballEl = document.getElementById("ball-display");
@@ -16,6 +16,7 @@
   const gameOverOverlay = document.getElementById("gameover-overlay");
   const finalScoreEl = document.getElementById("final-score");
   const finalTrophiesEl = document.getElementById("final-trophies");
+  const finalLoopsEl = document.getElementById("final-loops");
   const finalBestEl = document.getElementById("final-best");
   const playAgainBtn = document.getElementById("play-again-btn");
   const muteBtn = document.getElementById("btn-mute");
@@ -24,31 +25,31 @@
   const rightBtn = document.getElementById("btn-right");
   const plungerBtn = document.getElementById("btn-plunger");
 
-  const trophyEls = {
-    deer: document.getElementById("trophy-deer"),
-    buck: document.getElementById("trophy-buck"),
-    duck: document.getElementById("trophy-duck"),
-    bear: document.getElementById("trophy-bear"),
-    elk: document.getElementById("trophy-elk"),
+  // Puzzle HUD elements
+  const puzzleEls = {
+    deer: { card: document.getElementById("puzzle-deer"), status: document.getElementById("status-deer"), fill: document.getElementById("fill-deer") },
+    elk:  { card: document.getElementById("puzzle-elk"),  status: document.getElementById("status-elk"),  fill: document.getElementById("fill-elk") },
+    bear: { card: document.getElementById("puzzle-bear"), status: document.getElementById("status-bear"), fill: document.getElementById("fill-bear") },
+    grand:{ card: document.getElementById("puzzle-grand"),status: document.getElementById("status-grand"),fill: document.getElementById("fill-grand") },
   };
 
   const sound = new window.PinballSound();
 
   // Physics constants
-  const GRAVITY = 0.24;
+  const GRAVITY = 0.235;
   const BALL_R = 10;
   const SUBSTEPS = 8;
   const MAX_SPEED = 24;
-  const SHOOTER_X = 489;
+  const SHOOTER_X = 508;
 
   // Game State
   let score = 0;
-  let highScore = Number(localStorage.getItem("bigsky_pinball_highscore") || 0);
+  let highScore = Number(localStorage.getItem("bigsky_deluxe_highscore") || 0);
   let ballNum = 1;
   let maxBalls = 3;
   let extraBallAwarded = false;
   let multiplier = 1;
-  let trophiesBagged = 0;
+  let loopsRidden = 0;
   let gameOver = false;
   let tilted = false;
   let tiltWarnings = 0;
@@ -57,234 +58,209 @@
   let shakeX = 0;
   let shakeY = 0;
   let ballSaveTimer = 0;
-  let multiballTriggered = false;
   let calloutTimer = 0;
   let frameCount = 0;
 
-  const trophies = {
-    deer: false,
-    buck: false,
-    duck: false,
-    bear: false,
-    elk: false,
+  // 4 Interactive Hunting Puzzles State
+  const puzzles = {
+    deerStep: 0,       // 0 -> W, 1 -> T, 2 -> M, 3 -> beaten!
+    deerBeaten: false,
+    elkComboTimer: 0,  // frames remaining after riding 360° loop
+    elkBeaten: false,
+    bearHits: 0,       // 0..5 hits on center Grizzly Boss
+    bearBeaten: false,
+    grandActive: false,
+    grandTimer: 0,
+    grandBeaten: false,
   };
 
-  // Controls state
-  const input = {
-    left: false,
-    right: false,
-    plunger: false,
-  };
+  const input = { left: false, right: false, plunger: false };
+  const plunger = { charge: 0, charging: false, recoil: 0 };
 
-  // Plunger state
-  const plunger = {
-    charge: 0, // 0..1
-    charging: false,
-    recoil: 0,
-  };
-
-  // Balls array (supports multiball!)
   let balls = [];
-
-  // Visual particles & floating score popups
   const particles = [];
   const popups = [];
 
-  // Playfield Geometry
-  // Build top arch smoothly from left wall (16, 155) to right outer wall (504, 155)
+  // Playfield Walls
   const walls = [];
-
-  function addPolyline(pts, restitution = 0.55, isSlingshot = false, side = null) {
+  function addPolyline(pts, restitution = 0.55) {
     for (let i = 0; i < pts.length - 1; i++) {
       walls.push({
-        x1: pts[i][0],
-        y1: pts[i][1],
-        x2: pts[i + 1][0],
-        y2: pts[i + 1][1],
-        restitution,
-        isSlingshot,
-        side,
-        flash: 0,
+        x1: pts[i][0], y1: pts[i][1],
+        x2: pts[i + 1][0], y2: pts[i + 1][1],
+        restitution, isSlingshot: false, side: null, flash: 0,
       });
     }
   }
 
-  // Outer arch (top)
+  // Smooth Top Arch from (18, 165) to (524, 165)
   const archPts = [];
-  const archCx = 260;
+  const archCx = 271;
   const archCy = 165;
-  const archRx = 244;
+  const archRx = 253;
   const archRy = 148;
-  const archSteps = 28;
-  for (let i = 0; i <= archSteps; i++) {
-    const a = Math.PI + (Math.PI * i) / archSteps;
+  for (let i = 0; i <= 30; i++) {
+    const a = Math.PI + (Math.PI * i) / 30;
     archPts.push([archCx + Math.cos(a) * archRx, archCy + Math.sin(a) * archRy]);
   }
   addPolyline(archPts, 0.45);
 
-  // Left outer wall down to drain
+  // Outer left wall -> lower apron drain
   addPolyline([
-    [16, 165],
-    [16, 650],
-    [142, 742],
-    [142, 830],
+    [18, 165],
+    [18, 665],
+    [152, 764],
+    [152, 870],
   ], 0.5);
 
-  // Right outer wall (shooter lane right boundary)
+  // Outer right wall (shooter lane)
   addPolyline([
-    [504, 165],
-    [504, 800],
-    [470, 800],
+    [524, 165],
+    [524, 830],
+    [490, 830],
   ], 0.45);
 
-  // Shooter lane inner divider wall (separates playfield from shooter lane)
+  // Shooter lane inner wall
   addPolyline([
-    [470, 800],
-    [470, 178],
+    [490, 830],
+    [490, 178],
   ], 0.5);
 
-  // Right lower wall from shooter divider into right drain
+  // Right lower apron -> drain
   addPolyline([
-    [470, 650],
-    [340, 742],
-    [340, 830],
+    [490, 665],
+    [356, 764],
+    [356, 870],
   ], 0.5);
 
-  // Upper-left guide curve to funnel toward spinner & top lanes
+  // Left inlane guide (feeds left flipper)
   addPolyline([
-    [16, 260],
-    [58, 225],
-    [58, 175],
-  ], 0.5);
-
-  // Left inlane guide (feeds left flipper cleanly)
-  addPolyline([
-    [56, 560],
-    [56, 646],
-    [144, 712],
+    [60, 585],
+    [60, 662],
+    [154, 732],
   ], 0.45);
 
-  // Right inlane guide (feeds right flipper cleanly)
+  // Right inlane guide (feeds right flipper)
   addPolyline([
-    [426, 560],
-    [426, 646],
-    [338, 712],
+    [448, 585],
+    [448, 662],
+    [354, 732],
   ], 0.45);
 
-  // Left slingshot triangle
-  const leftSlingPts = [
-    [92, 540],
-    [154, 642],
-    [92, 628],
-    [92, 540],
-  ];
-  // Active kicker face is segment 0: (92,540) -> (154,642)
-  walls.push({ x1: 92, y1: 540, x2: 154, y2: 642, restitution: 1.35, isSlingshot: true, side: "left", flash: 0 });
-  walls.push({ x1: 154, y1: 642, x2: 92, y2: 628, restitution: 0.6, isSlingshot: false, side: null, flash: 0 });
-  walls.push({ x1: 92, y1: 628, x2: 92, y2: 540, restitution: 0.6, isSlingshot: false, side: null, flash: 0 });
+  // Left & Right Neon Slingshots
+  const leftSlingPts = [[98, 560], [164, 662], [98, 646], [98, 560]];
+  walls.push({ x1: 98, y1: 560, x2: 164, y2: 662, restitution: 1.38, isSlingshot: true, side: "left", flash: 0 });
+  walls.push({ x1: 164, y1: 662, x2: 98, y2: 646, restitution: 0.6, isSlingshot: false, side: null, flash: 0 });
+  walls.push({ x1: 98, y1: 646, x2: 98, y2: 560, restitution: 0.6, isSlingshot: false, side: null, flash: 0 });
 
-  // Right slingshot triangle
-  const rightSlingPts = [
-    [390, 540],
-    [328, 642],
-    [390, 628],
-    [390, 540],
-  ];
-  walls.push({ x1: 390, y1: 540, x2: 328, y2: 642, restitution: 1.35, isSlingshot: true, side: "right", flash: 0 });
-  walls.push({ x1: 328, y1: 642, x2: 390, y2: 628, restitution: 0.6, isSlingshot: false, side: null, flash: 0 });
-  walls.push({ x1: 390, y1: 628, x2: 390, y2: 540, restitution: 0.6, isSlingshot: false, side: null, flash: 0 });
+  const rightSlingPts = [[410, 560], [344, 662], [410, 646], [410, 560]];
+  walls.push({ x1: 410, y1: 560, x2: 344, y2: 662, restitution: 1.38, isSlingshot: true, side: "right", flash: 0 });
+  walls.push({ x1: 344, y1: 662, x2: 410, y2: 646, restitution: 0.6, isSlingshot: false, side: null, flash: 0 });
+  walls.push({ x1: 410, y1: 646, x2: 410, y2: 560, restitution: 0.6, isSlingshot: false, side: null, flash: 0 });
 
-  // Top M-O-N-T rollover divider fins (3 fins making 4 lanes)
-  const laneDividersX = [175, 240, 305];
-  laneDividersX.forEach((x) => {
-    walls.push({ x1: x, y1: 72, x2: x, y2: 132, restitution: 0.55, isSlingshot: false, flash: 0 });
+  // Top M-O-N-T Rollover lane divider fins
+  [185, 250, 315].forEach((x) => {
+    walls.push({ x1: x, y1: 60, x2: x, y2: 112, restitution: 0.55, isSlingshot: false, flash: 0 });
   });
 
-  // One-way gate at top of shooter lane: prevents ball re-entering shooter lane from left
-  const oneWayGate = { x: 470, y1: 80, y2: 178 };
+  // One-way gate at top of shooter lane
+  const oneWayGate = { x: 490, y1: 80, y2: 178 };
 
   // Rollover lanes (M-O-N-T)
   const rollovers = [
-    { x: 142, y: 105, r: 16, label: "M", lit: false, cooldown: 0 },
-    { x: 207, y: 105, r: 16, label: "O", lit: false, cooldown: 0 },
-    { x: 272, y: 105, r: 16, label: "N", lit: false, cooldown: 0 },
-    { x: 337, y: 105, r: 16, label: "T", lit: false, cooldown: 0 },
+    { x: 152, y: 88, r: 15, label: "M", lit: false, cooldown: 0 },
+    { x: 217, y: 88, r: 15, label: "O", lit: false, cooldown: 0 },
+    { x: 282, y: 88, r: 15, label: "N", lit: false, cooldown: 0 },
+    { x: 347, y: 88, r: 15, label: "T", lit: false, cooldown: 0 },
   ];
 
-  // 3 Classic Pop Bumpers (Deer, Grizzly Bear, Campfire)
-  const bumpers = [
-    { x: 175, y: 245, r: 28, points: 200, label: "DEER", color: "#e8621c", rim: "#ffd27a", flash: 0, pitch: 0 },
-    { x: 308, y: 245, r: 28, points: 250, label: "BEAR", color: "#6b3e1b", rim: "#f2c15a", flash: 0, pitch: 1 },
-    { x: 241, y: 342, r: 30, points: 300, label: "CAMP", color: "#b8321a", rim: "#ffdf78", flash: 0, pitch: 2 },
-  ];
-
-  // Drop Target Banks
-  // Left Bank: Whitetail & Mule Deer (3 targets)
-  const deerTargets = [
-    { x: 48, y: 330, r: 13, down: false, flash: 0, label: "W" },
-    { x: 48, y: 372, r: 13, down: false, flash: 0, label: "T" },
-    { x: 48, y: 414, r: 13, down: false, flash: 0, label: "M" },
-  ];
-  let deerResetTimer = 0;
-
-  // Right Bank: 6x6 Bull Elk (3 targets)
-  const elkTargets = [
-    { x: 438, y: 330, r: 13, down: false, flash: 0, label: "E" },
-    { x: 438, y: 372, r: 13, down: false, flash: 0, label: "L" },
-    { x: 438, y: 414, r: 13, down: false, flash: 0, label: "K" },
-  ];
-  let elkResetTimer = 0;
-
-  // Grizzly Trail Spinner (upper left lane)
-  const spinner = {
-    x: 92,
-    y: 235,
-    w: 38,
-    angle: 0,
-    angVel: 0,
-    spins: 0,
-  };
-
-  // Montana Log Cabin Kickout Hole (upper right)
-  const kickout = {
-    x: 396,
-    y: 220,
-    r: 16,
-    holdTimer: 0,
-    heldBall: null,
-    cooldown: 0,
+  // Centerpiece Giant 3D Grizzly Boss Bash Toy!
+  const grizzlyBoss = {
+    x: 254,
+    y: 238,
+    r: 44,
     flash: 0,
+    shake: 0,
   };
+
+  // 3 Glossy Neon Pop Bumpers
+  const bumpers = [
+    { x: 155, y: 318, r: 24, points: 250, label: "BUCK", color: "#ff6b1a", rim: "#ffe17d", flash: 0, pitch: 0 },
+    { x: 353, y: 318, r: 24, points: 250, label: "ELK",  color: "#1aa8ff", rim: "#b5f4ff", flash: 0, pitch: 1 },
+    { x: 254, y: 365, r: 26, points: 350, label: "CAMP", color: "#e62e3d", rim: "#ffd27d", flash: 0, pitch: 2 },
+  ];
+
+  // Puzzle 1: Left Whitetail Deer Sequence Targets (W -> T -> M)
+  const deerTargets = [
+    { x: 46, y: 382, r: 14, label: "W", hit: false, flash: 0 },
+    { x: 46, y: 428, r: 14, label: "T", hit: false, flash: 0 },
+    { x: 46, y: 474, r: 14, label: "M", hit: false, flash: 0 },
+  ];
+
+  // Right Bonus Standup Targets (Bighorn / Eagle / River)
+  const rightTargets = [
+    { x: 460, y: 382, r: 13, label: "R", flash: 0 },
+    { x: 460, y: 428, r: 13, label: "A", flash: 0 },
+    { x: 460, y: 474, r: 13, label: "M", flash: 0 },
+  ];
+
+  // 360° BIG SKY LOOP-DE-LOOP RAMP (Left Entrance)
+  // Ball shoots upward into entrance (x=96, y=280), rides the 360° vertical-perspective loop centered at (104, 175, r=54),
+  // then zips down the left chrome wireform rail straight to the left inlane (x=66, y=580)!
+  const leftLoopGate = { x: 96, y: 278, r: 24, flash: 0 };
+  const loopWireExit = [
+    { x: 76, y: 222 },
+    { x: 42, y: 280 },
+    { x: 36, y: 375 },
+    { x: 38, y: 485 },
+    { x: 64, y: 582 },
+  ];
+
+  // Right YELLOWSTONE ELK RAMP (Elevated Chrome Wireform)
+  // Ball shoots upward into entrance (x=414, y=280), climbs up around the upper-right Elk arch,
+  // and glides down the right chrome wireform rail straight to the right inlane (x=442, y=582)!
+  const rightRampGate = { x: 414, y: 278, r: 24, flash: 0 };
+  const rightRampPath = [
+    { x: 414, y: 278 },
+    { x: 428, y: 190 },
+    { x: 446, y: 135 },
+    { x: 472, y: 175 },
+    { x: 472, y: 310 },
+    { x: 472, y: 460 },
+    { x: 444, y: 582 },
+  ];
 
   // Flippers
   const flippers = [
     {
       side: "left",
-      x: 146,
-      y: 726,
-      len: 80,
-      radius: 9,
-      restAngle: 0.46,
-      activeAngle: -0.56,
-      angle: 0.46,
-      prevAngle: 0.46,
+      x: 156,
+      y: 746,
+      len: 84,
+      radius: 9.5,
+      restAngle: 0.45,
+      activeAngle: -0.58,
+      angle: 0.45,
+      prevAngle: 0.45,
       angVel: 0,
     },
     {
       side: "right",
-      x: 336,
-      y: 726,
-      len: 80,
-      radius: 9,
-      restAngle: Math.PI - 0.46,
-      activeAngle: Math.PI + 0.56,
-      angle: Math.PI - 0.46,
-      prevAngle: Math.PI - 0.46,
+      x: 352,
+      y: 746,
+      len: 84,
+      radius: 9.5,
+      restAngle: Math.PI - 0.45,
+      activeAngle: Math.PI + 0.58,
+      angle: Math.PI - 0.45,
+      prevAngle: Math.PI - 0.45,
       angVel: 0,
     },
   ];
 
-  // Offscreen static playfield background artwork for crisp 60fps rendering
+  // =========================================================================
+  // STERN-INSPIRED FULL-COLOR ILLUSTRATED MONTANA PLAYFIELD ARTWORK
+  // =========================================================================
   const bgCanvas = document.createElement("canvas");
   bgCanvas.width = W;
   bgCanvas.height = H;
@@ -293,286 +269,630 @@
   function renderStaticPlayfield() {
     const g = bgCtx;
 
-    // Vintage Montana Pine-Green + Warm Amber Sunburst Wood Playfield
-    const bgGrad = g.createRadialGradient(242, 410, 35, 242, 420, 480);
-    bgGrad.addColorStop(0, "#2f5732");
-    bgGrad.addColorStop(0.55, "#1b3821");
-    bgGrad.addColorStop(1, "#0f1e13");
-    g.fillStyle = bgGrad;
+    // 1. Big Sky Sunset-to-Alpine-Forest vibrant gradient backdrop
+    const skyGrad = g.createLinearGradient(0, 0, 0, H);
+    skyGrad.addColorStop(0.00, "#0b2247"); // Deep Big Sky zenith blue
+    skyGrad.addColorStop(0.18, "#1b4d89"); // Cobalt alpine sky
+    skyGrad.addColorStop(0.32, "#e87e24"); // Montana golden-orange sunset glow
+    skyGrad.addColorStop(0.42, "#ffd15c"); // Bright sunlit horizon
+    skyGrad.addColorStop(0.50, "#1d6338"); // Lush emerald valley
+    skyGrad.addColorStop(0.75, "#11402a"); // Deep pine timber
+    skyGrad.addColorStop(1.00, "#0d1a24"); // Apron shadow
+    g.fillStyle = skyGrad;
     g.fillRect(0, 0, W, H);
 
-    // Subtle vintage sunburst rays from center
+    // 2. Radiant arcade sunburst rays behind the mountains & Grizzly
     g.save();
-    g.translate(242, 460);
-    for (let i = 0; i < 16; i++) {
-      g.rotate(Math.PI / 8);
-      g.fillStyle = i % 2 === 0 ? "rgba(255, 214, 128, 0.035)" : "rgba(0,0,0,0.03)";
+    g.translate(254, 340);
+    for (let i = 0; i < 24; i++) {
+      g.rotate(Math.PI / 12);
+      g.fillStyle = i % 2 === 0 ? "rgba(255, 240, 170, 0.08)" : "rgba(10, 30, 60, 0.05)";
       g.beginPath();
       g.moveTo(0, 0);
-      g.lineTo(-24, -480);
-      g.lineTo(24, -480);
+      g.lineTo(-28, -460);
+      g.lineTo(28, -460);
       g.closePath();
       g.fill();
     }
     g.restore();
 
-    // Distant Montana Rockies / Bitterroot Mountain Range silhouette
-    g.save();
-    g.fillStyle = "rgba(18, 34, 24, 0.65)";
+    // 3. Dramatic layered Glacier / Bitterroot snow-capped mountain range
+    // Back purple-blue peaks
+    g.fillStyle = "#2b3b66";
     g.beginPath();
-    g.moveTo(20, 465);
-    g.lineTo(75, 395);
-    g.lineTo(125, 435);
-    g.lineTo(195, 358);
-    g.lineTo(255, 418);
-    g.lineTo(318, 366);
-    g.lineTo(385, 425);
-    g.lineTo(445, 388);
-    g.lineTo(468, 465);
+    g.moveTo(18, 440);
+    g.lineTo(80, 315);
+    g.lineTo(148, 370);
+    g.lineTo(235, 285);
+    g.lineTo(310, 355);
+    g.lineTo(395, 295);
+    g.lineTo(488, 380);
+    g.lineTo(488, 450);
     g.closePath();
     g.fill();
 
-    // Snow caps
-    g.fillStyle = "rgba(244, 228, 193, 0.22)";
-    const peaks = [
-      [195, 358, 175, 382, 214, 382],
-      [318, 366, 298, 389, 336, 389],
-      [75, 395, 62, 412, 88, 412],
-    ];
-    peaks.forEach(([px, py, lx, ly, rx, ry]) => {
+    // Front rich slate-indigo mountains with sunlit snow facets
+    g.fillStyle = "#1c2c4a";
+    g.beginPath();
+    g.moveTo(18, 465);
+    g.lineTo(98, 345);
+    g.lineTo(168, 405);
+    g.lineTo(254, 325);
+    g.lineTo(335, 398);
+    g.lineTo(418, 338);
+    g.lineTo(490, 465);
+    g.closePath();
+    g.fill();
+
+    // Snow caps (bright crisp white-gold sunlit side + ice-blue shadow side)
+    const drawSnowCap = (px, py, w, h) => {
+      g.fillStyle = "#fff4d9";
       g.beginPath();
       g.moveTo(px, py);
-      g.lineTo(lx, ly);
-      g.lineTo(px, ly - 5);
-      g.lineTo(rx, ry);
+      g.lineTo(px + w * 0.5, py + h);
+      g.lineTo(px, py + h * 0.72);
       g.closePath();
       g.fill();
-    });
+      g.fillStyle = "#a8d8f0";
+      g.beginPath();
+      g.moveTo(px, py);
+      g.lineTo(px - w * 0.5, py + h);
+      g.lineTo(px, py + h * 0.72);
+      g.closePath();
+      g.fill();
+    };
+    drawSnowCap(98, 345, 58, 42);
+    drawSnowCap(254, 325, 72, 48);
+    drawSnowCap(418, 338, 60, 44);
+
+    // 4. Winding Turquoise Yellowstone River flowing through center valley!
+    g.save();
+    g.beginPath();
+    g.moveTo(254, 425);
+    g.bezierCurveTo(180, 470, 340, 520, 254, 600);
+    g.bezierCurveTo(195, 650, 280, 700, 254, 755);
+    g.lineWidth = 54;
+    g.strokeStyle = "rgba(255, 224, 140, 0.35)"; // sandy riverbank glow
+    g.stroke();
+    g.lineWidth = 40;
+    const riverGrad = g.createLinearGradient(180, 420, 320, 740);
+    riverGrad.addColorStop(0, "#1ee3ff");
+    riverGrad.addColorStop(0.5, "#0ea5e9");
+    riverGrad.addColorStop(1, "#0369a1");
+    g.strokeStyle = riverGrad;
+    g.stroke();
+    // White-water river shimmer streaks
+    g.lineWidth = 3;
+    g.strokeStyle = "rgba(255,255,255,0.45)";
+    g.setLineDash([14, 18]);
+    g.stroke();
     g.restore();
 
-    // Stylized Montana State Outline in center playfield
+    // 5. Lush Autumn Golden Aspen & Pine Tree Clusters along left/right ridges
+    const drawTree = (x, y, s, color) => {
+      g.save();
+      g.translate(x, y);
+      g.scale(s, s);
+      g.fillStyle = color;
+      for (let i = 0; i < 3; i++) {
+        g.beginPath();
+        g.moveTo(0, -34 + i * 10);
+        g.lineTo(-14 - i * 4, -14 + i * 11);
+        g.lineTo(14 + i * 4, -14 + i * 11);
+        g.closePath();
+        g.fill();
+      }
+      g.restore();
+    };
+    drawTree(45, 535, 1.1, "#134e2a");
+    drawTree(74, 520, 0.9, "#e69d1e"); // golden Montana aspen
+    drawTree(462, 535, 1.1, "#134e2a");
+    drawTree(434, 520, 0.9, "#e69d1e");
+
+    // 6. Bold Illustrated Center Playfield Crest: "MONTANA BIG SKY HUNT"
     g.save();
-    g.translate(152, 462);
-    g.scale(1.05, 1.05);
-    g.fillStyle = "rgba(212, 166, 74, 0.14)";
-    g.strokeStyle = "rgba(240, 200, 110, 0.45)";
-    g.lineWidth = 2.5;
+    g.translate(254, 530);
+    // Shield / Montana State Badge
+    const badgeGrad = g.createLinearGradient(-95, -55, 95, 55);
+    badgeGrad.addColorStop(0, "#1c3d70");
+    badgeGrad.addColorStop(0.5, "#0d1f3d");
+    badgeGrad.addColorStop(1, "#3b170e");
+    g.fillStyle = badgeGrad;
+    g.strokeStyle = "#ffd15c";
+    g.lineWidth = 3.5;
     g.beginPath();
-    g.moveTo(12, 8);
-    g.lineTo(165, 12);
-    g.lineTo(162, 92);
-    g.lineTo(52, 90);
-    g.lineTo(48, 82);
-    g.lineTo(36, 86);
-    g.lineTo(25, 74);
-    g.lineTo(14, 66);
-    g.lineTo(18, 52);
-    g.lineTo(6, 38);
-    g.lineTo(12, 22);
+    g.moveTo(-88, -44);
+    g.lineTo(90, -40);
+    g.lineTo(86, 42);
+    g.lineTo(-34, 40);
+    g.lineTo(-56, 48);
+    g.lineTo(-82, 26);
+    g.lineTo(-94, -4);
     g.closePath();
     g.fill();
     g.stroke();
 
-    // "MONTANA" & "BIG SKY COUNTRY" vintage badge text inside state
-    g.fillStyle = "rgba(248, 225, 170, 0.65)";
-    g.font = "bold 17px Georgia, serif";
+    // Inner bright title art
+    g.fillStyle = "#2ae8ff";
+    g.font = "900 10px 'Trebuchet MS', sans-serif";
     g.textAlign = "center";
-    g.fillText("MONTANA", 92, 48);
-    g.font = "bold 9px 'Trebuchet MS', sans-serif";
-    g.fillStyle = "rgba(232, 148, 58, 0.8)";
-    g.fillText("★ BIG SKY HUNT '78 ★", 92, 65);
-    g.fillStyle = "rgba(214, 232, 200, 0.45)";
-    g.font = "bold 8px 'Trebuchet MS', sans-serif";
-    g.fillText("TREASURE STATE", 92, 79);
+    g.fillText("★ TREASURE STATE ★", 2, -23);
+    g.fillStyle = "#ffe58a";
+    g.font = "900 22px Impact, 'Arial Black', sans-serif";
+    g.fillText("MONTANA", 2, 2);
+    g.fillStyle = "#ff6b1a";
+    g.font = "900 12px 'Trebuchet MS', sans-serif";
+    g.fillText("BIG SKY HUNT", 2, 20);
     g.restore();
 
-    // Vintage Wildlife Silhouettes on the Playfield
-    // 1) Whitetail Deer Buck silhouette (left mid)
-    drawDeerSilhouette(g, 116, 442, 0.72, "rgba(244, 212, 145, 0.28)");
-    // 2) Grizzly Bear silhouette (center-upper under bumpers)
-    drawBearSilhouette(g, 241, 412, 0.75, "rgba(244, 212, 145, 0.24)");
-    // 3) Bull Elk silhouette (right mid)
-    drawElkSilhouette(g, 376, 442, 0.72, "rgba(244, 212, 145, 0.28)");
+    // 7. Illustrated Full-Color Wildlife Portrait Medallions on the Playfield!
+    drawDeerPortrait(g, 134, 466);
+    drawElkPortrait(g, 376, 466);
 
-    // Pine trees bordering lower corners
-    drawPineTree(g, 36, 515, 1.0);
-    drawPineTree(g, 446, 515, 1.0);
-
-    // Painted playfield labels
+    // 8. Stern-Style Bold Red & Gold Lower Apron
     g.save();
-    g.textAlign = "center";
-    g.font = "bold 10px 'Trebuchet MS', sans-serif";
-    g.fillStyle = "rgba(255, 222, 150, 0.75)";
-    g.fillText("DEER", 48, 308);
-    g.fillText("ELK", 438, 308);
-    g.fillText("GRIZZLY", 92, 206);
-    g.fillText("TRAIL", 92, 217);
-    g.fillText("CABIN", 396, 192);
-    g.fillText("1500", 396, 250);
+    const apronGrad = g.createLinearGradient(0, 740, 0, H);
+    apronGrad.addColorStop(0, "#d92b1c");
+    apronGrad.addColorStop(0.5, "#9c160e");
+    apronGrad.addColorStop(1, "#4a0905");
+    // Left apron wing
+    g.fillStyle = apronGrad;
+    g.beginPath();
+    g.moveTo(0, 680);
+    g.lineTo(152, 764);
+    g.lineTo(152, H);
+    g.lineTo(0, H);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "#ffd15c";
+    g.lineWidth = 3;
+    g.stroke();
+
+    // Right apron wing
+    g.beginPath();
+    g.moveTo(490, 680);
+    g.lineTo(356, 764);
+    g.lineTo(356, H);
+    g.lineTo(490, H);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Apron graphic decals
+    g.fillStyle = "#ffe8a3";
+    g.font = "900 11px Impact, sans-serif";
+    g.textAlign = "left";
+    g.fillText("BIG SKY", 14, 795);
+    g.fillStyle = "#2ae8ff";
+    g.font = "bold 9px 'Trebuchet MS', sans-serif";
+    g.fillText("BOZEMAN, MT", 14, 810);
+
+    g.fillStyle = "#ffe8a3";
+    g.font = "900 11px Impact, sans-serif";
+    g.textAlign = "right";
+    g.fillText("DELUXE", 476, 795);
+    g.fillStyle = "#ffae2b";
+    g.font = "bold 9px 'Trebuchet MS', sans-serif";
+    g.fillText("360° LOOP", 476, 810);
     g.restore();
 
-    // Shooter lane wooden plank backing
-    g.fillStyle = "#2b190d";
-    g.fillRect(470, 165, 34, 635);
-    g.strokeStyle = "#8c6623";
-    g.lineWidth = 2;
-    g.strokeRect(471, 178, 32, 622);
-
-    // Shooter lane distance ticks
-    g.strokeStyle = "rgba(212, 166, 74, 0.35)";
+    // 9. Shooter Lane metallic track
+    const laneGrad = g.createLinearGradient(490, 0, 524, 0);
+    laneGrad.addColorStop(0, "#121a28");
+    laneGrad.addColorStop(0.5, "#23314a");
+    laneGrad.addColorStop(1, "#101622");
+    g.fillStyle = laneGrad;
+    g.fillRect(490, 178, 34, 652);
+    g.strokeStyle = "#5c759e";
     g.lineWidth = 1;
-    for (let y = 240; y < 740; y += 35) {
+    for (let y = 230; y < 770; y += 32) {
       g.beginPath();
-      g.moveTo(476, y);
-      g.lineTo(498, y);
+      g.moveTo(495, y);
+      g.lineTo(519, y);
       g.stroke();
     }
   }
 
-  function drawDeerSilhouette(g, x, y, scale, color) {
+  // Full-color illustrated Whitetail Buck Medallion
+  function drawDeerPortrait(g, x, y) {
     g.save();
     g.translate(x, y);
-    g.scale(scale, scale);
-    g.fillStyle = color;
-    // Body
+    // Medallion circle
+    const grad = g.createRadialGradient(-6, -6, 4, 0, 0, 32);
+    grad.addColorStop(0, "#47a84a");
+    grad.addColorStop(1, "#113d1c");
+    g.fillStyle = grad;
     g.beginPath();
-    g.ellipse(0, 8, 22, 10, 0, 0, Math.PI * 2);
+    g.arc(0, 0, 32, 0, Math.PI * 2);
     g.fill();
-    // Neck & head
-    g.beginPath();
-    g.moveTo(12, 2);
-    g.lineTo(22, -16);
-    g.lineTo(32, -14);
-    g.lineTo(28, -8);
-    g.lineTo(20, 6);
-    g.closePath();
-    g.fill();
-    // Legs
-    g.fillRect(-16, 14, 4, 18);
-    g.fillRect(-8, 14, 4, 18);
-    g.fillRect(8, 14, 4, 18);
-    g.fillRect(15, 14, 4, 18);
-    // Antlers
-    g.strokeStyle = color;
-    g.lineWidth = 2.5;
-    g.beginPath();
-    g.moveTo(22, -16);
-    g.lineTo(15, -30);
-    g.lineTo(22, -36);
-    g.moveTo(18, -24);
-    g.lineTo(26, -29);
-    g.moveTo(24, -16);
-    g.lineTo(28, -29);
+    g.lineWidth = 3;
+    g.strokeStyle = "#ffd15c";
     g.stroke();
-    g.restore();
-  }
 
-  function drawBearSilhouette(g, x, y, scale, color) {
-    g.save();
-    g.translate(x, y);
-    g.scale(scale, scale);
-    g.fillStyle = color;
-    // Grizzly hump & body
+    // Antlers (bright ivory)
+    g.strokeStyle = "#fff1c7";
+    g.lineWidth = 3;
+    g.lineCap = "round";
     g.beginPath();
-    g.ellipse(0, 6, 26, 14, 0, 0, Math.PI * 2);
-    g.fill();
-    g.beginPath();
-    g.arc(-8, -4, 10, 0, Math.PI * 2);
-    g.fill();
-    // Head & snout
-    g.beginPath();
-    g.arc(-24, 0, 9, 0, Math.PI * 2);
-    g.fill();
-    g.beginPath();
-    g.ellipse(-32, 3, 6, 4, 0, 0, Math.PI * 2);
-    g.fill();
+    g.moveTo(-6, -8); g.quadraticCurveTo(-20, -18, -14, -27);
+    g.moveTo(-14, -18); g.lineTo(-9, -25);
+    g.moveTo(6, -8); g.quadraticCurveTo(20, -18, 14, -27);
+    g.moveTo(14, -18); g.lineTo(9, -25);
+    g.stroke();
+
     // Ears
+    g.fillStyle = "#c9833a";
+    g.beginPath(); g.ellipse(-14, -6, 6, 3, -0.4, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(14, -6, 6, 3, 0.4, 0, Math.PI * 2); g.fill();
+
+    // Deer face
+    g.fillStyle = "#d98f43";
     g.beginPath();
-    g.arc(-21, -8, 3, 0, Math.PI * 2);
+    g.ellipse(0, 3, 12, 15, 0, 0, Math.PI * 2);
     g.fill();
-    // Legs
-    g.fillRect(-20, 14, 7, 14);
-    g.fillRect(-8, 15, 7, 13);
-    g.fillRect(8, 14, 7, 14);
-    g.fillRect(18, 14, 7, 14);
+    // White throat & muzzle
+    g.fillStyle = "#fff4dc";
+    g.beginPath();
+    g.ellipse(0, 10, 7, 6, 0, 0, Math.PI * 2);
+    g.fill();
+    // Eyes & black nose
+    g.fillStyle = "#140b05";
+    g.beginPath(); g.arc(-5, -1, 2.1, 0, Math.PI * 2); g.arc(5, -1, 2.1, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(0, 9, 4, 2.6, 0, 0, Math.PI * 2); g.fill();
+
+    // Label banner
+    g.fillStyle = "#0e1a24";
+    g.fillRect(-26, 20, 52, 12);
+    g.strokeStyle = "#ffd15c";
+    g.lineWidth = 1.5;
+    g.strokeRect(-26, 20, 52, 12);
+    g.fillStyle = "#ffe89e";
+    g.font = "900 8px 'Trebuchet MS', sans-serif";
+    g.textAlign = "center";
+    g.fillText("WHITETAIL", 0, 29);
     g.restore();
   }
 
-  function drawElkSilhouette(g, x, y, scale, color) {
+  // Full-color illustrated 6x6 Bull Elk Medallion
+  function drawElkPortrait(g, x, y) {
     g.save();
     g.translate(x, y);
-    g.scale(-scale, scale); // face left toward center
-    g.fillStyle = color;
+    const grad = g.createRadialGradient(-6, -6, 4, 0, 0, 32);
+    grad.addColorStop(0, "#f59e0b");
+    grad.addColorStop(1, "#7c2d12");
+    g.fillStyle = grad;
     g.beginPath();
-    g.ellipse(0, 8, 25, 11, 0, 0, Math.PI * 2);
+    g.arc(0, 0, 32, 0, Math.PI * 2);
     g.fill();
-    g.beginPath();
-    g.moveTo(14, 0);
-    g.lineTo(24, -18);
-    g.lineTo(35, -15);
-    g.lineTo(31, -8);
-    g.lineTo(22, 8);
-    g.closePath();
-    g.fill();
-    g.fillRect(-18, 15, 4, 19);
-    g.fillRect(-9, 15, 4, 19);
-    g.fillRect(9, 15, 4, 19);
-    g.fillRect(17, 15, 4, 19);
-    // Big 6x6 rack swept back
-    g.strokeStyle = color;
-    g.lineWidth = 2.6;
-    g.beginPath();
-    g.moveTo(23, -17);
-    g.quadraticCurveTo(10, -34, -8, -32);
-    g.moveTo(17, -26);
-    g.lineTo(19, -37);
-    g.moveTo(10, -30);
-    g.lineTo(8, -41);
-    g.moveTo(2, -32);
-    g.lineTo(-2, -41);
+    g.lineWidth = 3;
+    g.strokeStyle = "#ffd15c";
     g.stroke();
+
+    // Giant 6x6 swept antlers
+    g.strokeStyle = "#fff5d6";
+    g.lineWidth = 2.8;
+    g.lineCap = "round";
+    g.beginPath();
+    g.moveTo(-5, -8); g.quadraticCurveTo(-24, -14, -22, -28);
+    g.moveTo(-14, -14); g.lineTo(-14, -24);
+    g.moveTo(-20, -20); g.lineTo(-15, -28);
+    g.moveTo(5, -8); g.quadraticCurveTo(24, -14, 22, -28);
+    g.moveTo(14, -14); g.lineTo(14, -24);
+    g.moveTo(20, -20); g.lineTo(15, -28);
+    g.stroke();
+
+    // Dark shaggy elk mane
+    g.fillStyle = "#4a2511";
+    g.beginPath();
+    g.ellipse(0, 12, 16, 12, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // Tan elk face
+    g.fillStyle = "#c88d55";
+    g.beginPath();
+    g.ellipse(0, 2, 11, 14, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // Eyes & nose
+    g.fillStyle = "#140b05";
+    g.beginPath(); g.arc(-4.5, -1, 2, 0, Math.PI * 2); g.arc(4.5, -1, 2, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(0, 9, 4.5, 2.8, 0, 0, Math.PI * 2); g.fill();
+
+    g.fillStyle = "#0e1a24";
+    g.fillRect(-26, 20, 52, 12);
+    g.strokeStyle = "#ffd15c";
+    g.lineWidth = 1.5;
+    g.strokeRect(-26, 20, 52, 12);
+    g.fillStyle = "#ffe89e";
+    g.font = "900 8px 'Trebuchet MS', sans-serif";
+    g.textAlign = "center";
+    g.fillText("BULL ELK", 0, 29);
     g.restore();
   }
 
-  function drawPineTree(g, x, y, s) {
-    g.save();
-    g.translate(x, y);
-    g.scale(s, s);
-    g.fillStyle = "rgba(12, 26, 15, 0.85)";
-    for (let i = 0; i < 3; i++) {
-      const top = -32 + i * 11;
-      const w = 9 + i * 5;
-      g.beginPath();
-      g.moveTo(0, top);
-      g.lineTo(-w, top + 16);
-      g.lineTo(w, top + 16);
-      g.closePath();
-      g.fill();
+  // Draw the Giant Centerpiece 3D Grizzly Bear Bash Toy!
+  function drawGrizzlyBoss() {
+    const b = grizzlyBoss;
+    const hitShake = b.shake > 0 ? (Math.random() - 0.5) * 7 : 0;
+    const lit = b.flash > 0;
+    const defeated = puzzles.bearBeaten;
+
+    ctx.save();
+    ctx.translate(b.x + hitShake, b.y);
+
+    // 5-segment Glowing Boss Health/Bash Ring around the Grizzly
+    const segs = 5;
+    for (let i = 0; i < segs; i++) {
+      const a0 = -Math.PI * 0.85 + (i * Math.PI * 1.7) / segs;
+      const a1 = a0 + (Math.PI * 1.7) / segs - 0.08;
+      ctx.beginPath();
+      ctx.arc(0, 0, b.r + 7, a0, a1);
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      if (i < puzzles.bearHits) {
+        ctx.strokeStyle = defeated ? "#3df57a" : "#ff3b30";
+        ctx.shadowColor = defeated ? "#3df57a" : "#ff3b30";
+        ctx.shadowBlur = 10;
+      } else {
+        ctx.strokeStyle = "rgba(255, 220, 140, 0.25)";
+        ctx.shadowBlur = 0;
+      }
+      ctx.stroke();
     }
-    g.fillStyle = "rgba(72, 42, 20, 0.8)";
-    g.fillRect(-2.5, 6, 5, 10);
-    g.restore();
+    ctx.shadowBlur = 0;
+
+    // Shadow under toy
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.beginPath();
+    ctx.arc(4, 7, b.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Base armored shield
+    const shieldGrad = ctx.createRadialGradient(-10, -12, 6, 0, 0, b.r);
+    shieldGrad.addColorStop(0, lit ? "#ff944d" : "#8a4b1f");
+    shieldGrad.addColorStop(0.65, lit ? "#d9381e" : "#542a10");
+    shieldGrad.addColorStop(1, "#261206");
+    ctx.fillStyle = shieldGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = lit ? "#fff5b8" : "#f5b942";
+    ctx.stroke();
+
+    // Round Bear Ears
+    ctx.fillStyle = "#5c2e12";
+    ctx.strokeStyle = "#2b1306";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(-26, -24, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(26, -24, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#a35e30";
+    ctx.beginPath(); ctx.arc(-26, -24, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(26, -24, 5.5, 0, Math.PI * 2); ctx.fill();
+
+    // Grizzly Head Fur
+    const furGrad = gRadial(ctx, -6, -10, 4, 0, 0, 34, "#a8622e", "#4d250d");
+    ctx.fillStyle = furGrad;
+    ctx.beginPath();
+    ctx.arc(0, -2, 33, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tan Snout
+    ctx.fillStyle = "#e0b07b";
+    ctx.beginPath();
+    ctx.ellipse(0, 9, 17, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Roaring Mouth + Sharp Fangs
+    ctx.fillStyle = "#59090d";
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 11, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(-7, 9); ctx.lineTo(-4.5, 16); ctx.lineTo(-2, 9);
+    ctx.moveTo(7, 9); ctx.lineTo(4.5, 16); ctx.lineTo(2, 9);
+    ctx.fill();
+
+    // Black Nose
+    ctx.fillStyle = "#120905";
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 7.5, 4.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(-2, 2.5, 2.5, 1.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing Fierce Eyes (flare bright neon red when hit!)
+    const eyeColor = lit ? "#ff2a2a" : (defeated ? "#3df57a" : "#ffae2b");
+    ctx.fillStyle = eyeColor;
+    ctx.shadowColor = eyeColor;
+    ctx.shadowBlur = lit ? 16 : 8;
+    ctx.beginPath();
+    ctx.arc(-12, -8, 4.2, 0, Math.PI * 2);
+    ctx.arc(12, -8, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Angry Eyebrows
+    ctx.strokeStyle = "#210e04";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-19, -15); ctx.lineTo(-7, -11);
+    ctx.moveTo(19, -15); ctx.lineTo(7, -11);
+    ctx.stroke();
+
+    // Bottom Collar Plate ("GRIZZLY BOSS")
+    ctx.fillStyle = "#b81d13";
+    ctx.strokeStyle = "#ffd15c";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-34, 24, 68, 15, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fff4c2";
+    ctx.font = "900 8.5px 'Trebuchet MS', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(defeated ? "GRIZZLY BEATEN" : `GRIZZLY ${puzzles.bearHits}/5`, 0, 34.5);
+
+    ctx.restore();
   }
 
-  // Helpers
-  function setCallout(text, duration = 180) {
+  function gRadial(c, x0, y0, r0, x1, y1, r1, c0, c1) {
+    const gr = c.createRadialGradient(x0, y0, r0, x1, y1, r1);
+    gr.addColorStop(0, c0);
+    gr.addColorStop(1, c1);
+    return gr;
+  }
+
+  // Draw Elevated Chrome Double-Wireform Habitrails & the 360° BIG SKY LOOP-DE-LOOP!
+  function drawChromeWireforms() {
+    const drawDoubleRail = (pts, glowColor) => {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // Cast drop shadow onto playfield below
+      ctx.beginPath();
+      pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x + 8, p.y + 10) : ctx.lineTo(p.x + 8, p.y + 10)));
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.lineWidth = 18;
+      ctx.stroke();
+
+      // Translucent neon acrylic ramp bed
+      ctx.beginPath();
+      pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.strokeStyle = glowColor;
+      ctx.lineWidth = 16;
+      ctx.stroke();
+
+      // Outer chrome steel rails (parallel double-wire look)
+      ctx.strokeStyle = "#d9e4f5";
+      ctx.lineWidth = 18;
+      ctx.stroke();
+      ctx.strokeStyle = "#182436";
+      ctx.lineWidth = 12;
+      ctx.stroke();
+      ctx.strokeStyle = glowColor;
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.65)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    // Left Wireform return rail from the 360° Loop-de-Loop
+    drawDoubleRail(loopWireExit, "rgba(42, 232, 255, 0.32)");
+
+    // Right Yellowstone Elk Wireform Ramp
+    drawDoubleRail(rightRampPath, "rgba(255, 174, 43, 0.34)");
+
+    // THE 360° BIG SKY LOOP-DE-LOOP RING (Upper-Left Centerpiece!)
+    const lcx = 106;
+    const lcy = 172;
+    const lr = 54;
+    ctx.save();
+    // Cast shadow
+    ctx.beginPath();
+    ctx.arc(lcx + 8, lcy + 10, lr, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.lineWidth = 18;
+    ctx.stroke();
+
+    // Glowing cyan corkscrew track ring
+    const loopPulse = 0.55 + 0.45 * Math.sin(frameCount * 0.12);
+    ctx.beginPath();
+    ctx.arc(lcx, lcy, lr, 0, Math.PI * 2);
+    ctx.strokeStyle = "#dce8fa";
+    ctx.lineWidth = 18;
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(14, 165, 233, ${0.4 + loopPulse * 0.35})`;
+    ctx.lineWidth = 12;
+    ctx.stroke();
+    // Inner chrome highlight
+    ctx.beginPath();
+    ctx.arc(lcx, lcy, lr - 7, 0, Math.PI * 2);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(lcx, lcy, lr + 7, 0, Math.PI * 2);
+    ctx.strokeStyle = "#b8d4f5";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // "360° LOOP" neon badge at center of loop
+    ctx.fillStyle = "rgba(8, 18, 34, 0.85)";
+    ctx.beginPath();
+    ctx.arc(lcx, lcy, 27, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#2ae8ff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#2ae8ff";
+    ctx.font = "900 11px Impact, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("360°", lcx, lcy - 2);
+    ctx.fillStyle = "#ffe89e";
+    ctx.font = "900 9px 'Trebuchet MS', sans-serif";
+    ctx.fillText("BIG SKY", lcx, lcy + 9);
+    ctx.fillText("LOOP", lcx, lcy + 19);
+    ctx.restore();
+  }
+
+  // Draw Blinking Arcade Chevron Shot Arrows on Playfield
+  function drawChevronLane(x, y, angle, color, active) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    for (let i = 0; i < 3; i++) {
+      const phase = (Math.floor(frameCount / 10) + i) % 3 === 0;
+      const lit = active && phase;
+      const cy = i * 16 - 16;
+      ctx.beginPath();
+      ctx.moveTo(0, cy - 8);
+      ctx.lineTo(11, cy + 5);
+      ctx.lineTo(0, cy + 1);
+      ctx.lineTo(-11, cy + 5);
+      ctx.closePath();
+      ctx.fillStyle = lit ? color : "rgba(15, 25, 40, 0.7)";
+      if (lit) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 12;
+      }
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // GAME LOGIC & PUZZLES
+  // =========================================================================
+  function setCallout(text, duration = 200) {
     calloutEl.textContent = text;
     calloutTimer = duration;
   }
 
-  function addScore(pts, x, y, color = "#ffd966") {
-    const gained = Math.round(pts * multiplier);
+  function addScore(pts, x, y, color = "#ffe680") {
+    const wizardMult = puzzles.grandActive ? 2 : 1;
+    const gained = Math.round(pts * multiplier * wizardMult);
     score += gained;
     if (score > highScore) {
       highScore = score;
-      localStorage.setItem("bigsky_pinball_highscore", String(highScore));
+      localStorage.setItem("bigsky_deluxe_highscore", String(highScore));
     }
-    if (!extraBallAwarded && score >= 25000) {
+    if (!extraBallAwarded && score >= 35000) {
       extraBallAwarded = true;
       maxBalls += 1;
       sound.fanfare();
-      setCallout("★ 25,000 PTS! EXTRA BALL AWARDED! ★", 260);
-      spawnPopup(242, 300, "EXTRA BALL!", "#45e06f");
+      setCallout("★ 35,000 PTS! EXTRA BALL AWARDED! ★", 260);
+      spawnPopup(254, 340, "EXTRA BALL!", "#3df57a");
     }
     if (x !== undefined && y !== undefined) {
       spawnPopup(x, y, "+" + gained, color);
@@ -581,90 +901,124 @@
   }
 
   function spawnPopup(x, y, text, color = "#ffe680") {
-    popups.push({ x, y, text, color, vy: -1.1, life: 48, maxLife: 48 });
+    popups.push({ x, y, text, color, vy: -1.15, life: 52, maxLife: 52 });
   }
 
-  function spawnSparks(x, y, color = "#ffbe3b", count = 10) {
+  function spawnSparks(x, y, color = "#ffbe3b", count = 12) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      const sp = 1.5 + Math.random() * 4.2;
+      const sp = 1.6 + Math.random() * 4.6;
       particles.push({
-        x,
-        y,
+        x, y,
         vx: Math.cos(a) * sp,
         vy: Math.sin(a) * sp,
         life: 16 + Math.random() * 14,
         maxLife: 30,
         color,
-        r: 1.5 + Math.random() * 2.2,
+        r: 1.6 + Math.random() * 2.4,
       });
     }
+  }
+
+  function checkGrandSlam() {
+    if (puzzles.grandBeaten) return;
+    if (puzzles.deerBeaten && puzzles.elkBeaten && puzzles.bearBeaten) {
+      puzzles.grandBeaten = true;
+      puzzles.grandActive = true;
+      puzzles.grandTimer = 1500; // 25 seconds of 2X Wizard Mode!
+      sound.fanfare();
+      setCallout("★ BIG SKY GRAND SLAM! 2X WIZARD MODE FOR 25s! ★", 360);
+      spawnPopup(254, 320, "GRAND SLAM 2X!", "#2ae8ff");
+      spawnExtraBall(254, 310);
+      updateHUD();
+    }
+  }
+
+  function spawnExtraBall(x, y) {
+    balls.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 6,
+      vy: 4 + Math.random() * 2,
+      inShooter: false,
+      launched: true,
+      mode: "playfield", // "playfield" | "loop" | "rightRamp"
+      railT: 0,
+      scale: 1,
+      trail: [],
+    });
+  }
+
+  function countPuzzlesBeaten() {
+    return [puzzles.deerBeaten, puzzles.elkBeaten, puzzles.bearBeaten, puzzles.grandBeaten].filter(Boolean).length;
   }
 
   function updateHUD() {
     scoreEl.textContent = String(score).padStart(6, "0");
     highScoreEl.textContent = String(highScore).padStart(6, "0");
     ballEl.textContent = `${Math.min(ballNum, maxBalls)} / ${maxBalls}`;
-    multEl.textContent = `${multiplier}X`;
+    multEl.textContent = `${multiplier * (puzzles.grandActive ? 2 : 1)}X`;
 
-    Object.keys(trophyEls).forEach((k) => {
-      if (trophyEls[k]) {
-        trophyEls[k].classList.toggle("lit", !!trophies[k]);
-      }
-    });
-  }
+    // Puzzle 1: Track the Whitetail
+    puzzleEls.deer.card.classList.toggle("beaten", puzzles.deerBeaten);
+    puzzleEls.deer.card.classList.toggle("active", !puzzles.deerBeaten);
+    puzzleEls.deer.status.textContent = puzzles.deerBeaten ? "BEATEN!" : `${puzzles.deerStep}/3`;
+    puzzleEls.deer.fill.style.width = `${(puzzles.deerStep / 3) * 100}%`;
 
-  function awardTrophy(key, title) {
-    if (!trophies[key]) {
-      trophies[key] = true;
-      trophiesBagged += 1;
-      sound.fanfare();
-      setCallout(`★ TROPHY BAGGED: ${title}! ★`, 240);
-      updateHUD();
-      checkMultiball();
+    // Puzzle 2: Elk Bugle Loop Combo
+    puzzleEls.elk.card.classList.toggle("beaten", puzzles.elkBeaten);
+    puzzleEls.elk.card.classList.toggle("active", !puzzles.elkBeaten && puzzles.elkComboTimer > 0);
+    if (puzzles.elkBeaten) {
+      puzzleEls.elk.status.textContent = "BEATEN!";
+      puzzleEls.elk.fill.style.width = "100%";
+    } else if (puzzles.elkComboTimer > 0) {
+      const secs = Math.ceil(puzzles.elkComboTimer / 60);
+      puzzleEls.elk.status.textContent = `ELK RAMP! ${secs}s`;
+      puzzleEls.elk.fill.style.width = "60%";
+    } else {
+      puzzleEls.elk.status.textContent = "LOOP FIRST";
+      puzzleEls.elk.fill.style.width = "0%";
     }
-  }
 
-  function checkMultiball() {
-    if (multiballTriggered) return;
-    const count = ["deer", "buck", "duck", "bear"].filter((k) => trophies[k]).length;
-    if (count >= 3) {
-      multiballTriggered = true;
-      trophies.elk = true;
-      trophiesBagged += 1;
-      sound.fanfare();
-      setCallout("★ BIG SKY MULTIBALL! 2-BALL FRENZY! ★", 300);
-      spawnPopup(242, 340, "MULTIBALL!", "#ffae2b");
-      // Launch a 2nd ball from the Cabin Kickout Hole
-      balls.push({
-        x: kickout.x - 14,
-        y: kickout.y + 10,
-        vx: -5.5 - Math.random() * 2,
-        vy: 3.5 + Math.random() * 2,
-        inShooter: false,
-        launched: true,
-        trail: [],
-      });
-      spawnSparks(kickout.x, kickout.y, "#ffae2b", 22);
-      updateHUD();
+    // Puzzle 3: Grizzly Boss Showdown
+    puzzleEls.bear.card.classList.toggle("beaten", puzzles.bearBeaten);
+    puzzleEls.bear.card.classList.toggle("active", !puzzles.bearBeaten && puzzles.bearHits > 0);
+    puzzleEls.bear.status.textContent = puzzles.bearBeaten ? "BEATEN!" : `${puzzles.bearHits}/5 HITS`;
+    puzzleEls.bear.fill.style.width = `${(puzzles.bearHits / 5) * 100}%`;
+
+    // Puzzle 4: Big Sky Grand Slam
+    const preDone = [puzzles.deerBeaten, puzzles.elkBeaten, puzzles.bearBeaten].filter(Boolean).length;
+    puzzleEls.grand.card.classList.toggle("beaten", puzzles.grandBeaten);
+    puzzleEls.grand.card.classList.toggle("active", puzzles.grandActive);
+    if (puzzles.grandActive) {
+      puzzleEls.grand.status.textContent = `2X! ${Math.ceil(puzzles.grandTimer / 60)}s`;
+      puzzleEls.grand.fill.style.width = "100%";
+    } else if (puzzles.grandBeaten) {
+      puzzleEls.grand.status.textContent = "BEATEN!";
+      puzzleEls.grand.fill.style.width = "100%";
+    } else {
+      puzzleEls.grand.status.textContent = `${preDone}/3`;
+      puzzleEls.grand.fill.style.width = `${(preDone / 3) * 100}%`;
     }
   }
 
   function spawnShooterBall() {
     balls.push({
       x: SHOOTER_X,
-      y: 748,
+      y: 778,
       vx: 0,
       vy: 0,
       inShooter: true,
       launched: false,
+      mode: "playfield",
+      railT: 0,
+      scale: 1,
       trail: [],
     });
     ballSaveTimer = 0;
     tilted = false;
     tiltWarnings = 0;
     tiltOverlay.classList.add("hidden");
-    setCallout("HOLD SPACE / ↓ AND RELEASE TO LAUNCH!", 260);
+    setCallout("HOLD SPACE / ↓ & RELEASE — AIM LEFT FOR 360° LOOP-DE-LOOP!", 260);
   }
 
   function resetGame() {
@@ -673,20 +1027,26 @@
     maxBalls = 3;
     extraBallAwarded = false;
     multiplier = 1;
-    trophiesBagged = 0;
+    loopsRidden = 0;
     gameOver = false;
     tilted = false;
     tiltWarnings = 0;
-    multiballTriggered = false;
     balls = [];
     particles.length = 0;
     popups.length = 0;
-    Object.keys(trophies).forEach((k) => (trophies[k] = false));
+
+    puzzles.deerStep = 0;
+    puzzles.deerBeaten = false;
+    puzzles.elkComboTimer = 0;
+    puzzles.elkBeaten = false;
+    puzzles.bearHits = 0;
+    puzzles.bearBeaten = false;
+    puzzles.grandActive = false;
+    puzzles.grandTimer = 0;
+    puzzles.grandBeaten = false;
+
     rollovers.forEach((r) => (r.lit = false));
-    deerTargets.forEach((t) => (t.down = false));
-    elkTargets.forEach((t) => (t.down = false));
-    kickout.heldBall = null;
-    kickout.holdTimer = 0;
+    deerTargets.forEach((t) => (t.hit = false));
     gameOverOverlay.classList.add("hidden");
     tiltOverlay.classList.add("hidden");
     spawnShooterBall();
@@ -694,13 +1054,11 @@
   }
 
   function nudgeTable() {
-    if (gameOver || tilted) return;
-    if (tiltCooldown > 0) return;
+    if (gameOver || tilted || tiltCooldown > 0) return;
     tiltCooldown = 18;
     tiltWarnings += 1;
     shakeTime = 12;
     sound.slingshot();
-
     if (tiltWarnings >= 3) {
       tilted = true;
       sound.tilt();
@@ -708,24 +1066,22 @@
       setCallout("TILT! FLIPPERS LOCKED FOR THIS BALL!", 240);
       return;
     }
-
-    setCallout(`DANGER! CABINET NUDGE (${tiltWarnings}/2)`, 110);
+    setCallout(`DANGER! TABLE NUDGE (${tiltWarnings}/2)`, 110);
     balls.forEach((b) => {
-      if (!b.inShooter) {
+      if (!b.inShooter && b.mode === "playfield") {
         b.vx += (Math.random() - 0.5) * 4.5;
-        b.vy -= 2.2;
+        b.vy -= 2.3;
       }
     });
   }
 
-  // Geometry collision helpers
+  // Geometry Collision Helpers
   function closestPointOnSegment(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1;
     const dy = y2 - y1;
     const lenSq = dx * dx + dy * dy;
     if (lenSq === 0) return { x: x1, y: y1, t: 0 };
-    let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
-    t = Math.max(0, Math.min(1, t));
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
     return { x: x1 + t * dx, y: y1 + t * dy, t };
   }
 
@@ -735,16 +1091,11 @@
     const dy = ball.y - cp.y;
     const distSq = dx * dx + dy * dy;
     if (distSq >= BALL_R * BALL_R || distSq === 0) return false;
-
     const dist = Math.sqrt(distSq);
     const nx = dx / dist;
     const ny = dy / dist;
-
-    // Push ball out of wall
-    const overlap = BALL_R - dist;
-    ball.x += nx * overlap;
-    ball.y += ny * overlap;
-
+    ball.x += nx * (BALL_R - dist);
+    ball.y += ny * (BALL_R - dist);
     const vn = ball.vx * nx + ball.vy * ny;
     if (vn < 0) {
       ball.vx -= (1 + restitution) * vn * nx;
@@ -764,7 +1115,6 @@
     const x2 = f.x + Math.cos(f.angle) * f.len;
     const y2 = f.y + Math.sin(f.angle) * f.len;
     const minDist = BALL_R + f.radius;
-
     const cp = closestPointOnSegment(ball.x, ball.y, x1, y1, x2, y2);
     const dx = ball.x - cp.x;
     const dy = ball.y - cp.y;
@@ -774,47 +1124,70 @@
     const dist = Math.sqrt(distSq);
     const nx = dx / dist;
     const ny = dy / dist;
-
-    // Separate ball from flipper
     ball.x += nx * (minDist - dist + 0.5);
     ball.y += ny * (minDist - dist + 0.5);
 
-    // Flipper surface velocity at contact point
     const rx = cp.x - f.x;
     const ry = cp.y - f.y;
     const surfVx = -f.angVel * ry;
     const surfVy = f.angVel * rx;
-
-    const relVx = ball.vx - surfVx;
-    const relVy = ball.vy - surfVy;
-    const vn = relVx * nx + relVy * ny;
-
+    const vn = (ball.vx - surfVx) * nx + (ball.vy - surfVy) * ny;
     if (vn < 0) {
-      const bounce = 0.55;
-      ball.vx -= (1 + bounce) * vn * nx;
-      ball.vy -= (1 + bounce) * vn * ny;
-
-      // Extra upward crispness when actively swinging up
+      ball.vx -= 1.55 * vn * nx;
+      ball.vy -= 1.55 * vn * ny;
       if (Math.abs(f.angVel) > 0.04) {
-        const leverage = 0.45 + 0.75 * cp.t;
-        ball.vx += surfVx * 0.42 * leverage;
-        ball.vy += surfVy * 0.42 * leverage;
+        const lev = 0.45 + 0.78 * cp.t;
+        ball.vx += surfVx * 0.44 * lev;
+        ball.vy += surfVy * 0.44 * lev;
       }
     }
+  }
+
+  // Sample a point along a polyline path for wireform rail rides
+  function samplePath(pts, t) {
+    const clamped = Math.max(0, Math.min(1, t));
+    const segCount = pts.length - 1;
+    const scaled = clamped * segCount;
+    const idx = Math.min(segCount - 1, Math.floor(scaled));
+    const localT = scaled - idx;
+    const a = pts[idx];
+    const b = pts[idx + 1];
+    return {
+      x: a.x + (b.x - a.x) * localT,
+      y: a.y + (b.y - a.y) * localT,
+    };
   }
 
   function stepPhysics() {
     frameCount += 1;
     if (tiltCooldown > 0) tiltCooldown -= 1;
     if (ballSaveTimer > 0) ballSaveTimer -= 1;
-    if (calloutTimer > 0) {
-      calloutTimer -= 1;
-      if (calloutTimer === 0 && !gameOver) {
-        calloutEl.textContent = "BIG SKY HUNT '78 — SHOOT FOR TROPHIES!";
+    if (grizzlyBoss.flash > 0) grizzlyBoss.flash -= 1;
+    if (grizzlyBoss.shake > 0) grizzlyBoss.shake -= 1;
+    if (leftLoopGate.flash > 0) leftLoopGate.flash -= 1;
+    if (rightRampGate.flash > 0) rightRampGate.flash -= 1;
+
+    if (puzzles.elkComboTimer > 0) {
+      puzzles.elkComboTimer -= 1;
+      if (puzzles.elkComboTimer % 30 === 0) updateHUD();
+    }
+    if (puzzles.grandActive) {
+      puzzles.grandTimer -= 1;
+      if (puzzles.grandTimer % 30 === 0) updateHUD();
+      if (puzzles.grandTimer <= 0) {
+        puzzles.grandActive = false;
+        setCallout("GRAND SLAM COMPLETE! KEEP HUNTING FOR HIGH SCORE!", 180);
+        updateHUD();
       }
     }
 
-    // Screen shake decay
+    if (calloutTimer > 0) {
+      calloutTimer -= 1;
+      if (calloutTimer === 0 && !gameOver) {
+        calloutEl.textContent = "BEAT ALL 4 MONTANA HUNTING PUZZLES FOR GRAND SLAM!";
+      }
+    }
+
     if (shakeTime > 0) {
       shakeTime -= 1;
       shakeX = (Math.random() - 0.5) * 8;
@@ -824,21 +1197,20 @@
       shakeY = 0;
     }
 
-    // Plunger logic
+    // Plunger
     if (input.plunger && !gameOver) {
       plunger.charging = true;
       plunger.charge = Math.min(1, plunger.charge + 0.025);
     } else if (plunger.charging) {
-      // Released! Fire any ball resting in the shooter lane
-      const power = 0.35 + plunger.charge * 0.65;
+      const power = 0.38 + plunger.charge * 0.62;
       balls.forEach((b) => {
-        if (b.inShooter && b.y > 680) {
-          b.vy = -(16.5 + power * 7.8);
+        if (b.inShooter && b.y > 700) {
+          b.vy = -(17.2 + power * 8.0);
           b.vx = (Math.random() - 0.5) * 0.3;
           b.launched = true;
-          ballSaveTimer = 600; // 10 seconds Ball Save!
+          ballSaveTimer = 600;
           sound.plunger(power);
-          setCallout("BALL LAUNCHED! AIM FOR M-O-N-T LANES!", 150);
+          setCallout("BALL IN PLAY! SHOOT LEFT CYAN RAMP FOR 360° LOOP!", 180);
         }
       });
       plunger.recoil = plunger.charge;
@@ -847,91 +1219,78 @@
     }
     plunger.recoil *= 0.78;
 
-    // Target reset timers
-    if (deerResetTimer > 0) {
-      deerResetTimer -= 1;
-      if (deerResetTimer === 0) {
-        deerTargets.forEach((t) => (t.down = false));
-      }
-    }
-    if (elkResetTimer > 0) {
-      elkResetTimer -= 1;
-      if (elkResetTimer === 0) {
-        elkTargets.forEach((t) => (t.down = false));
-      }
-    }
-
-    // Spinner physics
-    if (Math.abs(spinner.angVel) > 0.02) {
-      const prevHalf = Math.floor(spinner.angle / Math.PI);
-      spinner.angle += spinner.angVel;
-      spinner.angVel *= 0.965;
-      const currHalf = Math.floor(spinner.angle / Math.PI);
-      if (currHalf !== prevHalf) {
-        spinner.spins += 1;
-        sound.spinner();
-        addScore(150, spinner.x, spinner.y - 14, "#ffd97d");
-        if (spinner.spins >= 6) {
-          awardTrophy("bear", "BOB MARSHALL GRIZZLY");
-        }
-      }
-    } else {
-      spinner.angVel = 0;
-    }
-
-    // Cabin Kickout Hole timer
-    if (kickout.cooldown > 0) kickout.cooldown -= 1;
-    if (kickout.flash > 0) kickout.flash -= 1;
-    if (kickout.heldBall) {
-      kickout.holdTimer -= 1;
-      kickout.heldBall.x = kickout.x;
-      kickout.heldBall.y = kickout.y;
-      kickout.heldBall.vx = 0;
-      kickout.heldBall.vy = 0;
-      if (kickout.holdTimer <= 0) {
-        const b = kickout.heldBall;
-        kickout.heldBall = null;
-        kickout.cooldown = 35;
-        b.vx = -6.5 - Math.random() * 2.5;
-        b.vy = 4.2 + Math.random() * 2.2;
-        sound.kickout();
-        spawnSparks(kickout.x, kickout.y, "#ffae2b", 18);
-      }
-    }
-
-    // Visual flash decay
     bumpers.forEach((b) => { if (b.flash > 0) b.flash -= 1; });
     walls.forEach((w) => { if (w.flash > 0) w.flash -= 1; });
     rollovers.forEach((r) => { if (r.cooldown > 0) r.cooldown -= 1; });
     deerTargets.forEach((t) => { if (t.flash > 0) t.flash -= 1; });
-    elkTargets.forEach((t) => { if (t.flash > 0) t.flash -= 1; });
+    rightTargets.forEach((t) => { if (t.flash > 0) t.flash -= 1; });
 
-    // Sub-stepped ball & flipper simulation
+    // Update balls currently riding elevated 360° Loop-de-Loop or Right Wireform Ramp
+    balls.forEach((ball) => {
+      if (ball.mode === "loop") {
+        ball.railT += 0.022;
+        if (ball.railT < 0.62) {
+          // Full 360° loop-de-loop around (106, 172, r=54)
+          const lt = ball.railT / 0.62;
+          const ang = Math.PI * 0.5 - lt * Math.PI * 2; // goes up right side, over top, down left!
+          ball.x = 106 + Math.cos(ang) * 54;
+          ball.y = 172 + Math.sin(ang) * 54;
+          // 3D height scale peaks at top of loop!
+          ball.scale = 1 + 0.45 * Math.sin(lt * Math.PI);
+          if (Math.random() < 0.45) spawnSparks(ball.x, ball.y, "#2ae8ff", 2);
+        } else if (ball.railT < 1.0) {
+          // Zip down the left chrome wireform habitrail to left inlane!
+          const wt = (ball.railT - 0.62) / 0.38;
+          const pt = samplePath(loopWireExit, wt);
+          ball.x = pt.x;
+          ball.y = pt.y;
+          ball.scale = 1.15 - wt * 0.15;
+        } else {
+          // Drop cleanly onto left inlane -> left flipper!
+          ball.mode = "playfield";
+          ball.scale = 1;
+          ball.vx = 0.6;
+          ball.vy = 4.5;
+        }
+      } else if (ball.mode === "rightRamp") {
+        ball.railT += 0.02;
+        if (ball.railT < 1.0) {
+          const pt = samplePath(rightRampPath, ball.railT);
+          ball.x = pt.x;
+          ball.y = pt.y;
+          ball.scale = 1 + 0.3 * Math.sin(ball.railT * Math.PI);
+          if (Math.random() < 0.35) spawnSparks(ball.x, ball.y, "#ffae2b", 2);
+        } else {
+          // Drop cleanly onto right inlane -> right flipper!
+          ball.mode = "playfield";
+          ball.scale = 1;
+          ball.vx = -0.6;
+          ball.vy = 4.5;
+        }
+      }
+    });
+
+    // Sub-stepped physics for playfield balls & flippers
     const dt = 1 / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) {
-      // Update flippers smoothly across substeps
       flippers.forEach((f) => {
         f.prevAngle = f.angle;
         const pressed = !tilted && !gameOver && (f.side === "left" ? input.left : input.right);
         const target = pressed ? f.activeAngle : f.restAngle;
         const diff = target - f.angle;
-        const speed = pressed ? 0.36 : 0.22;
-        const step = Math.sign(diff) * Math.min(Math.abs(diff), speed * dt * 4.5);
-        f.angle += step;
+        const speed = pressed ? 0.38 : 0.22;
+        f.angle += Math.sign(diff) * Math.min(Math.abs(diff), speed * dt * 4.5);
         f.angVel = (f.angle - f.prevAngle) / dt;
       });
 
-      // Update balls
       for (let bi = 0; bi < balls.length; bi++) {
         const ball = balls[bi];
-        if (ball === kickout.heldBall) continue;
+        if (ball.mode !== "playfield") continue;
 
         ball.vy += GRAVITY * dt;
-        // Mild air drag
         ball.vx *= 1 - 0.0012 * dt;
         ball.vy *= 1 - 0.0012 * dt;
 
-        // Clamp speed
         const spd = Math.hypot(ball.vx, ball.vy);
         if (spd > MAX_SPEED) {
           ball.vx = (ball.vx / spd) * MAX_SPEED;
@@ -941,19 +1300,17 @@
         ball.x += ball.vx * dt;
         ball.y += ball.vy * dt;
 
-        // Keep ball resting cleanly on plunger head when in shooter lane
+        // Shooter lane plunger rest
         if (ball.inShooter) {
-          const plungerY = 758 + plunger.charge * 36;
+          const plungerY = 788 + plunger.charge * 36;
           if (ball.y > plungerY - BALL_R) {
             ball.y = plungerY - BALL_R;
             if (ball.vy > 0) ball.vy = 0;
           }
-          if (ball.x < 462) {
-            ball.inShooter = false;
-          }
+          if (ball.x < 480) ball.inShooter = false;
         }
 
-        // One-way gate at top of shooter lane: block re-entry from playfield side
+        // One-way gate blocking re-entry into shooter lane
         if (!ball.inShooter && ball.y > oneWayGate.y1 && ball.y < oneWayGate.y2) {
           if (ball.x + BALL_R > oneWayGate.x && ball.vx > 0) {
             ball.x = oneWayGate.x - BALL_R;
@@ -961,30 +1318,113 @@
           }
         }
 
-        // Wall collisions
+        // Walls & Slingshots
         for (let wi = 0; wi < walls.length; wi++) {
           const w = walls[wi];
-          const hit = collideCircleSegment(
-            ball,
-            w.x1,
-            w.y1,
-            w.x2,
-            w.y2,
-            w.restitution,
-            w.isSlingshot ? 4.8 : 0
-          );
+          const hit = collideCircleSegment(ball, w.x1, w.y1, w.x2, w.y2, w.restitution, w.isSlingshot ? 5.0 : 0);
           if (hit && w.isSlingshot) {
             w.flash = 12;
             sound.slingshot();
-            addScore(100, ball.x, ball.y - 12, "#ffae2b");
-            spawnSparks(ball.x, ball.y, "#ffae2b", 8);
+            addScore(150, ball.x, ball.y - 12, "#ffae2b");
+            spawnSparks(ball.x, ball.y, "#ffae2b", 10);
           }
         }
 
-        // Flipper collisions
+        // Flippers
         flippers.forEach((f) => collideFlipper(ball, f));
 
-        // Pop bumper collisions
+        // 360° BIG SKY LOOP-DE-LOOP ENTRANCE CHECK! (ball moving upward into left cyan gate)
+        if (!ball.inShooter && ball.vy < -2.2) {
+          const dLoop = Math.hypot(ball.x - leftLoopGate.x, ball.y - leftLoopGate.y);
+          if (dLoop < leftLoopGate.r) {
+            ball.mode = "loop";
+            ball.railT = 0;
+            leftLoopGate.flash = 45;
+            loopsRidden += 1;
+            sound.loopWhoosh();
+            addScore(2000, 115, 165, "#2ae8ff");
+            spawnPopup(115, 190, "360° LOOP!", "#2ae8ff");
+            spawnSparks(leftLoopGate.x, leftLoopGate.y, "#2ae8ff", 20);
+            if (!puzzles.elkBeaten) {
+              puzzles.elkComboTimer = 720; // 12 seconds to shoot Right Elk Ramp!
+              setCallout("★ 360° LOOP! SHOOT RIGHT ELK RAMP WITHIN 12s FOR COMBO! ★", 260);
+              updateHUD();
+            } else {
+              setCallout(`★ 360° BIG SKY LOOP #${loopsRidden}! +2,000 PTS! ★`, 180);
+            }
+            continue;
+          }
+
+          // RIGHT YELLOWSTONE ELK RAMP ENTRANCE CHECK!
+          const dRamp = Math.hypot(ball.x - rightRampGate.x, ball.y - rightRampGate.y);
+          if (dRamp < rightRampGate.r) {
+            ball.mode = "rightRamp";
+            ball.railT = 0;
+            rightRampGate.flash = 45;
+            sound.loopWhoosh();
+            addScore(1500, 410, 210, "#ffae2b");
+            spawnSparks(rightRampGate.x, rightRampGate.y, "#ffae2b", 18);
+
+            if (!puzzles.elkBeaten && puzzles.elkComboTimer > 0) {
+              puzzles.elkBeaten = true;
+              puzzles.elkComboTimer = 0;
+              sound.fanfare();
+              addScore(5000, 360, 280, "#3df57a");
+              spawnPopup(254, 300, "ELK PUZZLE BEATEN!", "#3df57a");
+              setCallout("★ PUZZLE 2 BEATEN: 6x6 BULL ELK COMBO! +5,000 PTS! ★", 280);
+              updateHUD();
+              checkGrandSlam();
+            } else {
+              setCallout("YELLOWSTONE ELK RAMP! +1,500 PTS!", 160);
+            }
+            continue;
+          }
+        }
+
+        // Giant Center 3D Grizzly Boss Bash Toy Collision!
+        {
+          const dx = ball.x - grizzlyBoss.x;
+          const dy = ball.y - grizzlyBoss.y;
+          const dist = Math.hypot(dx, dy);
+          const minD = BALL_R + grizzlyBoss.r;
+          if (dist < minD && dist > 0) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            ball.x = grizzlyBoss.x + nx * (minD + 0.8);
+            ball.y = grizzlyBoss.y + ny * (minD + 0.8);
+            ball.vx = nx * 10.5 + (Math.random() - 0.5) * 2;
+            ball.vy = ny * 10.5 + (Math.random() - 0.5) * 2;
+
+            grizzlyBoss.flash = 18;
+            grizzlyBoss.shake = 14;
+            shakeTime = 7;
+            sound.bearRoar();
+            spawnSparks(ball.x, ball.y, "#ff3b30", 16);
+
+            if (!puzzles.bearBeaten) {
+              puzzles.bearHits += 1;
+              addScore(1000, grizzlyBoss.x, grizzlyBoss.y - 48, "#ff6b1a");
+              if (puzzles.bearHits >= 5) {
+                puzzles.bearBeaten = true;
+                sound.fanfare();
+                addScore(10000, 254, 290, "#3df57a");
+                spawnPopup(254, 260, "GRIZZLY MULTIBALL!", "#ff3b30");
+                setCallout("★ PUZZLE 3 BEATEN: GRIZZLY BOSS! 3-BALL MULTIBALL! ★", 320);
+                // Launch 2 extra chrome balls for 3-ball frenzy!
+                spawnExtraBall(210, 310);
+                spawnExtraBall(298, 310);
+                checkGrandSlam();
+              } else {
+                setCallout(`GRIZZLY BASHED! (${puzzles.bearHits}/5 HITS TO MULTIBALL!)`, 150);
+              }
+              updateHUD();
+            } else {
+              addScore(750, grizzlyBoss.x, grizzlyBoss.y - 48, "#ffe17d");
+            }
+          }
+        }
+
+        // Pop Bumpers
         for (let i = 0; i < bumpers.length; i++) {
           const bp = bumpers[i];
           const dx = ball.x - bp.x;
@@ -996,9 +1436,8 @@
             const ny = dy / dist;
             ball.x = bp.x + nx * (minD + 0.6);
             ball.y = bp.y + ny * (minD + 0.6);
-            const kickSpeed = 10.2;
-            ball.vx = nx * kickSpeed + (Math.random() - 0.5) * 1.2;
-            ball.vy = ny * kickSpeed + (Math.random() - 0.5) * 1.2;
+            ball.vx = nx * 10.4 + (Math.random() - 0.5) * 1.4;
+            ball.vy = ny * 10.4 + (Math.random() - 0.5) * 1.4;
             bp.flash = 14;
             sound.bumper(bp.pitch);
             addScore(bp.points, bp.x, bp.y - bp.r - 8, bp.rim);
@@ -1006,9 +1445,8 @@
           }
         }
 
-        // Left Deer Drop Targets
-        deerTargets.forEach((t) => {
-          if (t.down) return;
+        // Puzzle 1: Left Whitetail Deer Sequence Targets (W -> T -> M)
+        deerTargets.forEach((t, idx) => {
           const dx = ball.x - t.x;
           const dy = ball.y - t.y;
           const dist = Math.hypot(dx, dy);
@@ -1016,27 +1454,42 @@
           if (dist < minD && dist > 0) {
             const nx = dx / dist;
             const ny = dy / dist;
-            ball.x = t.x + nx * (minD + 0.5);
-            ball.y = t.y + ny * (minD + 0.5);
-            ball.vx = Math.abs(nx) * 7.5 + 2.5;
-            ball.vy = ny * 5.5;
-            t.down = true;
+            ball.x = t.x + nx * (minD + 0.6);
+            ball.y = t.y + ny * (minD + 0.6);
+            ball.vx = Math.abs(nx) * 8.2 + 2.4;
+            ball.vy = ny * 5.8;
             t.flash = 16;
-            sound.targetHit("buck");
-            addScore(500, t.x + 18, t.y, "#ffd27a");
-            spawnSparks(t.x, t.y, "#ffae2b", 12);
+            sound.targetHit();
+            spawnSparks(t.x, t.y, "#3df57a", 12);
 
-            if (deerTargets.every((dtItem) => dtItem.down)) {
-              addScore(2500, 120, 360, "#45e06f");
-              awardTrophy("deer", "WHITETAIL & MULE DEER");
-              deerResetTimer = 90;
+            if (!puzzles.deerBeaten) {
+              if (idx === puzzles.deerStep) {
+                t.hit = true;
+                puzzles.deerStep += 1;
+                addScore(750, t.x + 22, t.y, "#3df57a");
+                if (puzzles.deerStep >= 3) {
+                  puzzles.deerBeaten = true;
+                  sound.fanfare();
+                  addScore(5000, 140, 410, "#3df57a");
+                  spawnPopup(160, 380, "DEER PUZZLE BEATEN!", "#3df57a");
+                  setCallout("★ PUZZLE 1 BEATEN: TROPHY WHITETAIL BUCK! +5,000 PTS! ★", 280);
+                  checkGrandSlam();
+                } else {
+                  setCallout(`WHITETAIL TRACK ${puzzles.deerStep}/3! HIT NEXT GLOWING TARGET!`, 150);
+                }
+                updateHUD();
+              } else {
+                addScore(300, t.x + 22, t.y, "#ffe17d");
+                setCallout(`HIT THE PULSING "${deerTargets[puzzles.deerStep].label}" TARGET NEXT!`, 110);
+              }
+            } else {
+              addScore(500, t.x + 22, t.y, "#ffe17d");
             }
           }
         });
 
-        // Right Bull Elk Drop Targets
-        elkTargets.forEach((t) => {
-          if (t.down) return;
+        // Right Standup Bonus Targets (R-A-M)
+        rightTargets.forEach((t) => {
           const dx = ball.x - t.x;
           const dy = ball.y - t.y;
           const dist = Math.hypot(dx, dy);
@@ -1044,70 +1497,40 @@
           if (dist < minD && dist > 0) {
             const nx = dx / dist;
             const ny = dy / dist;
-            ball.x = t.x + nx * (minD + 0.5);
-            ball.y = t.y + ny * (minD + 0.5);
-            ball.vx = -Math.abs(nx) * 7.5 - 2.5;
-            ball.vy = ny * 5.5;
-            t.down = true;
+            ball.x = t.x + nx * (minD + 0.6);
+            ball.y = t.y + ny * (minD + 0.6);
+            ball.vx = -Math.abs(nx) * 8.2 - 2.4;
+            ball.vy = ny * 5.8;
             t.flash = 16;
-            sound.targetHit("buck");
-            addScore(500, t.x - 18, t.y, "#ffd27a");
-            spawnSparks(t.x, t.y, "#ffae2b", 12);
-
-            if (elkTargets.every((etItem) => etItem.down)) {
-              addScore(2500, 360, 360, "#45e06f");
-              awardTrophy("buck", "6x6 BULL ELK");
-              elkResetTimer = 90;
-            }
+            sound.targetHit();
+            addScore(500, t.x - 22, t.y, "#ffae2b");
+            spawnSparks(t.x, t.y, "#ffae2b", 10);
           }
         });
 
         // M-O-N-T Top Rollovers
         rollovers.forEach((r, idx) => {
           if (r.cooldown > 0) return;
-          const d = Math.hypot(ball.x - r.x, ball.y - r.y);
-          if (d < r.r + BALL_R * 0.4) {
+          if (Math.hypot(ball.x - r.x, ball.y - r.y) < r.r + BALL_R * 0.45) {
             r.cooldown = 35;
             r.lit = true;
             sound.rollover(idx);
-            addScore(350, r.x, r.y + 18, "#7ef79d");
+            addScore(350, r.x, r.y + 18, "#2ae8ff");
             if (rollovers.every((ro) => ro.lit)) {
               multiplier = Math.min(5, multiplier + 1);
-              addScore(2000, 240, 145, "#45e06f");
-              awardTrophy("duck", "YELLOWSTONE MALLARDS");
-              sound.targetHit("duck");
-              setCallout(`M-O-N-T COMPLETE! BONUS NOW ${multiplier}X!`, 200);
+              sound.fanfare();
+              addScore(2500, 254, 130, "#2ae8ff");
+              setCallout(`★ M-O-N-T COMPLETE! BONUS MULTIPLIER NOW ${multiplier}X! ★`, 220);
               rollovers.forEach((ro) => (ro.lit = false));
+              updateHUD();
             }
           }
         });
 
-        // Grizzly Trail Spinner trigger
-        if (
-          Math.abs(ball.x - spinner.x) < spinner.w * 0.55 &&
-          Math.abs(ball.y - spinner.y) < 10 &&
-          Math.abs(ball.vy) > 1.5
-        ) {
-          spinner.angVel = Math.max(Math.abs(spinner.angVel), Math.min(1.1, Math.abs(ball.vy) * 0.085));
-        }
-
-        // Montana Log Cabin Kickout Hole
-        if (!kickout.heldBall && kickout.cooldown === 0) {
-          const d = Math.hypot(ball.x - kickout.x, ball.y - kickout.y);
-          if (d < kickout.r) {
-            kickout.heldBall = ball;
-            kickout.holdTimer = 42;
-            kickout.flash = 42;
-            sound.fanfare();
-            addScore(1500, kickout.x - 10, kickout.y - 22, "#ffdf6b");
-            setCallout("MONTANA CABIN BONUS! +1,500 PTS!", 160);
-          }
-        }
-
-        // Ball-to-ball collision (during Multiball)
+        // Ball-to-ball collision during Multiball
         for (let bj = bi + 1; bj < balls.length; bj++) {
           const b2 = balls[bj];
-          if (b2 === kickout.heldBall) continue;
+          if (b2.mode !== "playfield") continue;
           const dx = b2.x - ball.x;
           const dy = b2.y - ball.y;
           const d = Math.hypot(dx, dy);
@@ -1115,38 +1538,31 @@
             const nx = dx / d;
             const ny = dy / d;
             const overlap = (BALL_R * 2 - d) * 0.5;
-            ball.x -= nx * overlap;
-            ball.y -= ny * overlap;
-            b2.x += nx * overlap;
-            b2.y += ny * overlap;
-            const dvx = ball.vx - b2.vx;
-            const dvy = ball.vy - b2.vy;
-            const imp = dvx * nx + dvy * ny;
+            ball.x -= nx * overlap; ball.y -= ny * overlap;
+            b2.x += nx * overlap; b2.y += ny * overlap;
+            const imp = (ball.vx - b2.vx) * nx + (ball.vy - b2.vy) * ny;
             if (imp > 0) {
-              ball.vx -= imp * nx;
-              ball.vy -= imp * ny;
-              b2.vx += imp * nx;
-              b2.vy += imp * ny;
+              ball.vx -= imp * nx; ball.vy -= imp * ny;
+              b2.vx += imp * nx; b2.vy += imp * ny;
             }
           }
         }
       }
     }
 
-    // Update trails and check drained balls
+    // Trails & Drain checks
     for (let i = balls.length - 1; i >= 0; i--) {
       const b = balls[i];
-      b.trail.push({ x: b.x, y: b.y });
-      if (b.trail.length > 8) b.trail.shift();
+      b.trail.push({ x: b.x, y: b.y, mode: b.mode });
+      if (b.trail.length > 9) b.trail.shift();
 
-      if (b.y > H + 26) {
+      if (b.y > H + 24) {
         balls.splice(i, 1);
         if (balls.length === 0) {
-          // Check Ball Save!
           if (ballSaveTimer > 0 && !tilted) {
-            sound.kickout();
+            sound.fanfare();
             setCallout("★ BALL SAVED! SHOOT AGAIN! ★", 200);
-            spawnPopup(242, 650, "BALL SAVED!", "#45e06f");
+            spawnPopup(254, 670, "BALL SAVED!", "#3df57a");
             spawnShooterBall();
           } else {
             sound.drain();
@@ -1158,7 +1574,8 @@
             } else {
               gameOver = true;
               finalScoreEl.textContent = score.toLocaleString();
-              finalTrophiesEl.textContent = String(trophiesBagged);
+              finalTrophiesEl.textContent = `${countPuzzlesBeaten()} / 4`;
+              finalLoopsEl.textContent = String(loopsRidden);
               finalBestEl.textContent = highScore.toLocaleString();
               gameOverOverlay.classList.remove("hidden");
               setCallout("GAME OVER — PRESS ENTER TO PLAY AGAIN!", 9999);
@@ -1168,178 +1585,173 @@
       }
     }
 
-    // Update particles & floating popups
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += 0.08;
-      p.life -= 1;
+      p.x += p.vx; p.y += p.vy; p.vy += 0.08; p.life -= 1;
       if (p.life <= 0) particles.splice(i, 1);
     }
-
     for (let i = popups.length - 1; i >= 0; i--) {
       const pop = popups[i];
-      pop.y += pop.vy;
-      pop.life -= 1;
+      pop.y += pop.vy; pop.life -= 1;
       if (pop.life <= 0) popups.splice(i, 1);
     }
   }
 
+  // =========================================================================
+  // RENDER LOOP
+  // =========================================================================
   function draw() {
     ctx.save();
     ctx.translate(shakeX, shakeY);
 
-    // Draw cached Montana playfield art
+    // 1. Full-color illustrated Montana playfield base
     ctx.drawImage(bgCanvas, 0, 0);
 
-    // Ball Save blinking insert above drain
+    // Wizard mode rainbow glow wash
+    if (puzzles.grandActive) {
+      const hue = (frameCount * 4) % 360;
+      ctx.fillStyle = `hsla(${hue}, 95%, 55%, 0.14)`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 2. Blinking Shot Lane Chevrons guiding the player to active puzzles!
+    drawChevronLane(108, 332, -0.22, "#2ae8ff", true); // Left 360° Loop-de-Loop
+    drawChevronLane(400, 332, 0.22, "#ffae2b", puzzles.elkComboTimer > 0 || !puzzles.elkBeaten); // Right Elk Ramp
+    drawChevronLane(254, 435, 0, "#ff3b30", !puzzles.bearBeaten); // Center Grizzly Boss
+
+    // 3. Ball Save & Multiplier LED Inserts above drain
     const saveLit = ballSaveTimer > 0 && (ballSaveTimer > 150 || Math.floor(frameCount / 8) % 2 === 0);
     ctx.save();
     ctx.beginPath();
-    ctx.arc(241, 682, 22, 0, Math.PI * 2);
-    ctx.fillStyle = saveLit ? "rgba(255, 190, 40, 0.9)" : "rgba(20, 15, 10, 0.65)";
+    ctx.arc(254, 702, 22, 0, Math.PI * 2);
+    ctx.fillStyle = saveLit ? "#ffae2b" : "rgba(10, 18, 30, 0.85)";
+    if (saveLit) { ctx.shadowColor = "#ffae2b"; ctx.shadowBlur = 16; }
     ctx.fill();
+    ctx.shadowBlur = 0;
     ctx.lineWidth = 2.5;
-    ctx.strokeStyle = saveLit ? "#fff2b3" : "#785a2a";
+    ctx.strokeStyle = saveLit ? "#fff5c0" : "#5c759e";
     ctx.stroke();
-    ctx.fillStyle = saveLit ? "#2b1200" : "#8b7550";
-    ctx.font = "bold 8px 'Trebuchet MS', sans-serif";
+    ctx.fillStyle = saveLit ? "#261100" : "#8da6c7";
+    ctx.font = "900 8px 'Trebuchet MS', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("SHOOT", 241, 680);
-    ctx.fillText("AGAIN", 241, 690);
+    ctx.fillText("SHOOT", 254, 700);
+    ctx.fillText("AGAIN", 254, 710);
     ctx.restore();
 
-    // Draw Multiplier Lamps in center-lower diamond
-    const multCoords = [
-      { x: 241, y: 610, label: "2X", active: multiplier >= 2 },
-      { x: 205, y: 584, label: "3X", active: multiplier >= 3 },
-      { x: 277, y: 584, label: "4X", active: multiplier >= 4 },
-      { x: 241, y: 558, label: "5X", active: multiplier >= 5 },
-    ];
-    multCoords.forEach((m) => {
+    // Multiplier diamond inserts
+    [
+      { x: 254, y: 636, label: "2X", on: multiplier >= 2 },
+      { x: 218, y: 612, label: "3X", on: multiplier >= 3 },
+      { x: 290, y: 612, label: "4X", on: multiplier >= 4 },
+      { x: 254, y: 588, label: "5X", on: multiplier >= 5 },
+    ].forEach((m) => {
       ctx.save();
       ctx.beginPath();
       ctx.arc(m.x, m.y, 13, 0, Math.PI * 2);
-      ctx.fillStyle = m.active ? "#ffae2b" : "#15120d";
+      ctx.fillStyle = m.on ? "#2ae8ff" : "#0b1422";
+      if (m.on) { ctx.shadowColor = "#2ae8ff"; ctx.shadowBlur = 12; }
       ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.lineWidth = 2;
-      ctx.strokeStyle = m.active ? "#fff4bd" : "#705327";
+      ctx.strokeStyle = m.on ? "#ffffff" : "#44628c";
       ctx.stroke();
-      ctx.fillStyle = m.active ? "#241100" : "#8f754d";
-      ctx.font = "bold 10px 'Courier New', monospace";
+      ctx.fillStyle = m.on ? "#041a26" : "#8aa8cc";
+      ctx.font = "900 10px 'Courier New', monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(m.label, m.x, m.y + 1);
       ctx.restore();
     });
 
-    // Draw M-O-N-T Top Rollovers
+    // 4. M-O-N-T Top Rollover Lamps
     rollovers.forEach((r) => {
       ctx.save();
       ctx.beginPath();
       ctx.arc(r.x, r.y, 15, 0, Math.PI * 2);
-      ctx.fillStyle = r.lit ? "#45e06f" : "#131b14";
+      ctx.fillStyle = r.lit ? "#2ae8ff" : "#0b1829";
+      if (r.lit) { ctx.shadowColor = "#2ae8ff"; ctx.shadowBlur = 15; }
       ctx.fill();
-      if (r.lit) {
-        ctx.shadowColor = "#45e06f";
-        ctx.shadowBlur = 14;
-      }
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = r.lit ? "#e8ffec" : "#8a6d36";
-      ctx.stroke();
       ctx.shadowBlur = 0;
-      ctx.fillStyle = r.lit ? "#0a2410" : "#d8c49a";
-      ctx.font = "bold 14px 'Courier New', monospace";
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = r.lit ? "#ffffff" : "#f5b942";
+      ctx.stroke();
+      ctx.fillStyle = r.lit ? "#041c2b" : "#ffe6a8";
+      ctx.font = "900 14px 'Courier New', monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(r.label, r.x, r.y + 1);
       ctx.restore();
     });
 
-    // Draw Montana Log Cabin Kickout Hole
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(kickout.x, kickout.y, kickout.r + 4, 0, Math.PI * 2);
-    ctx.fillStyle = kickout.flash > 0 ? "#ffae2b" : "#5e3616";
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(kickout.x, kickout.y, kickout.r - 2, 0, Math.PI * 2);
-    ctx.fillStyle = "#080604";
-    ctx.fill();
-    ctx.strokeStyle = "#e3b354";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.restore();
+    // 5. Left Deer Sequence Targets (W -> T -> M)
+    deerTargets.forEach((t, idx) => {
+      const isNext = !puzzles.deerBeaten && idx === puzzles.deerStep;
+      const pulse = isNext && Math.floor(frameCount / 10) % 2 === 0;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+      ctx.fillStyle = t.hit ? "#3df57a" : (pulse ? "#ffe45e" : "#1c3324");
+      if (isNext || t.hit) {
+        ctx.shadowColor = t.hit ? "#3df57a" : "#ffe45e";
+        ctx.shadowBlur = 14;
+      }
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = t.hit ? "#ffffff" : (isNext ? "#fff7b0" : "#5e9c6b");
+      ctx.stroke();
+      ctx.fillStyle = t.hit || pulse ? "#082412" : "#cde8d4";
+      ctx.font = "900 12px 'Courier New', monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(t.label, t.x, t.y + 1);
+      ctx.restore();
+    });
 
-    // Draw Grizzly Trail Spinner
-    ctx.save();
-    ctx.translate(spinner.x, spinner.y);
-    const scaleY = Math.max(0.18, Math.abs(Math.cos(spinner.angle)));
-    ctx.fillStyle = "#d99d3b";
-    ctx.strokeStyle = "#fff1c2";
-    ctx.lineWidth = 1.5;
-    ctx.fillRect(-spinner.w / 2, -6 * scaleY, spinner.w, 12 * scaleY);
-    ctx.strokeRect(-spinner.w / 2, -6 * scaleY, spinner.w, 12 * scaleY);
-    // Spinner posts
-    ctx.fillStyle = "#c9c9c9";
-    ctx.beginPath();
-    ctx.arc(-spinner.w / 2 - 3, 0, 4, 0, Math.PI * 2);
-    ctx.arc(spinner.w / 2 + 3, 0, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    // Right R-A-M Targets
+    rightTargets.forEach((t) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+      ctx.fillStyle = t.flash > 0 ? "#ffffff" : "#f59e0b";
+      ctx.shadowColor = "#f59e0b";
+      ctx.shadowBlur = t.flash > 0 ? 16 : 6;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#fff1c2";
+      ctx.stroke();
+      ctx.fillStyle = "#2b1200";
+      ctx.font = "900 11px 'Courier New', monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(t.label, t.x, t.y + 1);
+      ctx.restore();
+    });
 
-    // Draw Left (Deer) & Right (Elk) Drop Targets
-    const drawTargetBank = (list, activeColor) => {
-      list.forEach((t) => {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
-        if (t.down) {
-          ctx.fillStyle = "rgba(18, 14, 10, 0.7)";
-          ctx.strokeStyle = "#5c4623";
-        } else {
-          ctx.fillStyle = t.flash > 0 ? "#fff0a8" : activeColor;
-          ctx.strokeStyle = "#ffe6a8";
-          ctx.shadowColor = activeColor;
-          ctx.shadowBlur = 8;
-        }
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = t.down ? "#6b5a3c" : "#1c0d04";
-        ctx.font = "bold 11px 'Courier New', monospace";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(t.label, t.x, t.y + 1);
-        ctx.restore();
-      });
-    };
-    drawTargetBank(deerTargets, "#e87822");
-    drawTargetBank(elkTargets, "#d4a64a");
-
-    // Draw Slingshot bodies (filled vintage rubber triangles)
+    // 6. Slingshots (vivid red/gold arcade rubber triangles)
     const drawSling = (pts, side) => {
-      const activeWall = walls.find((w) => w.isSlingshot && w.side === side);
-      const lit = activeWall && activeWall.flash > 0;
+      const aw = walls.find((w) => w.isSlingshot && w.side === side);
+      const lit = aw && aw.flash > 0;
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]);
       ctx.lineTo(pts[1][0], pts[1][1]);
       ctx.lineTo(pts[2][0], pts[2][1]);
       ctx.closePath();
-      ctx.fillStyle = lit ? "#ffae2b" : "#3a2210";
+      ctx.fillStyle = lit ? "#fff099" : "#b81d13";
+      if (lit) { ctx.shadowColor = "#ffae2b"; ctx.shadowBlur = 18; }
       ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.lineWidth = 4;
-      ctx.strokeStyle = lit ? "#fff5c0" : "#e8621c";
+      ctx.strokeStyle = lit ? "#ffffff" : "#ffd15c";
       ctx.stroke();
       ctx.restore();
     };
     drawSling(leftSlingPts, "left");
     drawSling(rightSlingPts, "right");
 
-    // Draw Playfield Brass Rails & Walls
+    // 7. Chrome Playfield Rails & Walls
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -1348,181 +1760,155 @@
       ctx.beginPath();
       ctx.moveTo(w.x1, w.y1);
       ctx.lineTo(w.x2, w.y2);
-      ctx.strokeStyle = "#d4a64a";
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = "#9fb6d4";
+      ctx.lineWidth = 5.5;
       ctx.stroke();
-      ctx.strokeStyle = "#fff1c2";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.8;
       ctx.stroke();
     });
     ctx.restore();
 
-    // Draw One-Way Gate wire at top of shooter lane
-    ctx.save();
-    ctx.strokeStyle = "rgba(255, 220, 140, 0.55)";
-    ctx.setLineDash([5, 5]);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(oneWayGate.x, oneWayGate.y1);
-    ctx.lineTo(oneWayGate.x, oneWayGate.y2);
-    ctx.stroke();
-    ctx.restore();
+    // 8. Giant 3D Centerpiece Grizzly Boss Toy!
+    drawGrizzlyBoss();
 
-    // Draw Pop Bumpers (Deer, Grizzly Bear, Campfire)
+    // 9. Glossy 3D Pop Bumpers
     bumpers.forEach((bp) => {
       const lit = bp.flash > 0;
-      const r = bp.r + (lit ? 3.5 : 0);
+      const r = bp.r + (lit ? 4 : 0);
       ctx.save();
-      if (lit) {
-        ctx.shadowColor = "#ffbe3b";
-        ctx.shadowBlur = 22;
-      }
-      // Outer brass ring
+      if (lit) { ctx.shadowColor = bp.rim; ctx.shadowBlur = 24; }
       ctx.beginPath();
       ctx.arc(bp.x, bp.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = lit ? "#fff0a8" : bp.rim;
+      ctx.fillStyle = lit ? "#ffffff" : bp.rim;
       ctx.fill();
-
-      // Inner colored cap
       ctx.beginPath();
-      ctx.arc(bp.x, bp.y, r - 5, 0, Math.PI * 2);
-      ctx.fillStyle = lit ? "#ff7722" : bp.color;
+      ctx.arc(bp.x, bp.y, r - 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = lit ? "#ffae2b" : bp.color;
       ctx.fill();
-
-      // Starburst center emblem
       ctx.beginPath();
-      ctx.arc(bp.x, bp.y, r - 13, 0, Math.PI * 2);
-      ctx.fillStyle = "#1d120a";
+      ctx.arc(bp.x, bp.y, r - 11, 0, Math.PI * 2);
+      ctx.fillStyle = "#101826";
       ctx.fill();
-      ctx.strokeStyle = bp.rim;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
       ctx.shadowBlur = 0;
-      ctx.fillStyle = "#ffe8b0";
-      ctx.font = "bold 9px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 8.5px 'Trebuchet MS', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(bp.label, bp.x, bp.y);
       ctx.restore();
     });
 
-    // Draw Spring Plunger
-    const plungerHeadY = 758 + plunger.charge * 36 - plunger.recoil * 12;
-    ctx.save();
-    // Coiled brass spring
-    ctx.strokeStyle = "#c99a3c";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    const coils = 7;
-    const springTop = plungerHeadY + 10;
-    const springBottom = 798;
-    for (let i = 0; i <= coils; i++) {
-      const sy = springTop + ((springBottom - springTop) * i) / coils;
-      const sx = SHOOTER_X + (i % 2 === 0 ? -7 : 7);
-      if (i === 0) ctx.moveTo(SHOOTER_X, sy);
-      else ctx.lineTo(sx, sy);
-    }
-    ctx.stroke();
-
-    // Plunger flat rubber tip
-    ctx.fillStyle = "#e8621c";
-    ctx.fillRect(SHOOTER_X - 10, plungerHeadY, 20, 10);
-    ctx.strokeStyle = "#ffd980";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(SHOOTER_X - 10, plungerHeadY, 20, 10);
-
-    // Power meter bar beside shooter lane when charging
-    if (plunger.charge > 0) {
-      ctx.fillStyle = "rgba(0,0,0,0.7)";
-      ctx.fillRect(455, 670, 9, 95);
-      const fillH = plunger.charge * 91;
-      const pGrad = ctx.createLinearGradient(0, 761, 0, 672);
-      pGrad.addColorStop(0, "#45e06f");
-      pGrad.addColorStop(0.5, "#ffae2b");
-      pGrad.addColorStop(1, "#ff3b2f");
-      ctx.fillStyle = pGrad;
-      ctx.fillRect(457, 763 - fillH, 5, fillH);
-    }
-    ctx.restore();
-
-    // Draw Flippers
-    flippers.forEach((f) => {
-      const x2 = f.x + Math.cos(f.angle) * f.len;
-      const y2 = f.y + Math.sin(f.angle) * f.len;
-      ctx.save();
-      ctx.lineCap = "round";
-      // Shadow
-      ctx.beginPath();
-      ctx.moveTo(f.x, f.y + 4);
-      ctx.lineTo(x2, y2 + 4);
-      ctx.strokeStyle = "rgba(0,0,0,0.5)";
-      ctx.lineWidth = f.radius * 2 + 2;
-      ctx.stroke();
-
-      // Outer blaze orange rubber
-      ctx.beginPath();
-      ctx.moveTo(f.x, f.y);
-      ctx.lineTo(x2, y2);
-      ctx.strokeStyle = "#e8621c";
-      ctx.lineWidth = f.radius * 2;
-      ctx.stroke();
-
-      // Inner vintage ivory flipper bat
-      ctx.beginPath();
-      ctx.moveTo(f.x, f.y);
-      ctx.lineTo(x2, y2);
-      ctx.strokeStyle = "#f5e3ba";
-      ctx.lineWidth = f.radius * 1.15;
-      ctx.stroke();
-
-      // Brass pivot bolt
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, 5.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#d4a64a";
-      ctx.fill();
-      ctx.strokeStyle = "#5c3f11";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.restore();
-    });
-
-    // Draw Silver Steel Pinballs + Motion Trails
-    balls.forEach((b) => {
-      // Trail
+    // 10. Playfield-level Balls (balls riding elevated rails draw AFTER wireforms!)
+    const drawBall = (b) => {
+      // Glowing trail
       for (let i = 0; i < b.trail.length; i++) {
         const pt = b.trail[i];
-        const alpha = ((i + 1) / b.trail.length) * 0.22;
+        const alpha = ((i + 1) / b.trail.length) * (b.mode !== "playfield" ? 0.5 : 0.24);
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, BALL_R * (0.45 + 0.45 * (i / b.trail.length)), 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 240, 200, ${alpha})`;
+        ctx.arc(pt.x, pt.y, BALL_R * b.scale * (0.45 + 0.45 * (i / b.trail.length)), 0, Math.PI * 2);
+        ctx.fillStyle = b.mode === "loop"
+          ? `rgba(42, 232, 255, ${alpha})`
+          : b.mode === "rightRamp"
+            ? `rgba(255, 174, 43, ${alpha})`
+            : `rgba(255, 245, 210, ${alpha})`;
         ctx.fill();
       }
 
-      // Chrome steel ball
-      const grad = ctx.createRadialGradient(
-        b.x - 3.5,
-        b.y - 3.5,
-        1.5,
-        b.x,
-        b.y,
-        BALL_R
-      );
-      grad.addColorStop(0, "#ffffff");
-      grad.addColorStop(0.35, "#e2e6eb");
-      grad.addColorStop(0.75, "#8b949e");
-      grad.addColorStop(1, "#353b42");
-
+      const br = BALL_R * b.scale;
+      // Drop shadow (bigger offset when high up on the 360° loop!)
+      const shOff = b.mode !== "playfield" ? 10 : 3;
       ctx.beginPath();
-      ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
+      ctx.arc(b.x + shOff, b.y + shOff, br, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.fill();
+
+      const grad = ctx.createRadialGradient(b.x - br * 0.35, b.y - br * 0.35, 1.5, b.x, b.y, br);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.35, "#e6eef8");
+      grad.addColorStop(0.75, "#7e8ea3");
+      grad.addColorStop(1, "#27303d");
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, br, 0, Math.PI * 2);
       ctx.fillStyle = grad;
       ctx.fill();
       ctx.strokeStyle = "rgba(0,0,0,0.45)";
       ctx.lineWidth = 1;
       ctx.stroke();
+    };
+
+    balls.filter((b) => b.mode === "playfield").forEach(drawBall);
+
+    // 11. Elevated Chrome Wireform Habitrails & 360° LOOP-DE-LOOP (drawn OVER playfield!)
+    drawChromeWireforms();
+
+    // 12. Elevated Balls riding the 360° Loop-de-Loop or Yellowstone Ramp (drawn ON TOP of rails!)
+    balls.filter((b) => b.mode !== "playfield").forEach(drawBall);
+
+    // 13. Spring Plunger
+    const plungerHeadY = 788 + plunger.charge * 36 - plunger.recoil * 12;
+    ctx.save();
+    ctx.strokeStyle = "#f5b942";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let i = 0; i <= 7; i++) {
+      const sy = plungerHeadY + 10 + ((828 - (plungerHeadY + 10)) * i) / 7;
+      const sx = SHOOTER_X + (i % 2 === 0 ? -7 : 7);
+      if (i === 0) ctx.moveTo(SHOOTER_X, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+    ctx.fillStyle = "#e84e1b";
+    ctx.fillRect(SHOOTER_X - 10, plungerHeadY, 20, 10);
+    ctx.strokeStyle = "#fff1c2";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(SHOOTER_X - 10, plungerHeadY, 20, 10);
+
+    if (plunger.charge > 0) {
+      ctx.fillStyle = "rgba(0,0,0,0.75)";
+      ctx.fillRect(474, 695, 9, 98);
+      const fillH = plunger.charge * 94;
+      const pGrad = ctx.createLinearGradient(0, 790, 0, 698);
+      pGrad.addColorStop(0, "#3df57a");
+      pGrad.addColorStop(0.5, "#ffae2b");
+      pGrad.addColorStop(1, "#ff3b30");
+      ctx.fillStyle = pGrad;
+      ctx.fillRect(476, 791 - fillH, 5, fillH);
+    }
+    ctx.restore();
+
+    // 14. Glossy Arcade Flippers
+    flippers.forEach((f) => {
+      const x2 = f.x + Math.cos(f.angle) * f.len;
+      const y2 = f.y + Math.sin(f.angle) * f.len;
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(f.x, f.y + 4); ctx.lineTo(x2, y2 + 4);
+      ctx.strokeStyle = "rgba(0,0,0,0.5)";
+      ctx.lineWidth = f.radius * 2 + 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(f.x, f.y); ctx.lineTo(x2, y2);
+      ctx.strokeStyle = "#ff4e1a";
+      ctx.lineWidth = f.radius * 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(f.x, f.y); ctx.lineTo(x2, y2);
+      ctx.strokeStyle = "#fff4cf";
+      ctx.lineWidth = f.radius * 1.15;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#f5b942";
+      ctx.fill();
+      ctx.restore();
     });
 
-    // Draw Sparks
+    // 15. Sparks & Floating Score Popups
     particles.forEach((p) => {
       ctx.save();
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
@@ -1533,14 +1919,13 @@
       ctx.restore();
     });
 
-    // Draw Floating Score Popups
     popups.forEach((pop) => {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
-      ctx.font = "bold 14px 'Courier New', monospace";
+      ctx.font = "900 15px 'Courier New', monospace";
       ctx.textAlign = "center";
       ctx.fillStyle = "#000";
-      ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
+      ctx.fillText(pop.text, pop.x + 1.5, pop.y + 1.5);
       ctx.fillStyle = pop.color;
       ctx.fillText(pop.text, pop.x, pop.y);
       ctx.restore();
@@ -1555,12 +1940,10 @@
     requestAnimationFrame(loop);
   }
 
-  // Keyboard Controls
+  // Controls
   window.addEventListener("keydown", (e) => {
     const code = e.code;
-    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(code)) {
-      e.preventDefault();
-    }
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(code)) e.preventDefault();
     if (code === "KeyZ" || code === "ArrowLeft" || code === "ShiftLeft") {
       if (!input.left && !tilted && !gameOver) sound.flipper();
       input.left = true;
@@ -1572,8 +1955,7 @@
     } else if (code === "KeyX" || code === "ArrowUp") {
       nudgeTable();
     } else if (code === "KeyM") {
-      const m = sound.toggleMute();
-      muteBtn.textContent = m ? "SOUND: OFF" : "SOUND: ON";
+      muteBtn.textContent = sound.toggleMute() ? "SOUND: OFF" : "SOUND: ON";
     } else if (code === "KeyR" || (code === "Enter" && gameOver)) {
       resetGame();
     }
@@ -1581,71 +1963,26 @@
 
   window.addEventListener("keyup", (e) => {
     const code = e.code;
-    if (code === "KeyZ" || code === "ArrowLeft" || code === "ShiftLeft") {
-      input.left = false;
-    } else if (code === "Slash" || code === "ArrowRight" || code === "ShiftRight") {
-      input.right = false;
-    } else if (code === "Space" || code === "ArrowDown") {
-      input.plunger = false;
-    }
+    if (code === "KeyZ" || code === "ArrowLeft" || code === "ShiftLeft") input.left = false;
+    else if (code === "Slash" || code === "ArrowRight" || code === "ShiftRight") input.right = false;
+    else if (code === "Space" || code === "ArrowDown") input.plunger = false;
   });
 
-  // Mouse / Touch Button Controls
   function bindHoldButton(el, onDown, onUp) {
-    el.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      onDown();
-    });
-    const up = (e) => {
-      e.preventDefault();
-      onUp();
-    };
+    el.addEventListener("pointerdown", (e) => { e.preventDefault(); onDown(); });
+    const up = (e) => { e.preventDefault(); onUp(); };
     el.addEventListener("pointerup", up);
     el.addEventListener("pointerleave", up);
     el.addEventListener("pointercancel", up);
   }
 
-  bindHoldButton(
-    leftBtn,
-    () => {
-      if (!input.left && !tilted && !gameOver) sound.flipper();
-      input.left = true;
-    },
-    () => {
-      input.left = false;
-    }
-  );
-
-  bindHoldButton(
-    rightBtn,
-    () => {
-      if (!input.right && !tilted && !gameOver) sound.flipper();
-      input.right = true;
-    },
-    () => {
-      input.right = false;
-    }
-  );
-
-  bindHoldButton(
-    plungerBtn,
-    () => {
-      input.plunger = true;
-    },
-    () => {
-      input.plunger = false;
-    }
-  );
-
-  muteBtn.addEventListener("click", () => {
-    const m = sound.toggleMute();
-    muteBtn.textContent = m ? "SOUND: OFF" : "SOUND: ON";
-  });
-
+  bindHoldButton(leftBtn, () => { if (!input.left && !tilted && !gameOver) sound.flipper(); input.left = true; }, () => { input.left = false; });
+  bindHoldButton(rightBtn, () => { if (!input.right && !tilted && !gameOver) sound.flipper(); input.right = true; }, () => { input.right = false; });
+  bindHoldButton(plungerBtn, () => { input.plunger = true; }, () => { input.plunger = false; });
+  muteBtn.addEventListener("click", () => { muteBtn.textContent = sound.toggleMute() ? "SOUND: OFF" : "SOUND: ON"; });
   newBtn.addEventListener("click", resetGame);
   playAgainBtn.addEventListener("click", resetGame);
 
-  // Initialize
   renderStaticPlayfield();
   resetGame();
   requestAnimationFrame(loop);

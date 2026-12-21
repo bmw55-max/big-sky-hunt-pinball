@@ -192,41 +192,40 @@
 
   // Puzzle 1: Left Whitetail Deer Sequence Targets (W -> T -> M)
   const deerTargets = [
-    { x: 46, y: 382, r: 14, label: "W", hit: false, flash: 0 },
-    { x: 46, y: 428, r: 14, label: "T", hit: false, flash: 0 },
-    { x: 46, y: 474, r: 14, label: "M", hit: false, flash: 0 },
+    { x: 74, y: 382, r: 14, label: "W", hit: false, flash: 0 },
+    { x: 74, y: 428, r: 14, label: "T", hit: false, flash: 0 },
+    { x: 74, y: 474, r: 14, label: "M", hit: false, flash: 0 },
   ];
 
-  // Right Bonus Standup Targets (Bighorn / Eagle / River)
+  // Right Bonus Standup Targets (R-A-M)
   const rightTargets = [
-    { x: 460, y: 382, r: 13, label: "R", flash: 0 },
-    { x: 460, y: 428, r: 13, label: "A", flash: 0 },
-    { x: 460, y: 474, r: 13, label: "M", flash: 0 },
+    { x: 432, y: 382, r: 13, label: "R", flash: 0 },
+    { x: 432, y: 428, r: 13, label: "A", flash: 0 },
+    { x: 432, y: 474, r: 13, label: "M", flash: 0 },
   ];
 
   // 360° BIG SKY LOOP-DE-LOOP RAMP (Left Entrance)
-  // Ball shoots upward into entrance (x=96, y=280), rides the 360° vertical-perspective loop centered at (104, 175, r=54),
-  // then zips down the left chrome wireform rail straight to the left inlane (x=66, y=580)!
-  const leftLoopGate = { x: 96, y: 278, r: 24, flash: 0 };
+  const leftLoopGate = { x: 108, y: 278, r: 24, flash: 0 };
   const loopWireExit = [
-    { x: 76, y: 222 },
-    { x: 42, y: 280 },
-    { x: 36, y: 375 },
-    { x: 38, y: 485 },
+    { x: 72, y: 222 },
+    { x: 42, y: 262 },
+    { x: 30, y: 330 },
+    { x: 30, y: 495 },
+    { x: 44, y: 552 },
     { x: 64, y: 582 },
   ];
 
-  // Right YELLOWSTONE ELK RAMP (Elevated Chrome Wireform)
-  // Ball shoots upward into entrance (x=414, y=280), climbs up around the upper-right Elk arch,
-  // and glides down the right chrome wireform rail straight to the right inlane (x=442, y=582)!
-  const rightRampGate = { x: 414, y: 278, r: 24, flash: 0 };
+  // Right YELLOWSTONE ELK RAMP (Smooth Sweeping Elevated Chrome Wireform)
+  const rightRampGate = { x: 404, y: 278, r: 24, flash: 0 };
   const rightRampPath = [
-    { x: 414, y: 278 },
-    { x: 428, y: 190 },
-    { x: 446, y: 135 },
-    { x: 472, y: 175 },
-    { x: 472, y: 310 },
-    { x: 472, y: 460 },
+    { x: 404, y: 278 },
+    { x: 416, y: 205 },
+    { x: 432, y: 158 },
+    { x: 454, y: 144 },
+    { x: 472, y: 162 },
+    { x: 478, y: 215 },
+    { x: 478, y: 495 },
+    { x: 464, y: 552 },
     { x: 444, y: 582 },
   ];
 

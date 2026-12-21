@@ -24,6 +24,12 @@
   const leftBtn = document.getElementById("btn-left");
   const rightBtn = document.getElementById("btn-right");
   const plungerBtn = document.getElementById("btn-plunger");
+  const mLeftBtn = document.getElementById("m-left");
+  const mRightBtn = document.getElementById("m-right");
+  const mPlungerBtn = document.getElementById("m-plunger");
+  const mNudgeBtn = document.getElementById("m-nudge");
+  const mMuteBtn = document.getElementById("m-mute");
+  const mNewBtn = document.getElementById("m-new");
 
   // Puzzle HUD elements
   const puzzleEls = {
@@ -1967,18 +1973,102 @@
     else if (code === "Space" || code === "ArrowDown") input.plunger = false;
   });
 
-  function bindHoldButton(el, onDown, onUp) {
-    el.addEventListener("pointerdown", (e) => { e.preventDefault(); onDown(); });
-    const up = (e) => { e.preventDefault(); onUp(); };
-    el.addEventListener("pointerup", up);
-    el.addEventListener("pointerleave", up);
-    el.addEventListener("pointercancel", up);
+  function syncMuteLabels(isMuted) {
+    muteBtn.textContent = isMuted ? "SOUND: OFF" : "SOUND: ON";
+    if (mMuteBtn) mMuteBtn.textContent = isMuted ? "SFX OFF" : "SFX ON";
   }
 
-  bindHoldButton(leftBtn, () => { if (!input.left && !tilted && !gameOver) sound.flipper(); input.left = true; }, () => { input.left = false; });
-  bindHoldButton(rightBtn, () => { if (!input.right && !tilted && !gameOver) sound.flipper(); input.right = true; }, () => { input.right = false; });
-  bindHoldButton(plungerBtn, () => { input.plunger = true; }, () => { input.plunger = false; });
-  muteBtn.addEventListener("click", () => { muteBtn.textContent = sound.toggleMute() ? "SOUND: OFF" : "SOUND: ON"; });
+  function bindHoldButton(el, onDown, onUp) {
+    if (!el) return;
+    const activeIds = new Set();
+    el.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      sound.ensure();
+      if (el.setPointerCapture) {
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      activeIds.add(e.pointerId);
+      el.classList.add("pressed");
+      onDown();
+    });
+    const release = (e) => {
+      if (!activeIds.has(e.pointerId)) return;
+      e.preventDefault();
+      activeIds.delete(e.pointerId);
+      if (activeIds.size === 0) {
+        el.classList.remove("pressed");
+        onUp();
+      }
+    };
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("lostpointercapture", release);
+  }
+
+  // Multi-touch direct canvas zones: tap left half = left flipper, right half = right flipper,
+  // bottom-right shooter lane = hold & release plunger!
+  const canvasTouches = new Map();
+  function recomputeCanvasTouches() {
+    let hasL = false, hasR = false, hasP = false;
+    canvasTouches.forEach((zone) => {
+      if (zone === "left") hasL = true;
+      else if (zone === "right") hasR = true;
+      else if (zone === "plunger") hasP = true;
+    });
+    if (hasL && !input.left && !tilted && !gameOver) sound.flipper();
+    if (hasR && !input.right && !tilted && !gameOver) sound.flipper();
+    input.left = hasL;
+    input.right = hasR;
+    input.plunger = hasP;
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    sound.ensure();
+    const rect = canvas.getBoundingClientRect();
+    const relX = (e.clientX - rect.left) / rect.width;
+    const relY = (e.clientY - rect.top) / rect.height;
+    const ballWaiting = balls.some((b) => b.inShooter && b.y > 700);
+    let zone;
+    if (ballWaiting && relX > 0.78 && relY > 0.62) {
+      zone = "plunger";
+    } else if (relX < 0.5) {
+      zone = "left";
+    } else {
+      zone = "right";
+    }
+    canvasTouches.set(e.pointerId, zone);
+    recomputeCanvasTouches();
+  });
+
+  const endCanvasTouch = (e) => {
+    if (!canvasTouches.has(e.pointerId)) return;
+    e.preventDefault();
+    canvasTouches.delete(e.pointerId);
+    recomputeCanvasTouches();
+  };
+  canvas.addEventListener("pointerup", endCanvasTouch);
+  canvas.addEventListener("pointercancel", endCanvasTouch);
+
+  const pressLeft = () => { if (!input.left && !tilted && !gameOver) sound.flipper(); input.left = true; };
+  const releaseLeft = () => { input.left = false; };
+  const pressRight = () => { if (!input.right && !tilted && !gameOver) sound.flipper(); input.right = true; };
+  const releaseRight = () => { input.right = false; };
+  const pressPlunger = () => { input.plunger = true; };
+  const releasePlunger = () => { input.plunger = false; };
+
+  bindHoldButton(leftBtn, pressLeft, releaseLeft);
+  bindHoldButton(rightBtn, pressRight, releaseRight);
+  bindHoldButton(plungerBtn, pressPlunger, releasePlunger);
+  bindHoldButton(mLeftBtn, pressLeft, releaseLeft);
+  bindHoldButton(mRightBtn, pressRight, releaseRight);
+  bindHoldButton(mPlungerBtn, pressPlunger, releasePlunger);
+
+  if (mNudgeBtn) mNudgeBtn.addEventListener("click", () => { sound.ensure(); nudgeTable(); });
+  if (mMuteBtn) mMuteBtn.addEventListener("click", () => syncMuteLabels(sound.toggleMute()));
+  if (mNewBtn) mNewBtn.addEventListener("click", () => { sound.ensure(); resetGame(); });
+
+  muteBtn.addEventListener("click", () => syncMuteLabels(sound.toggleMute()));
   newBtn.addEventListener("click", resetGame);
   playAgainBtn.addEventListener("click", resetGame);
 

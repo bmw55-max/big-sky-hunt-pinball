@@ -194,12 +194,97 @@ html, body {
   flex-shrink: 0;
 }
 
+.playfield-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.mobile-controls {
+  display: none;
+  width: 100%;
+  margin-top: 6px;
+  gap: 6px;
+  align-items: stretch;
+  touch-action: none;
+}
+
+.m-btn {
+  border-radius: 10px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.m-flipper {
+  flex: 1.25;
+  min-height: 68px;
+  font-size: 16px;
+  background: linear-gradient(180deg, #e84e1b 0%, #992406 100%);
+  color: #fff6de;
+  border: 2px solid #ffd06b;
+  box-shadow: 0 4px 0 #4d1203;
+}
+
+.m-flipper:active,
+.m-flipper.pressed {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #4d1203;
+  background: linear-gradient(180deg, #ff7033 0%, #bd310b 100%);
+}
+
+.m-center-stack {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.m-launch {
+  flex: 1;
+  min-height: 40px;
+  font-size: 11px;
+  background: linear-gradient(180deg, #f5a623 0%, #a86005 100%);
+  color: #fff8e3;
+  border: 2px solid #ffe18c;
+  box-shadow: 0 3px 0 #593202;
+}
+
+.m-launch:active,
+.m-launch.pressed {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #593202;
+}
+
+.m-mini-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4px;
+}
+
+.m-mini {
+  background: #162338;
+  color: #dce9fa;
+  border: 1px solid #44628c;
+  border-radius: 6px;
+  padding: 5px 2px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 #pinball-canvas {
   display: block;
   width: auto;
   height: min(860px, calc(100vh - 175px));
   max-width: 100%;
   aspect-ratio: 540 / 860;
+  touch-action: none;
 }
 
 /* Overlays */
@@ -503,15 +588,71 @@ kbd {
 }
 
 @media (max-width: 860px) {
+  .arcade-room {
+    padding: 4px 4px 16px;
+  }
+  .cabinet {
+    padding: 5px;
+    border-width: 2px;
+    border-radius: 10px;
+  }
+  .backglass {
+    padding: 4px 6px 5px;
+    margin-bottom: 5px;
+  }
+  .marquee-banner {
+    padding-bottom: 3px;
+  }
+  .marquee-bolts,
+  .marquee-sub,
+  .marquee-tagline {
+    display: none;
+  }
+  .marquee-title {
+    font-size: 19px;
+    letter-spacing: 2.5px;
+  }
+  .score-board {
+    grid-template-columns: 1.3fr 1.3fr 0.7fr 0.7fr;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .score-box {
+    padding: 2px 4px;
+  }
+  .score-label {
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+  .led-digits {
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+  .dmd-bar {
+    margin-top: 4px;
+    padding: 3px 6px;
+    font-size: 10.5px;
+    min-height: 20px;
+  }
   .cabinet-body {
     flex-direction: column;
     align-items: center;
+    gap: 8px;
+  }
+  .playfield-column {
+    width: 100%;
+  }
+  #pinball-canvas {
+    height: min(calc(100dvh - 188px), calc((100vw - 24px) * 860 / 540));
+    width: auto;
+    max-width: calc(100vw - 20px);
+  }
+  .mobile-controls {
+    display: flex;
+    max-width: 440px;
   }
   .side-panel {
     width: 100%;
-    max-width: 540px;
-  }
-  .score-board {
-    grid-template-columns: 1fr 1fr;
+    max-width: 440px;
   }
 }

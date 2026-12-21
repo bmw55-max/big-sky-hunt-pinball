@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>BIG SKY HUNT '78 — Montana Arcade Pinball</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -53,26 +54,42 @@
 
       <!-- Playfield + Side Mission & Controls Panel -->
       <div class="cabinet-body">
-        <div class="playfield-frame">
-          <canvas id="pinball-canvas" width="540" height="860"></canvas>
-          <div id="tilt-overlay" class="overlay hidden">
-            <div class="overlay-card tilt-card">
-              <h2>TILT!</h2>
-              <p>EASY ON THE CABINET, HUNTER!</p>
+        <div class="playfield-column">
+          <div class="playfield-frame">
+            <canvas id="pinball-canvas" width="540" height="860"></canvas>
+            <div id="tilt-overlay" class="overlay hidden">
+              <div class="overlay-card tilt-card">
+                <h2>TILT!</h2>
+                <p>EASY ON THE CABINET, HUNTER!</p>
+              </div>
+            </div>
+            <div id="gameover-overlay" class="overlay hidden">
+              <div class="overlay-card">
+                <div class="trophy-badge">★ MONTANA HUNT COMPLETE ★</div>
+                <h2>GAME OVER</h2>
+                <div class="final-stats">
+                  <div><span>FINAL SCORE</span><strong id="final-score">0</strong></div>
+                  <div><span>PUZZLES BEATEN</span><strong id="final-trophies">0 / 4</strong></div>
+                  <div><span>LOOPS RIDDEN</span><strong id="final-loops">0</strong></div>
+                  <div><span>BEST SCORE</span><strong id="final-best">0</strong></div>
+                </div>
+                <button id="play-again-btn" class="arcade-btn">PLAY AGAIN (ENTER)</button>
+              </div>
             </div>
           </div>
-          <div id="gameover-overlay" class="overlay hidden">
-            <div class="overlay-card">
-              <div class="trophy-badge">★ MONTANA HUNT COMPLETE ★</div>
-              <h2>GAME OVER</h2>
-              <div class="final-stats">
-                <div><span>FINAL SCORE</span><strong id="final-score">0</strong></div>
-                <div><span>PUZZLES BEATEN</span><strong id="final-trophies">0 / 4</strong></div>
-                <div><span>LOOPS RIDDEN</span><strong id="final-loops">0</strong></div>
-                <div><span>BEST SCORE</span><strong id="final-best">0</strong></div>
+
+          <!-- Mobile Thumb Control Bar (visible on mobile right beneath the table!) -->
+          <div class="mobile-controls" aria-label="Touch Controls">
+            <button id="m-left" class="m-btn m-flipper">◄ LEFT</button>
+            <div class="m-center-stack">
+              <button id="m-plunger" class="m-btn m-launch">HOLD LAUNCH</button>
+              <div class="m-mini-row">
+                <button id="m-nudge" class="m-mini">NUDGE</button>
+                <button id="m-mute" class="m-mini">SFX ON</button>
+                <button id="m-new" class="m-mini">RESET</button>
               </div>
-              <button id="play-again-btn" class="arcade-btn">PLAY AGAIN (ENTER)</button>
             </div>
+            <button id="m-right" class="m-btn m-flipper">RIGHT ►</button>
           </div>
         </div>
 

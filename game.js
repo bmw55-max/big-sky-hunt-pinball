@@ -111,12 +111,12 @@
   }
   addPolyline(archPts, 0.45);
 
-  // Outer left wall -> lower apron drain
+  // Outer left wall -> lower apron drain (50px clearance below left flipper pivot so outlane NEVER wedges!)
   addPolyline([
     [18, 165],
-    [18, 665],
-    [152, 764],
-    [152, 870],
+    [18, 668],
+    [156, 796],
+    [156, 870],
   ], 0.5);
 
   // Outer right wall (shooter lane)
@@ -132,25 +132,25 @@
     [490, 178],
   ], 0.5);
 
-  // Right lower apron -> drain
+  // Right lower apron -> drain (50px clearance below right flipper pivot!)
   addPolyline([
-    [490, 665],
-    [356, 764],
-    [356, 870],
+    [490, 668],
+    [352, 796],
+    [352, 870],
   ], 0.5);
 
-  // Left inlane guide (feeds left flipper)
+  // Left inlane guide (feeds seamlessly onto top of left flipper)
   addPolyline([
     [60, 585],
     [60, 662],
-    [154, 732],
+    [156, 736],
   ], 0.45);
 
-  // Right inlane guide (feeds right flipper)
+  // Right inlane guide (feeds seamlessly onto top of right flipper)
   addPolyline([
     [448, 585],
     [448, 662],
-    [354, 732],
+    [352, 736],
   ], 0.45);
 
   // Left & Right Neon Slingshots
@@ -196,18 +196,18 @@
     { x: 254, y: 365, r: 26, points: 350, label: "CAMP", color: "#e62e3d", rim: "#ffd27d", flash: 0, pitch: 2 },
   ];
 
-  // Puzzle 1: Left Whitetail Deer Sequence Targets (W -> T -> M)
+  // Puzzle 1: Left Whitetail Deer Sequence Targets (W -> T -> M) — 30px clear gaps between targets!
   const deerTargets = [
-    { x: 74, y: 382, r: 14, label: "W", hit: false, flash: 0 },
-    { x: 74, y: 428, r: 14, label: "T", hit: false, flash: 0 },
-    { x: 74, y: 474, r: 14, label: "M", hit: false, flash: 0 },
+    { x: 74, y: 368, r: 12, label: "W", hit: false, flash: 0 },
+    { x: 74, y: 422, r: 12, label: "T", hit: false, flash: 0 },
+    { x: 74, y: 476, r: 12, label: "M", hit: false, flash: 0 },
   ];
 
-  // Right Bonus Standup Targets (R-A-M)
+  // Right Bonus Standup Targets (R-A-M) — 30px clear gaps between targets!
   const rightTargets = [
-    { x: 432, y: 382, r: 13, label: "R", flash: 0 },
-    { x: 432, y: 428, r: 13, label: "A", flash: 0 },
-    { x: 432, y: 474, r: 13, label: "M", flash: 0 },
+    { x: 432, y: 368, r: 12, label: "R", flash: 0 },
+    { x: 432, y: 422, r: 12, label: "A", flash: 0 },
+    { x: 432, y: 476, r: 12, label: "M", flash: 0 },
   ];
 
   // 360° BIG SKY LOOP-DE-LOOP RAMP (Left Entrance)
@@ -440,12 +440,12 @@
     apronGrad.addColorStop(0, "#d92b1c");
     apronGrad.addColorStop(0.5, "#9c160e");
     apronGrad.addColorStop(1, "#4a0905");
-    // Left apron wing
+    // Left apron wing (matches outer drain wall cleanly)
     g.fillStyle = apronGrad;
     g.beginPath();
     g.moveTo(0, 680);
-    g.lineTo(152, 764);
-    g.lineTo(152, H);
+    g.lineTo(156, 796);
+    g.lineTo(156, H);
     g.lineTo(0, H);
     g.closePath();
     g.fill();
@@ -456,8 +456,8 @@
     // Right apron wing
     g.beginPath();
     g.moveTo(490, 680);
-    g.lineTo(356, 764);
-    g.lineTo(356, H);
+    g.lineTo(352, 796);
+    g.lineTo(352, H);
     g.lineTo(490, H);
     g.closePath();
     g.fill();
@@ -1105,6 +1105,10 @@
     if (vn < 0) {
       ball.vx -= (1 + restitution) * vn * nx;
       ball.vy -= (1 + restitution) * vn * ny;
+      // Never balance dead-center on a vertical rail tip
+      if (Math.abs(nx) < 0.12 && ny < -0.9 && Math.abs(ball.vx) < 0.8) {
+        ball.vx += (Math.random() < 0.5 ? -1.6 : 1.6);
+      }
       if (extraKick > 0) {
         ball.vx += nx * extraKick;
         ball.vy += ny * extraKick;
@@ -1205,13 +1209,13 @@
     // Plunger
     if (input.plunger && !gameOver) {
       plunger.charging = true;
-      plunger.charge = Math.min(1, plunger.charge + 0.025);
+      plunger.charge = Math.min(1, plunger.charge + 0.028);
     } else if (plunger.charging) {
-      const power = 0.38 + plunger.charge * 0.62;
+      const power = 0.55 + plunger.charge * 0.45;
       balls.forEach((b) => {
-        if (b.inShooter && b.y > 700) {
-          b.vy = -(17.2 + power * 8.0);
-          b.vx = (Math.random() - 0.5) * 0.3;
+        if (b.inShooter && b.y > 680) {
+          b.vy = -(19.5 + power * 6.0);
+          b.vx = (Math.random() - 0.5) * 0.25;
           b.launched = true;
           ballSaveTimer = 600;
           sound.plunger(power);
@@ -1555,11 +1559,32 @@
       }
     }
 
-    // Trails & Drain checks
+    // Trails, Automatic Ball Search (anti-stuck failsafe), & Drain checks
     for (let i = balls.length - 1; i >= 0; i--) {
       const b = balls[i];
       b.trail.push({ x: b.x, y: b.y, mode: b.mode });
       if (b.trail.length > 9) b.trail.shift();
+
+      // Stern-style automatic Ball Search if a playfield ball stalls for > 2.2s
+      if (b.mode === "playfield" && !b.inShooter) {
+        const spd = Math.hypot(b.vx, b.vy);
+        if (spd < 0.45) {
+          b.stuckFrames = (b.stuckFrames || 0) + 1;
+          if (b.stuckFrames > 130) {
+            b.stuckFrames = 0;
+            const towardCenter = b.x < 254 ? 1 : -1;
+            b.vx = towardCenter * (4.5 + Math.random() * 2.5);
+            b.vy = -(6.5 + Math.random() * 2.5);
+            sound.slingshot();
+            spawnSparks(b.x, b.y, "#2ae8ff", 12);
+            setCallout("BALL SEARCH KICK!", 90);
+          }
+        } else {
+          b.stuckFrames = 0;
+        }
+      } else {
+        b.stuckFrames = 0;
+      }
 
       if (b.y > H + 24) {
         balls.splice(i, 1);
@@ -2054,7 +2079,13 @@
   const releaseLeft = () => { input.left = false; };
   const pressRight = () => { if (!input.right && !tilted && !gameOver) sound.flipper(); input.right = true; };
   const releaseRight = () => { input.right = false; };
-  const pressPlunger = () => { input.plunger = true; };
+  const pressPlunger = () => {
+    input.plunger = true;
+    if (!gameOver) {
+      plunger.charging = true;
+      plunger.charge = Math.max(plunger.charge, 0.25);
+    }
+  };
   const releasePlunger = () => { input.plunger = false; };
 
   bindHoldButton(leftBtn, pressLeft, releaseLeft);

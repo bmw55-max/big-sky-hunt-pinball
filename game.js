@@ -153,6 +153,22 @@
     [352, 736],
   ], 0.45);
 
+  // Upper-left inward deflector rail (sends fast arch shots straight into the middle!)
+  addPolyline([
+    [18, 165],
+    [68, 215],
+  ], 0.85);
+
+  // Lower-side rubber deflectors above outlanes (keeps wall-hugging balls in play!)
+  addPolyline([
+    [18, 535],
+    [48, 565],
+  ], 0.8);
+  addPolyline([
+    [490, 535],
+    [460, 565],
+  ], 0.8);
+
   // Left & Right Neon Slingshots
   const leftSlingPts = [[98, 560], [164, 662], [98, 646], [98, 560]];
   walls.push({ x1: 98, y1: 560, x2: 164, y2: 662, restitution: 1.38, isSlingshot: true, side: "left", flash: 0 });
@@ -1211,15 +1227,15 @@
       plunger.charging = true;
       plunger.charge = Math.min(1, plunger.charge + 0.028);
     } else if (plunger.charging) {
-      const power = 0.55 + plunger.charge * 0.45;
+      const charge = Math.max(0.25, plunger.charge);
       balls.forEach((b) => {
         if (b.inShooter && b.y > 680) {
-          b.vy = -(19.5 + power * 6.0);
-          b.vx = (Math.random() - 0.5) * 0.25;
+          b.vy = -(17.6 + charge * 3.6);
+          b.vx = (Math.random() - 0.5) * 0.2;
           b.launched = true;
           ballSaveTimer = 600;
-          sound.plunger(power);
-          setCallout("BALL IN PLAY! SHOOT LEFT CYAN RAMP FOR 360° LOOP!", 180);
+          sound.plunger(charge);
+          setCallout("BALL IN PLAY! AIM FOR GRIZZLY BOSS & 360° LOOP!", 180);
         }
       });
       plunger.recoil = plunger.charge;
@@ -1287,7 +1303,7 @@
         const pressed = !tilted && !gameOver && (f.side === "left" ? input.left : input.right);
         const target = pressed ? f.activeAngle : f.restAngle;
         const diff = target - f.angle;
-        const speed = pressed ? 0.38 : 0.22;
+        const speed = pressed ? 0.16 : 0.14;
         f.angle += Math.sign(diff) * Math.min(Math.abs(diff), speed * dt * 4.5);
         f.angVel = (f.angle - f.prevAngle) / dt;
       });

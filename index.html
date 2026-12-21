@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BIG SKY HUNT '78 — Montana Hunting Pinball</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="arcade-room">
+    <div class="cabinet">
+      <!-- Top Backglass / Marquee -->
+      <header class="backglass">
+        <div class="marquee-banner">
+          <div class="marquee-bolts">
+            <span class="bolt"></span>
+            <span class="bolt"></span>
+          </div>
+          <div class="marquee-title-wrap">
+            <div class="marquee-sub">★ BIG SKY AMUSEMENT CO. ★ BOZEMAN, MT ★ EST. 1978 ★</div>
+            <h1 class="marquee-title">BIG SKY HUNT '78</h1>
+            <div class="marquee-tagline">TREASURE STATE OLD-SCHOOL HUNTING PINBALL</div>
+          </div>
+          <div class="marquee-bolts">
+            <span class="bolt"></span>
+            <span class="bolt"></span>
+          </div>
+        </div>
+
+        <!-- Score Reels / 7-Segment LED Display -->
+        <div class="score-board">
+          <div class="score-box">
+            <div class="score-label">SCORE</div>
+            <div id="score-display" class="led-digits">000000</div>
+          </div>
+          <div class="score-box">
+            <div class="score-label">HIGH SCORE</div>
+            <div id="highscore-display" class="led-digits led-amber">000000</div>
+          </div>
+          <div class="score-box small">
+            <div class="score-label">BALL</div>
+            <div id="ball-display" class="led-digits led-green">1 / 3</div>
+          </div>
+          <div class="score-box small">
+            <div class="score-label">BONUS</div>
+            <div id="mult-display" class="led-digits led-amber">1X</div>
+          </div>
+        </div>
+
+        <!-- Status / Callout Ticker -->
+        <div class="callout-bar">
+          <span id="callout-text">PULL PLUNGER (SPACE / ↓) TO START THE HUNT!</span>
+        </div>
+      </header>
+
+      <!-- Main Body: Playfield + Side Cabinet Panel -->
+      <div class="cabinet-body">
+        <div class="playfield-frame">
+          <canvas id="pinball-canvas" width="520" height="820"></canvas>
+          <div id="tilt-overlay" class="overlay hidden">
+            <div class="overlay-card tilt-card">
+              <h2>TILT!</h2>
+              <p>EASY ON THE CABINET, HUNTER!</p>
+            </div>
+          </div>
+          <div id="gameover-overlay" class="overlay hidden">
+            <div class="overlay-card">
+              <div class="trophy-badge">★ HUNT COMPLETE ★</div>
+              <h2>GAME OVER</h2>
+              <div class="final-stats">
+                <div><span>FINAL SCORE</span><strong id="final-score">0</strong></div>
+                <div><span>TROPHIES BAGGED</span><strong id="final-trophies">0</strong></div>
+                <div><span>BEST SCORE</span><strong id="final-best">0</strong></div>
+              </div>
+              <button id="play-again-btn" class="arcade-btn">INSERT COIN / PLAY AGAIN (ENTER)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Side Wooden Apron / Controls & Legend -->
+        <aside class="side-panel">
+          <div class="wood-card">
+            <h3>CONTROLS</h3>
+            <ul class="controls-list">
+              <li><kbd>Z</kbd> / <kbd>←</kbd> / <kbd>L-Shift</kbd> <span>Left Flipper</span></li>
+              <li><kbd>/</kbd> / <kbd>→</kbd> / <kbd>R-Shift</kbd> <span>Right Flipper</span></li>
+              <li><kbd>SPACE</kbd> / <kbd>↓</kbd> <span>Hold &amp; Release Plunger</span></li>
+              <li><kbd>X</kbd> / <kbd>↑</kbd> <span>Nudge Cabinet</span></li>
+              <li><kbd>M</kbd> <span>Mute / Sound</span></li>
+              <li><kbd>R</kbd> <span>New Game</span></li>
+            </ul>
+            <div class="touch-controls">
+              <button id="btn-left" class="arcade-btn small-btn">◄ LEFT</button>
+              <button id="btn-plunger" class="arcade-btn small-btn amber-btn">LAUNCH</button>
+              <button id="btn-right" class="arcade-btn small-btn">RIGHT ►</button>
+            </div>
+            <div class="action-row">
+              <button id="btn-mute" class="mini-btn">🔊 SOUND ON</button>
+              <button id="btn-new" class="mini-btn">↺ NEW GAME</button>
+            </div>
+          </div>
+
+          <div class="wood-card">
+            <h3>MONTANA TROPHY LOG</h3>
+            <div class="trophy-grid">
+              <div class="trophy-item" id="trophy-deer">
+                <span class="lamp"></span>
+                <div>
+                  <div class="t-name">WHITETAIL &amp; MULE DEER</div>
+                  <div class="t-desc">Drop all 3 Deer Targets (Left)</div>
+                </div>
+              </div>
+              <div class="trophy-item" id="trophy-buck">
+                <span class="lamp"></span>
+                <div>
+                  <div class="t-name">6x6 BULL ELK</div>
+                  <div class="t-desc">Drop all 3 Elk Antler Targets (Right)</div>
+                </div>
+              </div>
+              <div class="trophy-item" id="trophy-duck">
+                <span class="lamp"></span>
+                <div>
+                  <div class="t-name">YELLOWSTONE MALLARDS</div>
+                  <div class="t-desc">Light M-O-N-T Top Rollover Lanes</div>
+                </div>
+              </div>
+              <div class="trophy-item" id="trophy-bear">
+                <span class="lamp"></span>
+                <div>
+                  <div class="t-name">BOB MARSHALL GRIZZLY</div>
+                  <div class="t-desc">Rip the Grizzly Trail Spinner</div>
+                </div>
+              </div>
+              <div class="trophy-item" id="trophy-elk">
+                <span class="lamp"></span>
+                <div>
+                  <div class="t-name">BIG SKY MULTIBALL</div>
+                  <div class="t-desc">Bag Any 3 Trophies for 2-Ball Frenzy!</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="wood-card rules-card">
+            <h3>OLD-SCHOOL SCORING</h3>
+            <p>• <strong>Deer, Bear &amp; Campfire Bumpers:</strong> 150–300 pts</p>
+            <p>• <strong>M-O-N-T Top Lanes:</strong> +1X Bonus Multiplier</p>
+            <p>• <strong>Whitetail &amp; Mule Deer Targets (Left):</strong> 500 pts + 2,500 Sweep</p>
+            <p>• <strong>Bull Elk Targets (Right):</strong> 500 pts + 2,500 Sweep</p>
+            <p>• <strong>Montana Cabin Kickout Hole:</strong> 1,500 pts + Skill Bonus</p>
+            <p>• <strong>Extra Ball:</strong> Awarded at 25,000 pts!</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script src="sound.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

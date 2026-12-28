@@ -1983,6 +1983,10 @@
   function loop() {
     stepPhysics();
     draw();
+    if (mPlungerBtn) {
+      const waiting = !gameOver && balls.some((b) => b.inShooter && b.y > 680);
+      mPlungerBtn.classList.toggle("hidden-launch", !waiting);
+    }
     requestAnimationFrame(loop);
   }
 

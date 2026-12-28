@@ -2002,6 +2002,8 @@
       nudgeTable();
     } else if (code === "KeyM") {
       muteBtn.textContent = sound.toggleMute() ? "SOUND: OFF" : "SOUND: ON";
+    } else if (code === "KeyF") {
+      toggleFullscreen();
     } else if (code === "KeyR" || (code === "Enter" && gameOver)) {
       resetGame();
     }
@@ -2118,6 +2120,59 @@
   muteBtn.addEventListener("click", () => syncMuteLabels(sound.toggleMute()));
   newBtn.addEventListener("click", resetGame);
   playAgainBtn.addEventListener("click", resetGame);
+
+  // Fullscreen & mobile puzzles drawer controls
+  const fsBtn = document.getElementById("btn-fullscreen");
+  const puzzlesBtn = document.getElementById("btn-puzzles");
+  const closePuzzlesBtn = document.getElementById("btn-close-puzzles");
+  const sidePanelEl = document.getElementById("side-panel");
+
+  function syncFullscreenLabel() {
+    const active = document.body.classList.contains("fs-active") || Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    if (fsBtn) fsBtn.textContent = active ? "EXIT FULL" : "FULL SCREEN";
+  }
+
+  function toggleFullscreen() {
+    const docEl = document.documentElement;
+    const isNativeFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    const isCssFs = document.body.classList.contains("fs-active");
+
+    if (isNativeFs || isCssFs) {
+      document.body.classList.remove("fs-active");
+      if (isNativeFs) {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+      }
+      syncFullscreenLabel();
+      return;
+    }
+
+    document.body.classList.add("fs-active");
+    const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+    if (req) {
+      try {
+        Promise.resolve(req.call(docEl)).catch(() => {});
+      } catch (_) {}
+    }
+    syncFullscreenLabel();
+  }
+
+  if (fsBtn) fsBtn.addEventListener("click", toggleFullscreen);
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) document.body.classList.remove("fs-active");
+    syncFullscreenLabel();
+  });
+  document.addEventListener("webkitfullscreenchange", () => {
+    if (!document.webkitFullscreenElement) document.body.classList.remove("fs-active");
+    syncFullscreenLabel();
+  });
+
+  if (puzzlesBtn && sidePanelEl) {
+    puzzlesBtn.addEventListener("click", () => sidePanelEl.classList.toggle("drawer-open"));
+  }
+  if (closePuzzlesBtn && sidePanelEl) {
+    closePuzzlesBtn.addEventListener("click", () => sidePanelEl.classList.remove("drawer-open"));
+  }
 
   renderStaticPlayfield();
   resetGame();

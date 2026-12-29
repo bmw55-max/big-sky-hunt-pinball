@@ -1,91 +1,208 @@
+/* ==========================================================================
+   BIG SKY HUNT 3D — Modern Three.js WebGL Montana Pinball Machine
+   True 3D PBR Cabinet, Backbox, Corkscrew Spiral Ramp, 360° Vertical Loop,
+   2 Mechanical Spinning Flappers (Spinners), Trophy Cabin Multiball Lock,
+   Upper 3rd Flipper, 7 3D Pop Bumpers (PIKE/BASS/BUCK/ELK/CAMP/MOOSE/TROUT),
+   3D Grizzly Boss Bash Toy & 3D Yellowstone Fly Fishing!
+   ========================================================================== */
+
 (() => {
   "use strict";
 
   const canvas = document.getElementById("pinball-canvas");
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width;   // 540
-  const H = canvas.height;  // 860
+  const sound = new window.PinballSound();
 
-  // HUD elements
+  // DOM HUD elements
   const scoreEl = document.getElementById("score-display");
   const highScoreEl = document.getElementById("highscore-display");
   const ballEl = document.getElementById("ball-display");
   const multEl = document.getElementById("mult-display");
+  const lockEl = document.getElementById("lock-display");
   const calloutEl = document.getElementById("callout-text");
   const tiltOverlay = document.getElementById("tilt-overlay");
-  const gameOverOverlay = document.getElementById("gameover-overlay");
+  const gameoverOverlay = document.getElementById("gameover-overlay");
   const finalScoreEl = document.getElementById("final-score");
   const finalTrophiesEl = document.getElementById("final-trophies");
   const finalFishEl = document.getElementById("final-fish");
   const finalLoopsEl = document.getElementById("final-loops");
   const finalBestEl = document.getElementById("final-best");
-  const playAgainBtn = document.getElementById("play-again-btn");
-  const muteBtn = document.getElementById("btn-mute");
-  const newBtn = document.getElementById("btn-new");
-  const leftBtn = document.getElementById("btn-left");
-  const rightBtn = document.getElementById("btn-right");
-  const plungerBtn = document.getElementById("btn-plunger");
-  const mLeftBtn = document.getElementById("m-left");
-  const mRightBtn = document.getElementById("m-right");
-  const mPlungerBtn = document.getElementById("m-plunger");
-  const mNudgeBtn = document.getElementById("m-nudge");
-  const mMuteBtn = document.getElementById("m-mute");
-  const mNewBtn = document.getElementById("m-new");
 
   // Puzzle HUD elements
-  const puzzleEls = {
-    deer: { card: document.getElementById("puzzle-deer"), status: document.getElementById("status-deer"), fill: document.getElementById("fill-deer") },
-    elk:  { card: document.getElementById("puzzle-elk"),  status: document.getElementById("status-elk"),  fill: document.getElementById("fill-elk") },
-    bear: { card: document.getElementById("puzzle-bear"), status: document.getElementById("status-bear"), fill: document.getElementById("fill-bear") },
-    fish: { card: document.getElementById("puzzle-fish"), status: document.getElementById("status-fish"), fill: document.getElementById("fill-fish") },
-    grand:{ card: document.getElementById("puzzle-grand"),status: document.getElementById("status-grand"),fill: document.getElementById("fill-grand") },
-  };
+  const pDeerItem = document.getElementById("puzzle-deer");
+  const pElkItem = document.getElementById("puzzle-elk");
+  const pBearItem = document.getElementById("puzzle-bear");
+  const pFishItem = document.getElementById("puzzle-fish");
+  const pGrandItem = document.getElementById("puzzle-grand");
+  const sDeer = document.getElementById("status-deer");
+  const sElk = document.getElementById("status-elk");
+  const sBear = document.getElementById("status-bear");
+  const sFish = document.getElementById("status-fish");
+  const sGrand = document.getElementById("status-grand");
+  const fDeer = document.getElementById("fill-deer");
+  const fElk = document.getElementById("fill-elk");
+  const fBear = document.getElementById("fill-bear");
+  const fFish = document.getElementById("fill-fish");
+  const fGrand = document.getElementById("fill-grand");
 
-  const sound = new window.PinballSound();
-
-  // Physics constants
-  const GRAVITY = 0.235;
+  // Logical Playfield Coordinates (mapped to 3D World Space)
+  const W = 540;
+  const H = 860;
   const BALL_R = 10;
-  const SUBSTEPS = 8;
-  const MAX_SPEED = 24;
-  const SHOOTER_X = 508;
+  const SCALE = 0.04; // 540 -> 21.6 world units wide, 860 -> 34.4 world units long
+  const toWX = (x) => (x - W / 2) * SCALE;
+  const toWZ = (y) => (y - H / 2) * SCALE;
+  const toWY = (h) => h * SCALE;
+
+  const GRAVITY = 0.275;
+  const SUBSTEPS = 6;
+  const MAX_SPEED = 21.5;
 
   // Game State
   let score = 0;
-  let highScore = Number(localStorage.getItem("bigsky_deluxe_highscore") || 0);
+  let highScore = Number(localStorage.getItem("bigsky_pinball_hi_v3") || 0);
   let ballNum = 1;
-  let maxBalls = 3;
-  let extraBallAwarded = false;
+  const TOTAL_BALLS = 3;
   let multiplier = 1;
   let loopsRidden = 0;
   let fishCaught = 0;
+  let cabinLocks = 0;
   let gameOver = false;
   let tilted = false;
   let tiltWarnings = 0;
-  let tiltCooldown = 0;
-  let shakeTime = 0;
-  let shakeX = 0;
-  let shakeY = 0;
+  let tiltDecayTimer = 0;
   let ballSaveTimer = 0;
-  let calloutTimer = 0;
   let frameCount = 0;
+  let strobeTimer = 0;
+  let shakeTimer = 0;
+  let cameraMode = 0; // 0 = 3D Dynamic, 1 = 3D Low Action, 2 = Overhead Pro
 
-  // 5 Interactive Hunting & Fishing Puzzles State
+  // Interactive Puzzles
   const puzzles = {
-    deerStep: 0,       // 0 -> W, 1 -> T, 2 -> M, 3 -> beaten!
+    deerStep: 0,
     deerBeaten: false,
-    elkComboTimer: 0,  // frames remaining after riding 360° loop
+    elkComboTimer: 0,
     elkBeaten: false,
-    bearHits: 0,       // 0..5 hits on center Grizzly Boss
+    bearHits: 0,
     bearBeaten: false,
-    fishStep: 0,       // 0 -> Cast, 1 -> Fish On!, 2 -> Landed Trout!
+    fishStep: 0,
     fishBeaten: false,
     grandActive: false,
     grandTimer: 0,
     grandBeaten: false,
   };
 
-  // Yellowstone River Fly Fishing Hole (rollover zone right on the river!)
+  // Inputs
+  const keys = { left: false, right: false, plunger: false };
+  let plungerCharge = 0;
+  let plungerCharging = false;
+
+  // =========================================================================
+  // PLAYFIELD GEOMETRY & MECHANISMS (Clean Clearances, Zero Stuck-Ball Traps)
+  // =========================================================================
+  const walls = [];
+  function addPolyWalls(pts, restitution = 0.55) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      walls.push({
+        x1: pts[i][0], y1: pts[i][1],
+        x2: pts[i + 1][0], y2: pts[i + 1][1],
+        restitution,
+      });
+    }
+  }
+
+  // Outer perimeter & top arch
+  const outerArch = [];
+  const archCx = 270, archCy = 178, archRx = 252, archRy = 158;
+  for (let i = 0; i <= 32; i++) {
+    const a = Math.PI + (Math.PI * i) / 32;
+    outerArch.push([archCx + Math.cos(a) * archRx, archCy + Math.sin(a) * archRy]);
+  }
+  addPolyWalls(outerArch, 0.52);
+
+  // Left & Right outer walls + shooter lane
+  addPolyWalls([[18, 178], [18, 678], [156, 796]], 0.52);
+  addPolyWalls([[522, 178], [522, 830], [490, 830], [490, 198]], 0.5);
+  addPolyWalls([[490, 198], [490, 678], [352, 796]], 0.52);
+
+  // Upper-left inward deflector + lower drain bounce deflectors
+  addPolyWalls([[18, 225], [34, 248], [18, 272]], 0.75);
+  addPolyWalls([[18, 520], [46, 558], [18, 588]], 0.85);
+  addPolyWalls([[490, 520], [462, 558], [490, 588]], 0.85);
+
+  // Shooter one-way exit guide
+  addPolyWalls([[490, 198], [472, 152]], 0.5);
+
+  // Left & Right Inlane guides feeding cleanly onto the flippers
+  addPolyWalls([[58, 586], [58, 670], [156, 738]], 0.45);
+  addPolyWalls([[450, 586], [450, 670], [352, 738]], 0.45);
+
+  // Top M-O-N-T rollover lane dividers
+  addPolyWalls([[184, 58], [184, 108]], 0.6);
+  addPolyWalls([[250, 58], [250, 108]], 0.6);
+  addPolyWalls([[316, 58], [316, 108]], 0.6);
+
+  // Slingshots
+  const slingshots = [
+    { x1: 98, y1: 564, x2: 162, y2: 662, nx: 0.84, ny: -0.54, flash: 0 },
+    { x1: 410, y1: 564, x2: 346, y2: 662, nx: -0.84, ny: -0.54, flash: 0 },
+  ];
+  addPolyWalls([[98, 564], [98, 646], [162, 662]], 0.5);
+  addPolyWalls([[410, 564], [410, 646], [346, 662]], 0.5);
+
+  // Top M-O-N-T Rollovers
+  const rollovers = [
+    { x: 152, y: 88, r: 15, label: "M", lit: false, cooldown: 0 },
+    { x: 217, y: 88, r: 15, label: "O", lit: false, cooldown: 0 },
+    { x: 282, y: 88, r: 15, label: "N", lit: false, cooldown: 0 },
+    { x: 347, y: 88, r: 15, label: "T", lit: false, cooldown: 0 },
+  ];
+
+  // Centerpiece 3D Grizzly Boss Bash Toy
+  const grizzlyBoss = { x: 254, y: 238, r: 42, flash: 0, shake: 0 };
+
+  // 7 3D Illuminated Montana Pop Bumpers
+  const bumpers = [
+    { x: 196, y: 152, r: 20, points: 300, label: "PIKE",  color: 0x1a7fa0, hex: "#1a7fa0", rim: 0xbcefff, flash: 0, pitch: 0 },
+    { x: 312, y: 152, r: 20, points: 300, label: "BASS",  color: 0x228c6e, hex: "#228c6e", rim: 0xbff5e6, flash: 0, pitch: 1 },
+    { x: 155, y: 318, r: 23, points: 250, label: "BUCK",  color: 0xd9641e, hex: "#d9641e", rim: 0xffe17d, flash: 0, pitch: 2 },
+    { x: 353, y: 318, r: 23, points: 250, label: "ELK",   color: 0x2088cc, hex: "#2088cc", rim: 0xb5f4ff, flash: 0, pitch: 3 },
+    { x: 254, y: 365, r: 25, points: 350, label: "CAMP",  color: 0xd42c3c, hex: "#d42c3c", rim: 0xffd27d, flash: 0, pitch: 4 },
+    { x: 156, y: 406, r: 20, points: 300, label: "MOOSE", color: 0x2e944e, hex: "#2e944e", rim: 0xc4f5d2, flash: 0, pitch: 5 },
+    { x: 352, y: 406, r: 20, points: 300, label: "TROUT", color: 0x1c94a3, hex: "#1c94a3", rim: 0xbff4fa, flash: 0, pitch: 6 },
+  ];
+
+  // Whitetail Deer Standup Targets (W -> T -> M)
+  const deerTargets = [
+    { x: 74, y: 368, r: 12, label: "W", hit: false, flash: 0 },
+    { x: 74, y: 422, r: 12, label: "T", hit: false, flash: 0 },
+    { x: 74, y: 476, r: 12, label: "M", hit: false, flash: 0 },
+  ];
+
+  // Right Bonus Standup Targets (R-A-M)
+  const rightTargets = [
+    { x: 432, y: 368, r: 12, label: "R", flash: 0 },
+    { x: 432, y: 422, r: 12, label: "A", flash: 0 },
+    { x: 432, y: 476, r: 12, label: "M", flash: 0 },
+  ];
+
+  // 2 Mechanical Spinning Flappers (Spinners!)
+  const spinners = [
+    { x: 108, y: 312, w: 34, angle: 0, angVel: 0, spinAccum: 0, cooldown: 0, label: "GRIZZLY SPINNER", color: 0x38d9ff },
+    { x: 404, y: 312, w: 34, angle: 0, angVel: 0, spinAccum: 0, cooldown: 0, label: "RAPIDS SPINNER",  color: 0xffb338 },
+  ];
+
+  // Trophy Cabin Multiball Lock Scoop (Dedicated Multiball Zone!)
+  const cabinLock = {
+    x: 372,
+    y: 214,
+    r: 22,
+    cooldown: 0,
+    flash: 0,
+    holdBall: null,
+    holdTimer: 0,
+  };
+
+  // Yellowstone River Fly-Fishing Hole (Rollover Sensor)
   const fishingSpot = {
     x: 254,
     y: 472,
@@ -95,243 +212,237 @@
     jumpTimer: 0,
   };
 
-  const input = { left: false, right: false, plunger: false };
-  const plunger = { charge: 0, charging: false, recoil: 0 };
-
-  let balls = [];
-  const particles = [];
-  const popups = [];
-
-  // Playfield Walls
-  const walls = [];
-  function addPolyline(pts, restitution = 0.55) {
-    for (let i = 0; i < pts.length - 1; i++) {
-      walls.push({
-        x1: pts[i][0], y1: pts[i][1],
-        x2: pts[i + 1][0], y2: pts[i + 1][1],
-        restitution, isSlingshot: false, side: null, flash: 0,
-      });
+  // 3D Vertical 360° Big Sky Loop-de-Loop Ramp (Left Entrance)
+  const leftLoopGate = { x: 108, y: 274, r: 22, flash: 0 };
+  // 3D path for the vertical 360° loop + elevated chrome return wireform
+  function buildLeftLoopCurve() {
+    const pts = [];
+    // Entry climbing into vertical 3D loop centered near (95, 195)
+    pts.push(new THREE.Vector3(toWX(108), toWY(10), toWZ(274)));
+    pts.push(new THREE.Vector3(toWX(104), toWY(22), toWZ(232)));
+    // True 3D vertical loop-de-loop rising up to height 130!
+    const lCx = 96, lCz = 185, lR = 52;
+    for (let i = 0; i <= 20; i++) {
+      const a = -Math.PI / 2 + (Math.PI * 2 * i) / 20;
+      const yH = 68 + Math.sin(a) * lR;
+      const zOff = Math.cos(a) * lR * 0.65;
+      const xShift = lCx - (i / 20) * 32;
+      pts.push(new THREE.Vector3(toWX(xShift), toWY(Math.max(16, yH)), toWZ(lCz + zOff)));
     }
+    // Elevated chrome habitrail sweeping smoothly down left side to left inlane
+    pts.push(new THREE.Vector3(toWX(54), toWY(46), toWZ(255)));
+    pts.push(new THREE.Vector3(toWX(34), toWY(40), toWZ(350)));
+    pts.push(new THREE.Vector3(toWX(34), toWY(32), toWZ(475)));
+    pts.push(new THREE.Vector3(toWX(48), toWY(20), toWZ(548)));
+    pts.push(new THREE.Vector3(toWX(64), toWY(10), toWZ(585)));
+    return new THREE.CatmullRomCurve3(pts);
   }
+  const leftLoopCurve = buildLeftLoopCurve();
 
-  // Smooth Top Arch from (18, 165) to (524, 165)
-  const archPts = [];
-  const archCx = 271;
-  const archCy = 165;
-  const archRx = 253;
-  const archRy = 148;
-  for (let i = 0; i <= 30; i++) {
-    const a = Math.PI + (Math.PI * i) / 30;
-    archPts.push([archCx + Math.cos(a) * archRx, archCy + Math.sin(a) * archRy]);
+  // 3D Spinning Corkscrew Spiral Ramp (Right Entrance — 2 Full 3D Spiral Turns!)
+  const rightRampGate = { x: 404, y: 274, r: 22, flash: 0 };
+  function buildRightSpiralCurve() {
+    const pts = [];
+    // Climb up from right ramp gate into the spiral tower at (445, 195)
+    pts.push(new THREE.Vector3(toWX(404), toWY(10), toWZ(274)));
+    pts.push(new THREE.Vector3(toWX(418), toWY(42), toWZ(222)));
+    pts.push(new THREE.Vector3(toWX(446), toWY(82), toWZ(180)));
+    // 2 full corkscrew spiral revolutions spinning downward around tower (448, 198)!
+    const sCx = 446, sCz = 198, sR = 38;
+    const steps = 28;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const angle = t * Math.PI * 4; // 2 full 360° spins!
+      const h = 92 - t * 50; // Descends from height 92 to 42 while spinning
+      pts.push(new THREE.Vector3(
+        toWX(sCx + Math.cos(angle) * sR),
+        toWY(h),
+        toWZ(sCz + Math.sin(angle) * sR)
+      ));
+    }
+    // Sweeping elevated chrome wireform habitrail down right side to right inlane
+    pts.push(new THREE.Vector3(toWX(476), toWY(36), toWZ(310)));
+    pts.push(new THREE.Vector3(toWX(476), toWY(28), toWZ(470)));
+    pts.push(new THREE.Vector3(toWX(462), toWY(18), toWZ(545)));
+    pts.push(new THREE.Vector3(toWX(444), toWY(10), toWZ(585)));
+    return new THREE.CatmullRomCurve3(pts);
   }
-  addPolyline(archPts, 0.45);
+  const rightSpiralCurve = buildRightSpiralCurve();
 
-  // Outer left wall -> lower apron drain (50px clearance below left flipper pivot so outlane NEVER wedges!)
-  addPolyline([
-    [18, 165],
-    [18, 668],
-    [156, 796],
-    [156, 870],
-  ], 0.5);
-
-  // Outer right wall (shooter lane)
-  addPolyline([
-    [524, 165],
-    [524, 830],
-    [490, 830],
-  ], 0.45);
-
-  // Shooter lane inner wall
-  addPolyline([
-    [490, 830],
-    [490, 178],
-  ], 0.5);
-
-  // Right lower apron -> drain (50px clearance below right flipper pivot!)
-  addPolyline([
-    [490, 668],
-    [352, 796],
-    [352, 870],
-  ], 0.5);
-
-  // Left inlane guide (feeds seamlessly onto top of left flipper)
-  addPolyline([
-    [60, 585],
-    [60, 662],
-    [156, 736],
-  ], 0.45);
-
-  // Right inlane guide (feeds seamlessly onto top of right flipper)
-  addPolyline([
-    [448, 585],
-    [448, 662],
-    [352, 736],
-  ], 0.45);
-
-  // Upper-left inward deflector rail (sends fast arch shots straight into the middle!)
-  addPolyline([
-    [18, 165],
-    [68, 215],
-  ], 0.85);
-
-  // Lower-side rubber deflectors above outlanes (keeps wall-hugging balls in play!)
-  addPolyline([
-    [18, 535],
-    [48, 565],
-  ], 0.8);
-  addPolyline([
-    [490, 535],
-    [460, 565],
-  ], 0.8);
-
-  // Left & Right Neon Slingshots
-  const leftSlingPts = [[98, 560], [164, 662], [98, 646], [98, 560]];
-  walls.push({ x1: 98, y1: 560, x2: 164, y2: 662, restitution: 1.38, isSlingshot: true, side: "left", flash: 0 });
-  walls.push({ x1: 164, y1: 662, x2: 98, y2: 646, restitution: 0.6, isSlingshot: false, side: null, flash: 0 });
-  walls.push({ x1: 98, y1: 646, x2: 98, y2: 560, restitution: 0.6, isSlingshot: false, side: null, flash: 0 });
-
-  const rightSlingPts = [[410, 560], [344, 662], [410, 646], [410, 560]];
-  walls.push({ x1: 410, y1: 560, x2: 344, y2: 662, restitution: 1.38, isSlingshot: true, side: "right", flash: 0 });
-  walls.push({ x1: 344, y1: 662, x2: 410, y2: 646, restitution: 0.6, isSlingshot: false, side: null, flash: 0 });
-  walls.push({ x1: 410, y1: 646, x2: 410, y2: 560, restitution: 0.6, isSlingshot: false, side: null, flash: 0 });
-
-  // Top M-O-N-T Rollover lane divider fins
-  [185, 250, 315].forEach((x) => {
-    walls.push({ x1: x, y1: 60, x2: x, y2: 112, restitution: 0.55, isSlingshot: false, flash: 0 });
-  });
-
-  // One-way gate at top of shooter lane
-  const oneWayGate = { x: 490, y1: 80, y2: 178 };
-
-  // Rollover lanes (M-O-N-T)
-  const rollovers = [
-    { x: 152, y: 88, r: 15, label: "M", lit: false, cooldown: 0 },
-    { x: 217, y: 88, r: 15, label: "O", lit: false, cooldown: 0 },
-    { x: 282, y: 88, r: 15, label: "N", lit: false, cooldown: 0 },
-    { x: 347, y: 88, r: 15, label: "T", lit: false, cooldown: 0 },
-  ];
-
-  // Centerpiece Giant 3D Grizzly Boss Bash Toy!
-  const grizzlyBoss = {
-    x: 254,
-    y: 238,
-    r: 44,
-    flash: 0,
-    shake: 0,
-  };
-
-  // 7 High-Energy Montana Pop Bumpers (generous 40px+ clearance, zero stuck-ball risk)
-  const bumpers = [
-    { x: 196, y: 152, r: 20, points: 300, label: "PIKE",  color: "#1a6f8a", rim: "#bcefff", flash: 0, pitch: 0 },
-    { x: 312, y: 152, r: 20, points: 300, label: "BASS",  color: "#227866", rim: "#bff5e6", flash: 0, pitch: 1 },
-    { x: 155, y: 318, r: 23, points: 250, label: "BUCK",  color: "#c95a1a", rim: "#ffe17d", flash: 0, pitch: 2 },
-    { x: 353, y: 318, r: 23, points: 250, label: "ELK",   color: "#1f7db8", rim: "#b5f4ff", flash: 0, pitch: 3 },
-    { x: 254, y: 365, r: 25, points: 350, label: "CAMP",  color: "#b82834", rim: "#ffd27d", flash: 0, pitch: 4 },
-    { x: 156, y: 406, r: 20, points: 300, label: "MOOSE", color: "#2d7d46", rim: "#c4f5d2", flash: 0, pitch: 5 },
-    { x: 352, y: 406, r: 20, points: 300, label: "TROUT", color: "#1c808c", rim: "#bff4fa", flash: 0, pitch: 6 },
-  ];
-
-  // Puzzle 1: Left Whitetail Deer Sequence Targets (W -> T -> M) — 30px clear gaps between targets!
-  const deerTargets = [
-    { x: 74, y: 368, r: 12, label: "W", hit: false, flash: 0 },
-    { x: 74, y: 422, r: 12, label: "T", hit: false, flash: 0 },
-    { x: 74, y: 476, r: 12, label: "M", hit: false, flash: 0 },
-  ];
-
-  // Right Bonus Standup Targets (R-A-M) — 30px clear gaps between targets!
-  const rightTargets = [
-    { x: 432, y: 368, r: 12, label: "R", flash: 0 },
-    { x: 432, y: 422, r: 12, label: "A", flash: 0 },
-    { x: 432, y: 476, r: 12, label: "M", flash: 0 },
-  ];
-
-  // 360° BIG SKY LOOP-DE-LOOP RAMP (Left Entrance)
-  const leftLoopGate = { x: 108, y: 278, r: 24, flash: 0 };
-  const loopWireExit = [
-    { x: 72, y: 222 },
-    { x: 42, y: 262 },
-    { x: 30, y: 330 },
-    { x: 30, y: 495 },
-    { x: 44, y: 552 },
-    { x: 64, y: 582 },
-  ];
-
-  // Right YELLOWSTONE ELK RAMP (Smooth Sweeping Elevated Chrome Wireform)
-  const rightRampGate = { x: 404, y: 278, r: 24, flash: 0 };
-  const rightRampPath = [
-    { x: 404, y: 278 },
-    { x: 416, y: 205 },
-    { x: 432, y: 158 },
-    { x: 454, y: 144 },
-    { x: 472, y: 162 },
-    { x: 478, y: 215 },
-    { x: 478, y: 495 },
-    { x: 464, y: 552 },
-    { x: 444, y: 582 },
-  ];
-
-  // Flippers
+  // Flippers (2 Main Lower Flippers + 1 Upper-Right 3rd Mini-Flipper for cross-table shots!)
   const flippers = [
     {
       side: "left",
-      x: 156,
-      y: 746,
-      len: 84,
-      radius: 9.5,
-      restAngle: 0.45,
-      activeAngle: -0.58,
-      angle: 0.45,
-      prevAngle: 0.45,
-      angVel: 0,
+      x: 156, y: 746, len: 84, radius: 9.5,
+      restAngle: 0.45, activeAngle: -0.58,
+      angle: 0.45, prevAngle: 0.45, angVel: 0,
     },
     {
       side: "right",
-      x: 352,
-      y: 746,
-      len: 84,
-      radius: 9.5,
-      restAngle: Math.PI - 0.45,
-      activeAngle: Math.PI + 0.58,
-      angle: Math.PI - 0.45,
-      prevAngle: Math.PI - 0.45,
-      angVel: 0,
+      x: 352, y: 746, len: 84, radius: 9.5,
+      restAngle: Math.PI - 0.45, activeAngle: Math.PI + 0.58,
+      angle: Math.PI - 0.45, prevAngle: Math.PI - 0.45, angVel: 0,
+    },
+    {
+      side: "right",
+      upper: true,
+      x: 454, y: 506, len: 52, radius: 7.5,
+      restAngle: Math.PI - 0.52, activeAngle: Math.PI + 0.55,
+      angle: Math.PI - 0.52, prevAngle: Math.PI - 0.52, angVel: 0,
     },
   ];
 
   // =========================================================================
-  // STERN-INSPIRED FULL-COLOR ILLUSTRATED MONTANA PLAYFIELD ARTWORK
+  // THREE.JS MODERN 3D WEBGL SCENE, PBR MATERIALS, ENVIRONMENT & LIGHTING
   // =========================================================================
-  const bgCanvas = document.createElement("canvas");
-  bgCanvas.width = W;
-  bgCanvas.height = H;
-  const bgCtx = bgCanvas.getContext("2d");
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: "high-performance",
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.18;
+  renderer.outputEncoding = THREE.sRGBEncoding;
 
-  function renderStaticPlayfield() {
-    const g = bgCtx;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05080f);
+  scene.fog = new THREE.FogExp2(0x05080f, 0.0085);
 
-    // 1. Realistic Montana Dusk-to-Timberline atmospheric backdrop
+  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 220);
+
+  // Build procedural HDR-like studio reflection environment via PMREMGenerator
+  // (gives chrome pinballs, wireform ramps, and lacquered playfield realistic reflections!)
+  function createReflectionEnv() {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x0c1424);
+    const panelGeo = new THREE.PlaneGeometry(14, 14);
+    const lightPanels = [
+      { pos: [0, 18, 0], rot: [Math.PI / 2, 0, 0], color: 0xfff0d4 },
+      { pos: [-16, 10, 6], rot: [0, Math.PI / 2, 0], color: 0x4cc9ff },
+      { pos: [16, 10, -4], rot: [0, -Math.PI / 2, 0], color: 0xffa040 },
+      { pos: [0, 10, -18], rot: [0, 0, 0], color: 0xff5a36 },
+      { pos: [0, 10, 18], rot: [0, Math.PI, 0], color: 0x5878a8 },
+    ];
+    for (const lp of lightPanels) {
+      const m = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: lp.color }));
+      m.position.set(...lp.pos);
+      m.rotation.set(...lp.rot);
+      envScene.add(m);
+    }
+    const envRT = pmrem.fromScene(envScene, 0.04);
+    pmrem.dispose();
+    return envRT.texture;
+  }
+  scene.environment = createReflectionEnv();
+
+  // Lighting Rig (Overhead Playfield Spots + Cool Alpine Rim + Dynamic Action Lights)
+  const ambientLight = new THREE.HemisphereLight(0x8bb6e8, 0x1b1510, 0.72);
+  scene.add(ambientLight);
+
+  const mainSpot = new THREE.DirectionalLight(0xfff4df, 1.35);
+  mainSpot.position.set(6, 36, 14);
+  mainSpot.castShadow = true;
+  mainSpot.shadow.mapSize.width = 1024;
+  mainSpot.shadow.mapSize.height = 1024;
+  mainSpot.shadow.camera.near = 10;
+  mainSpot.shadow.camera.far = 70;
+  mainSpot.shadow.camera.left = -16;
+  mainSpot.shadow.camera.right = 16;
+  mainSpot.shadow.camera.top = 22;
+  mainSpot.shadow.camera.bottom = -22;
+  mainSpot.shadow.bias = -0.0005;
+  scene.add(mainSpot);
+
+  const rimLight = new THREE.DirectionalLight(0x52b8ff, 0.55);
+  rimLight.position.set(-18, 22, -16);
+  scene.add(rimLight);
+
+  // Dynamic action point lights (flash bright on bumper/boss/spiral/multiball hits!)
+  const bossLight = new THREE.PointLight(0xff6b2b, 1.6, 14);
+  bossLight.position.set(toWX(grizzlyBoss.x), 3.4, toWZ(grizzlyBoss.y));
+  scene.add(bossLight);
+
+  const spiralLight = new THREE.PointLight(0xffae2b, 1.4, 14);
+  spiralLight.position.set(toWX(446), 4.2, toWZ(198));
+  scene.add(spiralLight);
+
+  const loopLight = new THREE.PointLight(0x2ae8ff, 1.4, 14);
+  loopLight.position.set(toWX(96), 4.4, toWZ(185));
+  scene.add(loopLight);
+
+  const actionFlashLight = new THREE.PointLight(0xffffff, 0, 16);
+  actionFlashLight.position.set(0, 4, 0);
+  scene.add(actionFlashLight);
+
+  // Reusable PBR Materials
+  const chromeMat = new THREE.MeshStandardMaterial({
+    color: 0xeaf2fa,
+    metalness: 0.96,
+    roughness: 0.1,
+  });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: 0xd4a853,
+    metalness: 0.88,
+    roughness: 0.24,
+  });
+  const darkSteelMat = new THREE.MeshStandardMaterial({
+    color: 0x1b232e,
+    metalness: 0.82,
+    roughness: 0.32,
+  });
+  const walnutMat = new THREE.MeshPhysicalMaterial({
+    color: 0x26160e,
+    roughness: 0.28,
+    metalness: 0.08,
+    clearcoat: 0.75,
+    clearcoatRoughness: 0.18,
+  });
+  const rubberMat = new THREE.MeshStandardMaterial({
+    color: 0xd93025,
+    roughness: 0.42,
+    metalness: 0.1,
+  });
+  const ballMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    metalness: 1.0,
+    roughness: 0.04,
+  });
+
+  // =========================================================================
+  // HIGH-RES PROCEDURAL 2048px PLAYFIELD ART TEXTURE (Realistic Montana Look)
+  // =========================================================================
+  function createPlayfieldTexture() {
+    const texCanvas = document.createElement("canvas");
+    texCanvas.width = W * 2;
+    texCanvas.height = H * 2;
+    const g = texCanvas.getContext("2d");
+    g.scale(2, 2);
+
+    // 1. Deep Alpine Dusk-to-Forest Backdrop
     const skyGrad = g.createLinearGradient(0, 0, 0, H);
-    skyGrad.addColorStop(0.00, "#0b131f"); // Deep alpine twilight
-    skyGrad.addColorStop(0.18, "#162436"); // Steel mountain dusk
-    skyGrad.addColorStop(0.31, "#3b3e4f"); // Misty ridge haze
-    skyGrad.addColorStop(0.39, "#7d553a"); // Natural alpenglow horizon
-    skyGrad.addColorStop(0.45, "#2b3830"); // Sub-alpine foothills
-    skyGrad.addColorStop(0.72, "#15211c"); // Deep Douglas fir forest
-    skyGrad.addColorStop(1.00, "#0b1014"); // Dark gunmetal apron shadow
+    skyGrad.addColorStop(0.00, "#09101c");
+    skyGrad.addColorStop(0.18, "#152336");
+    skyGrad.addColorStop(0.31, "#383b4c");
+    skyGrad.addColorStop(0.39, "#7d5338");
+    skyGrad.addColorStop(0.45, "#27352d");
+    skyGrad.addColorStop(0.72, "#13201b");
+    skyGrad.addColorStop(1.00, "#0a0f14");
     g.fillStyle = skyGrad;
     g.fillRect(0, 0, W, H);
 
-    // Subtle brushed playfield grain / spotlight vignette
+    // Subtle wood/lacquer vignette
     const vig = g.createRadialGradient(254, 340, 40, 254, 420, 480);
-    vig.addColorStop(0, "rgba(255, 224, 175, 0.08)");
-    vig.addColorStop(0.65, "rgba(10, 16, 22, 0.05)");
-    vig.addColorStop(1, "rgba(4, 7, 11, 0.42)");
+    vig.addColorStop(0, "rgba(255, 224, 175, 0.09)");
+    vig.addColorStop(1, "rgba(4, 7, 11, 0.46)");
     g.fillStyle = vig;
     g.fillRect(0, 0, W, H);
 
-    // 2. Layered Realistic Rocky Mountain Ridges (3 atmospheric depth planes)
-    // Far misty peaks
-    g.fillStyle = "#263242";
+    // 2. Layered Rocky Mountain Peaks
+    g.fillStyle = "#243040";
     g.beginPath();
     g.moveTo(18, 425);
     g.lineTo(58, 338); g.lineTo(86, 355); g.lineTo(132, 304);
@@ -341,10 +452,9 @@
     g.closePath();
     g.fill();
 
-    // Mid-range granite peaks with subtle alpenglow ridge lighting
     const midMtn = g.createLinearGradient(0, 295, 0, 455);
-    midMtn.addColorStop(0, "#354152");
-    midMtn.addColorStop(1, "#1a2430");
+    midMtn.addColorStop(0, "#364457");
+    midMtn.addColorStop(1, "#18222e");
     g.fillStyle = midMtn;
     g.beginPath();
     g.moveTo(18, 455);
@@ -355,31 +465,24 @@
     g.closePath();
     g.fill();
 
-    // Shaded glacial snowfields & rocky ridge facets (muted natural ivory & slate)
-    const drawFacetedPeak = (px, py, w, h) => {
-      g.fillStyle = "rgba(232, 224, 210, 0.72)";
+    const drawPeakSnow = (px, py, w, h) => {
+      g.fillStyle = "rgba(235, 226, 212, 0.75)";
       g.beginPath();
-      g.moveTo(px, py);
-      g.lineTo(px + w * 0.48, py + h);
-      g.lineTo(px + w * 0.14, py + h * 0.76);
-      g.lineTo(px - w * 0.04, py + h * 0.56);
-      g.closePath();
-      g.fill();
-      g.fillStyle = "rgba(116, 140, 166, 0.42)";
+      g.moveTo(px, py); g.lineTo(px + w * 0.48, py + h);
+      g.lineTo(px + w * 0.14, py + h * 0.76); g.lineTo(px - w * 0.04, py + h * 0.56);
+      g.closePath(); g.fill();
+      g.fillStyle = "rgba(116, 142, 170, 0.42)";
       g.beginPath();
-      g.moveTo(px, py);
-      g.lineTo(px - w * 0.46, py + h * 0.92);
-      g.lineTo(px - w * 0.14, py + h * 0.68);
-      g.lineTo(px - w * 0.04, py + h * 0.56);
-      g.closePath();
-      g.fill();
+      g.moveTo(px, py); g.lineTo(px - w * 0.46, py + h * 0.92);
+      g.lineTo(px - w * 0.14, py + h * 0.68); g.lineTo(px - w * 0.04, py + h * 0.56);
+      g.closePath(); g.fill();
     };
-    drawFacetedPeak(106, 336, 56, 44);
-    drawFacetedPeak(254, 314, 74, 52);
-    drawFacetedPeak(412, 326, 62, 46);
+    drawPeakSnow(106, 336, 56, 44);
+    drawPeakSnow(254, 314, 74, 52);
+    drawPeakSnow(412, 326, 62, 46);
 
-    // 3. Realistic Jagged Spruce/Fir Timberline Silhouette along the foothills
-    g.fillStyle = "#0e1915";
+    // 3. Jagged Pine Timberline
+    g.fillStyle = "#0d1713";
     g.beginPath();
     g.moveTo(18, 495);
     for (let tx = 18; tx <= 490; tx += 11) {
@@ -388,791 +491,890 @@
       g.lineTo(tx + 8, 466 - h1 * 0.45);
       g.lineTo(tx + 11, 468);
     }
-    g.lineTo(490, 515);
-    g.lineTo(18, 515);
-    g.closePath();
-    g.fill();
+    g.lineTo(490, 515); g.lineTo(18, 515); g.closePath(); g.fill();
 
-    // 4. Natural Glacial-Slate Yellowstone River with stony banks
+    // 4. Natural Glacial-Slate Yellowstone River
     g.save();
     g.beginPath();
     g.moveTo(254, 425);
     g.bezierCurveTo(180, 470, 340, 520, 254, 600);
     g.bezierCurveTo(195, 650, 280, 700, 254, 755);
-    g.lineWidth = 52;
-    g.strokeStyle = "rgba(110, 98, 82, 0.42)"; // Natural river cobble bank
+    g.lineWidth = 54;
+    g.strokeStyle = "rgba(115, 102, 84, 0.42)";
     g.stroke();
-    g.lineWidth = 40;
-    const riverGrad = g.createLinearGradient(180, 420, 320, 740);
-    riverGrad.addColorStop(0, "#245d75");
-    riverGrad.addColorStop(0.5, "#1b4a61");
-    riverGrad.addColorStop(1, "#103042");
-    g.strokeStyle = riverGrad;
+    g.lineWidth = 42;
+    const rGrad = g.createLinearGradient(180, 420, 320, 740);
+    rGrad.addColorStop(0, "#24647e");
+    rGrad.addColorStop(0.5, "#194c64");
+    rGrad.addColorStop(1, "#0f2f42");
+    g.strokeStyle = rGrad;
     g.stroke();
-    // Subtle natural water current sheen
     g.lineWidth = 2;
-    g.strokeStyle = "rgba(195, 228, 240, 0.28)";
+    g.strokeStyle = "rgba(195, 232, 246, 0.3)";
     g.setLineDash([18, 22]);
     g.stroke();
     g.restore();
 
-    // 5. Brushed-Gunmetal & Weathered-Brass Center Plaque: "MONTANA • BIG SKY HUNT"
+    // 5. Brushed-Gunmetal & Weathered-Brass Center Plaque
     g.save();
-    g.translate(254, 530);
-    const badgeGrad = g.createLinearGradient(-95, -48, 95, 48);
-    badgeGrad.addColorStop(0, "#232a33");
-    badgeGrad.addColorStop(0.5, "#141920");
-    badgeGrad.addColorStop(1, "#241b16");
-    g.fillStyle = badgeGrad;
-    g.strokeStyle = "#c8a055";
-    g.lineWidth = 2.5;
+    g.translate(254, 534);
+    const bGrad = g.createLinearGradient(-95, -48, 95, 48);
+    bGrad.addColorStop(0, "#252d38");
+    bGrad.addColorStop(0.5, "#131820");
+    bGrad.addColorStop(1, "#261c16");
+    g.fillStyle = bGrad;
+    g.strokeStyle = "#d4a853";
+    g.lineWidth = 2.6;
     g.beginPath();
-    g.moveTo(-86, -42);
-    g.lineTo(88, -38);
-    g.lineTo(84, 40);
-    g.lineTo(-34, 38);
-    g.lineTo(-56, 46);
-    g.lineTo(-80, 24);
-    g.lineTo(-92, -4);
+    g.moveTo(-88, -42); g.lineTo(90, -38); g.lineTo(86, 40);
+    g.lineTo(-34, 38); g.lineTo(-56, 46); g.lineTo(-82, 24); g.lineTo(-94, -4);
     g.closePath();
     g.fill();
     g.stroke();
-
-    // Inner engraved bevel line
-    g.strokeStyle = "rgba(218, 182, 108, 0.35)";
-    g.lineWidth = 1;
-    g.stroke();
-
-    g.fillStyle = "#9fb3c4";
+    g.fillStyle = "#9fb6c8";
     g.font = "700 9px Georgia, serif";
     g.textAlign = "center";
-    g.fillText("EST. 1978  •  TREASURE STATE", 2, -22);
-    g.fillStyle = "#e6cfa0";
-    g.font = "900 21px Georgia, 'Times New Roman', serif";
+    g.fillText("EST. 1978  •  TREASURE STATE", 2, -21);
+    g.fillStyle = "#ecd6a8";
+    g.font = "900 21px Georgia, serif";
     g.fillText("MONTANA", 2, 3);
-    g.fillStyle = "#c98344";
+    g.fillStyle = "#d48a46";
     g.font = "700 10.5px 'Trebuchet MS', sans-serif";
-    g.fillText("BIG SKY HUNT & FISH", 2, 21);
+    g.fillText("BIG SKY HUNT & FISH 3D", 2, 21);
     g.restore();
 
-    // 6. Sculpted Antique-Brass Wildlife Relief Medallions (Non-Cartoon!)
-    drawDeerPortrait(g, 134, 466);
-    drawElkPortrait(g, 376, 466);
+    // 6. Sculpted Bronze Whitetail & Bull Elk Medallions
+    const drawMedallion = (x, y, label, isElk) => {
+      g.save();
+      g.translate(x, y);
+      const grad = g.createRadialGradient(-8, -8, 4, 0, 0, 31);
+      grad.addColorStop(0, isElk ? "#3b281c" : "#22382b");
+      grad.addColorStop(1, "#0d1216");
+      g.fillStyle = grad;
+      g.beginPath(); g.arc(0, 0, 30, 0, Math.PI * 2); g.fill();
+      g.lineWidth = 2.4; g.strokeStyle = "#d4a853"; g.stroke();
+      g.strokeStyle = "#e8d29c"; g.lineWidth = 2.1; g.lineCap = "round";
+      g.beginPath();
+      if (isElk) {
+        g.moveTo(-3, -8); g.bezierCurveTo(-16, -12, -24, -18, -20, -25);
+        g.moveTo(-10, -12); g.lineTo(-9, -20); g.moveTo(-16, -15); g.lineTo(-14, -23);
+        g.moveTo(3, -8); g.bezierCurveTo(16, -12, 24, -18, 20, -25);
+        g.moveTo(10, -12); g.lineTo(9, -20); g.moveTo(16, -15); g.lineTo(14, -23);
+      } else {
+        g.moveTo(-4, -8); g.bezierCurveTo(-17, -11, -21, -19, -13, -24);
+        g.moveTo(-11, -13); g.lineTo(-10, -21);
+        g.moveTo(4, -8); g.bezierCurveTo(17, -11, 21, -19, 13, -24);
+        g.moveTo(11, -13); g.lineTo(10, -21);
+      }
+      g.stroke();
+      const br = g.createLinearGradient(-12, -10, 12, 18);
+      br.addColorStop(0, "#dbb97b"); br.addColorStop(0.6, "#8c6533"); br.addColorStop(1, "#4a3015");
+      g.fillStyle = br;
+      g.beginPath();
+      g.moveTo(-12, 18); g.quadraticCurveTo(-10, 5, -7, -2);
+      g.lineTo(-12, -6); g.lineTo(-6, -8); g.quadraticCurveTo(0, -11, 6, -8);
+      g.lineTo(12, -6); g.lineTo(7, -2); g.quadraticCurveTo(10, 5, 12, 18);
+      g.closePath(); g.fill();
+      g.fillStyle = "#10151b"; g.fillRect(-26, 17, 52, 12);
+      g.strokeStyle = "#d4a853"; g.lineWidth = 1.2; g.strokeRect(-26, 17, 52, 12);
+      g.fillStyle = "#ecd6a8"; g.font = "700 7.5px Georgia, serif"; g.textAlign = "center";
+      g.fillText(label, 0, 25.5);
+      g.restore();
+    };
+    drawMedallion(134, 468, "WHITETAIL", false);
+    drawMedallion(376, 468, "BULL ELK", true);
 
-    // 7. Brushed Crimson-Enamel & Antique-Brass Lower Apron
-    g.save();
-    const apronGrad = g.createLinearGradient(0, 700, 0, H);
-    apronGrad.addColorStop(0, "#5e1914");
-    apronGrad.addColorStop(0.5, "#3d100d");
-    apronGrad.addColorStop(1, "#1e0807");
+    // 7. Illuminated Shot Chevrons (Loop, Spiral, Cabin Lock, Grizzly)
+    const drawChevrons = (x, y, ang, color) => {
+      g.save();
+      g.translate(x, y);
+      g.rotate(ang);
+      for (let i = 0; i < 3; i++) {
+        g.strokeStyle = color;
+        g.lineWidth = 2.6;
+        g.beginPath();
+        g.moveTo(-11, i * 11); g.lineTo(0, i * 11 - 9); g.lineTo(11, i * 11);
+        g.stroke();
+      }
+      g.restore();
+    };
+    drawChevrons(108, 342, -0.05, "#38d9ff");
+    drawChevrons(404, 342, 0.05, "#ffae2b");
+    drawChevrons(254, 428, 0, "#ff4d3b");
+
+    // 8. Brushed Crimson & Brass Apron Decals
+    const apronGrad = g.createLinearGradient(0, 690, 0, H);
+    apronGrad.addColorStop(0, "#631914");
+    apronGrad.addColorStop(0.5, "#3c0f0c");
+    apronGrad.addColorStop(1, "#1a0706");
     g.fillStyle = apronGrad;
-    g.beginPath();
-    g.moveTo(0, 680);
-    g.lineTo(156, 796);
-    g.lineTo(156, H);
-    g.lineTo(0, H);
-    g.closePath();
-    g.fill();
-    g.strokeStyle = "#c8a055";
-    g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(0, 680); g.lineTo(156, 796); g.lineTo(156, H); g.lineTo(0, H); g.closePath(); g.fill();
+    g.strokeStyle = "#d4a853"; g.lineWidth = 2.5; g.stroke();
+    g.beginPath(); g.moveTo(490, 680); g.lineTo(352, 796); g.lineTo(352, H); g.lineTo(490, H); g.closePath(); g.fill();
     g.stroke();
 
-    g.beginPath();
-    g.moveTo(490, 680);
-    g.lineTo(352, 796);
-    g.lineTo(352, H);
-    g.lineTo(490, H);
-    g.closePath();
-    g.fill();
-    g.stroke();
+    g.fillStyle = "#ebd4a2"; g.font = "700 11px Georgia, serif"; g.textAlign = "left";
+    g.fillText("BIG SKY 3D", 14, 795);
+    g.fillStyle = "#91acc2"; g.font = "700 8.5px 'Trebuchet MS', sans-serif";
+    g.fillText("BOZEMAN, MONTANA", 14, 810);
 
-    g.fillStyle = "#e0c896";
-    g.font = "700 10.5px Georgia, serif";
-    g.textAlign = "left";
-    g.fillText("BIG SKY", 14, 795);
-    g.fillStyle = "#8ea3b5";
-    g.font = "700 8.5px 'Trebuchet MS', sans-serif";
-    g.fillText("BOZEMAN, MT", 14, 809);
+    g.fillStyle = "#ebd4a2"; g.font = "700 11px Georgia, serif"; g.textAlign = "right";
+    g.fillText("SPIRAL + LOCK", 476, 795);
+    g.fillStyle = "#d9924c"; g.font = "700 8.5px 'Trebuchet MS', sans-serif";
+    g.fillText("MULTIBALL EDITION", 476, 810);
 
-    g.fillStyle = "#e0c896";
-    g.font = "700 10.5px Georgia, serif";
-    g.textAlign = "right";
-    g.fillText("COLLECTOR", 476, 795);
-    g.fillStyle = "#c98344";
-    g.font = "700 8.5px 'Trebuchet MS', sans-serif";
-    g.fillText("360° LOOP", 476, 809);
-    g.restore();
-
-    // 8. Shooter Lane brushed-steel track
+    // Shooter lane track
     const laneGrad = g.createLinearGradient(490, 0, 524, 0);
-    laneGrad.addColorStop(0, "#10161e");
-    laneGrad.addColorStop(0.5, "#1e2733");
-    laneGrad.addColorStop(1, "#0d1218");
+    laneGrad.addColorStop(0, "#0f141c"); laneGrad.addColorStop(0.5, "#222c3b"); laneGrad.addColorStop(1, "#0d1218");
     g.fillStyle = laneGrad;
     g.fillRect(490, 178, 34, 652);
-    g.strokeStyle = "rgba(180, 195, 210, 0.25)";
+    g.strokeStyle = "rgba(190, 210, 230, 0.28)";
     g.lineWidth = 1;
-    for (let y = 230; y < 770; y += 32) {
-      g.beginPath();
-      g.moveTo(495, y);
-      g.lineTo(519, y);
-      g.stroke();
+    for (let y = 225; y < 775; y += 30) {
+      g.beginPath(); g.moveTo(495, y); g.lineTo(519, y); g.stroke();
     }
+
+    const tex = new THREE.CanvasTexture(texCanvas);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return tex;
   }
 
-  // Sculpted Antique-Brass Whitetail Buck Relief Medallion
-  function drawDeerPortrait(g, x, y) {
-    g.save();
-    g.translate(x, y);
-    const grad = g.createRadialGradient(-8, -8, 4, 0, 0, 32);
-    grad.addColorStop(0, "#24382c");
-    grad.addColorStop(1, "#0d1712");
-    g.fillStyle = grad;
-    g.beginPath();
-    g.arc(0, 0, 31, 0, Math.PI * 2);
-    g.fill();
-    g.lineWidth = 2.5;
-    g.strokeStyle = "#c8a055";
-    g.stroke();
-    g.beginPath();
-    g.arc(0, 0, 27, 0, Math.PI * 2);
-    g.lineWidth = 0.8;
-    g.strokeStyle = "rgba(215, 180, 110, 0.45)";
-    g.stroke();
-
-    // Realistic bronze-gold Whitetail Buck silhouette & multi-point rack
-    g.strokeStyle = "#e3c98d";
-    g.lineWidth = 2.2;
-    g.lineCap = "round";
-    g.beginPath();
-    // Left beam & tines
-    g.moveTo(-4, -8); g.bezierCurveTo(-18, -11, -22, -20, -13, -25);
-    g.moveTo(-11, -13); g.lineTo(-10, -22);
-    g.moveTo(-16, -17); g.lineTo(-15, -24);
-    // Right beam & tines
-    g.moveTo(4, -8); g.bezierCurveTo(18, -11, 22, -20, 13, -25);
-    g.moveTo(11, -13); g.lineTo(10, -22);
-    g.moveTo(16, -17); g.lineTo(15, -24);
-    g.stroke();
-
-    // Sculpted bronze neck & head silhouette
-    const bronze = g.createLinearGradient(-12, -10, 12, 18);
-    bronze.addColorStop(0, "#d9b778");
-    bronze.addColorStop(0.55, "#9c753d");
-    bronze.addColorStop(1, "#5c401c");
-    g.fillStyle = bronze;
-    g.beginPath();
-    g.moveTo(-11, 18);
-    g.quadraticCurveTo(-9, 6, -7, -2);
-    g.lineTo(-13, -6); g.lineTo(-6, -8); // left ear
-    g.quadraticCurveTo(0, -11, 6, -8);
-    g.lineTo(13, -6); g.lineTo(7, -2);   // right ear
-    g.quadraticCurveTo(9, 6, 11, 18);
-    g.closePath();
-    g.fill();
-    // Angular muzzle highlight
-    g.fillStyle = "#e8d2a2";
-    g.beginPath();
-    g.moveTo(-4, 0); g.lineTo(4, 0); g.lineTo(3, 10); g.lineTo(0, 13); g.lineTo(-3, 10);
-    g.closePath();
-    g.fill();
-
-    // Engraved plate
-    g.fillStyle = "#10151b";
-    g.fillRect(-26, 18, 52, 12);
-    g.strokeStyle = "#c8a055";
-    g.lineWidth = 1.2;
-    g.strokeRect(-26, 18, 52, 12);
-    g.fillStyle = "#e6cfa0";
-    g.font = "700 7.5px Georgia, serif";
+  // Helper to create crisp label textures for 3D bumper caps / inserts
+  function makeCapTexture(text, bgHex, rimHex = "#ffe6a8") {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 256;
+    const g = c.getContext("2d");
+    const rad = g.createRadialGradient(100, 90, 18, 128, 128, 126);
+    rad.addColorStop(0, "#ffffff");
+    rad.addColorStop(0.28, bgHex);
+    rad.addColorStop(1, "#090d14");
+    g.fillStyle = rad;
+    g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = rimHex;
+    g.lineWidth = 14;
+    g.beginPath(); g.arc(128, 128, 114, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = "rgba(6, 10, 16, 0.72)";
+    g.beginPath(); g.arc(128, 128, 86, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#fff6e0";
+    g.font = "900 44px 'Trebuchet MS', Impact, sans-serif";
     g.textAlign = "center";
-    g.fillText("WHITETAIL", 0, 26.5);
-    g.restore();
+    g.textBaseline = "middle";
+    g.fillText(text, 128, 130);
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
   }
 
-  // Sculpted Antique-Brass 6x6 Bull Elk Relief Medallion
-  function drawElkPortrait(g, x, y) {
-    g.save();
-    g.translate(x, y);
-    const grad = g.createRadialGradient(-8, -8, 4, 0, 0, 32);
-    grad.addColorStop(0, "#3b281c");
-    grad.addColorStop(1, "#140e0a");
-    g.fillStyle = grad;
-    g.beginPath();
-    g.arc(0, 0, 31, 0, Math.PI * 2);
-    g.fill();
-    g.lineWidth = 2.5;
-    g.strokeStyle = "#c8a055";
-    g.stroke();
-    g.beginPath();
-    g.arc(0, 0, 27, 0, Math.PI * 2);
-    g.lineWidth = 0.8;
-    g.strokeStyle = "rgba(215, 180, 110, 0.45)";
-    g.stroke();
+  // =========================================================================
+  // BUILD 3D CABINET, BACKBOX, RAILS, SPIRAL RAMP, SPINNERS & TOYS
+  // =========================================================================
+  const tableGroup = new THREE.Group();
+  scene.add(tableGroup);
 
-    // Sweeping 6x6 Bull Elk ivory-bronze rack
-    g.strokeStyle = "#e6cfa0";
-    g.lineWidth = 2.1;
-    g.lineCap = "round";
-    g.beginPath();
-    g.moveTo(-3, -8); g.bezierCurveTo(-16, -12, -25, -18, -21, -26);
-    g.moveTo(-10, -12); g.lineTo(-9, -21);
-    g.moveTo(-16, -15); g.lineTo(-14, -24);
-    g.moveTo(-21, -19); g.lineTo(-17, -26);
-    g.moveTo(3, -8); g.bezierCurveTo(16, -12, 25, -18, 21, -26);
-    g.moveTo(10, -12); g.lineTo(9, -21);
-    g.moveTo(16, -15); g.lineTo(14, -24);
-    g.moveTo(21, -19); g.lineTo(17, -26);
-    g.stroke();
+  // 1. Lacquered 3D Playfield Board
+  const pfGeo = new THREE.BoxGeometry(W * SCALE, 0.5, H * SCALE);
+  const pfMat = new THREE.MeshPhysicalMaterial({
+    map: createPlayfieldTexture(),
+    roughness: 0.16,
+    metalness: 0.08,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.1,
+  });
+  const playfieldMesh = new THREE.Mesh(pfGeo, pfMat);
+  playfieldMesh.position.set(0, -0.25, 0);
+  playfieldMesh.receiveShadow = true;
+  tableGroup.add(playfieldMesh);
 
-    // Sculpted shaggy elk bust silhouette
-    const bronze = g.createLinearGradient(-14, -10, 14, 18);
-    bronze.addColorStop(0, "#d4b072");
-    bronze.addColorStop(0.55, "#875f30");
-    bronze.addColorStop(1, "#452d14");
-    g.fillStyle = bronze;
-    g.beginPath();
-    g.moveTo(-15, 18);
-    g.quadraticCurveTo(-14, 4, -7, -2);
-    g.lineTo(-12, -5); g.lineTo(-6, -8);
-    g.quadraticCurveTo(0, -10, 6, -8);
-    g.lineTo(12, -5); g.lineTo(7, -2);
-    g.quadraticCurveTo(14, 4, 15, 18);
-    g.closePath();
-    g.fill();
-    g.fillStyle = "#e3c998";
-    g.beginPath();
-    g.moveTo(-3.5, -1); g.lineTo(3.5, -1); g.lineTo(2.5, 9); g.lineTo(0, 12); g.lineTo(-2.5, 9);
-    g.closePath();
-    g.fill();
+  // 2. Collector Walnut & Brushed-Steel 3D Cabinet Sidewalls + Lockbar
+  const wallH = 3.2;
+  const sideWallGeo = new THREE.BoxGeometry(0.95, wallH, H * SCALE + 1.6);
+  const leftCabWall = new THREE.Mesh(sideWallGeo, walnutMat);
+  leftCabWall.position.set(-W * SCALE / 2 - 0.48, wallH / 2 - 0.8, 0);
+  leftCabWall.castShadow = true;
+  tableGroup.add(leftCabWall);
 
-    g.fillStyle = "#10151b";
-    g.fillRect(-26, 18, 52, 12);
-    g.strokeStyle = "#c8a055";
-    g.lineWidth = 1.2;
-    g.strokeRect(-26, 18, 52, 12);
-    g.fillStyle = "#e6cfa0";
-    g.font = "700 7.5px Georgia, serif";
+  const rightCabWall = new THREE.Mesh(sideWallGeo, walnutMat);
+  rightCabWall.position.set(W * SCALE / 2 + 0.48, wallH / 2 - 0.8, 0);
+  rightCabWall.castShadow = true;
+  tableGroup.add(rightCabWall);
+
+  // Chrome side armor trim strips on top of cabinet walls
+  const trimGeo = new THREE.BoxGeometry(1.06, 0.22, H * SCALE + 1.6);
+  const lTrim = new THREE.Mesh(trimGeo, chromeMat);
+  lTrim.position.set(-W * SCALE / 2 - 0.48, wallH - 0.72, 0);
+  tableGroup.add(lTrim);
+  const rTrim = new THREE.Mesh(trimGeo, chromeMat);
+  rTrim.position.set(W * SCALE / 2 + 0.48, wallH - 0.72, 0);
+  tableGroup.add(rTrim);
+
+  // Front Lockbar (Brushed Gunmetal & Brass)
+  const lockbar = new THREE.Mesh(new THREE.BoxGeometry(W * SCALE + 2.0, 2.2, 1.3), darkSteelMat);
+  lockbar.position.set(0, 0.55, H * SCALE / 2 + 0.65);
+  tableGroup.add(lockbar);
+  const lockbarTop = new THREE.Mesh(new THREE.BoxGeometry(W * SCALE + 2.0, 0.24, 1.36), brassMat);
+  lockbarTop.position.set(0, 1.7, H * SCALE / 2 + 0.65);
+  tableGroup.add(lockbarTop);
+
+  // 3. Illuminated 3D Pinball Backbox / Translite (rises majestically at the back!)
+  function createBackglassTexture() {
+    const c = document.createElement("canvas");
+    c.width = 1024; c.height = 420;
+    const g = c.getContext("2d");
+    const bg = g.createLinearGradient(0, 0, 0, 420);
+    bg.addColorStop(0, "#0b1526");
+    bg.addColorStop(0.55, "#23364f");
+    bg.addColorStop(0.85, "#8a4b26");
+    bg.addColorStop(1, "#18120e");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 1024, 420);
+    // Mountain skyline silhouette
+    g.fillStyle = "#121b26";
+    g.beginPath();
+    g.moveTo(0, 420); g.lineTo(140, 240); g.lineTo(290, 310); g.lineTo(480, 185);
+    g.lineTo(660, 290); g.lineTo(840, 210); g.lineTo(1024, 340); g.lineTo(1024, 420);
+    g.closePath(); g.fill();
+    // Glowing brass frame
+    g.strokeStyle = "#e6b85c"; g.lineWidth = 10;
+    g.strokeRect(18, 18, 988, 384);
+    // Bold illuminated title
+    g.fillStyle = "#ffe5a3";
+    g.shadowColor = "#ff8c2b";
+    g.shadowBlur = 24;
+    g.font = "900 84px Georgia, serif";
     g.textAlign = "center";
-    g.fillText("BULL ELK", 0, 26.5);
-    g.restore();
+    g.fillText("BIG SKY HUNT", 512, 175);
+    g.shadowBlur = 12;
+    g.fillStyle = "#62e6ff";
+    g.font = "900 34px 'Trebuchet MS', sans-serif";
+    g.fillText("MONTANA 3D  •  SPIRAL RAMP & MULTIBALL", 512, 248);
+    g.shadowBlur = 0;
+    g.fillStyle = "#e6b85c";
+    g.font = "700 22px Georgia, serif";
+    g.fillText("GRIZZLY BOSS  ★  TROPHY CABIN LOCK  ★  YELLOWSTONE FLY FISHING", 512, 326);
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+  const backboxBody = new THREE.Mesh(new THREE.BoxGeometry(W * SCALE + 2.0, 11.2, 2.6), walnutMat);
+  backboxBody.position.set(0, 5.2, -H * SCALE / 2 - 1.3);
+  tableGroup.add(backboxBody);
+  const backglassMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(W * SCALE + 0.6, 9.4),
+    new THREE.MeshBasicMaterial({ map: createBackglassTexture() })
+  );
+  backglassMesh.position.set(0, 5.4, -H * SCALE / 2 + 0.04);
+  tableGroup.add(backglassMesh);
+
+  // 4. Extruded 3D Chrome Playfield Walls & Guides
+  function add3DWallSegment(x1, y1, x2, y2, height = 1.05, mat = chromeMat, thick = 0.22) {
+    const dx = toWX(x2) - toWX(x1);
+    const dz = toWZ(y2) - toWZ(y1);
+    const len = Math.hypot(dx, dz);
+    if (len < 0.01) return;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(len + thick * 0.5, height, thick), mat);
+    mesh.position.set((toWX(x1) + toWX(x2)) / 2, height / 2, (toWZ(y1) + toWZ(y2)) / 2);
+    mesh.rotation.y = -Math.atan2(dz, dx);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    tableGroup.add(mesh);
+  }
+  for (const w of walls) {
+    add3DWallSegment(w.x1, w.y1, w.x2, w.y2, 1.05, chromeMat, 0.24);
   }
 
-  // Sculpted Cast-Bronze & Brushed-Steel Grizzly Boss Bash Toy (Realistic, Non-Cartoon!)
-  function drawGrizzlyBoss() {
-    const b = grizzlyBoss;
-    const hitShake = b.shake > 0 ? (Math.random() - 0.5) * 7 : 0;
-    const lit = b.flash > 0;
-    const defeated = puzzles.bearBeaten;
+  // 5. 3D Slingshot Triangular Assemblies (with glowing rubber bumpers!)
+  const slingMeshes = [];
+  const slingTris = [
+    [[98, 564], [98, 646], [162, 662]],
+    [[410, 564], [410, 646], [346, 662]],
+  ];
+  slingTris.forEach((tri, idx) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(toWX(tri[0][0]), -toWZ(tri[0][1]));
+    shape.lineTo(toWX(tri[1][0]), -toWZ(tri[1][1]));
+    shape.lineTo(toWX(tri[2][0]), -toWZ(tri[2][1]));
+    shape.closePath();
+    const geom = new THREE.ExtrudeGeometry(shape, { depth: 1.05, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.08, bevelSegments: 2 });
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: 0xb82218,
+      emissive: 0x330804,
+      roughness: 0.25,
+      metalness: 0.2,
+      clearcoat: 0.8,
+    });
+    const m = new THREE.Mesh(geom, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = 0.05;
+    m.castShadow = true;
+    tableGroup.add(m);
+    slingMeshes.push(m);
 
-    ctx.save();
-    ctx.translate(b.x + hitShake, b.y);
+    // Chrome corner posts
+    for (const p of tri) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.3, 14), brassMat);
+      post.position.set(toWX(p[0]), 0.65, toWZ(p[1]));
+      tableGroup.add(post);
+    }
+    // Rubber face bar
+    const s = slingshots[idx];
+    add3DWallSegment(s.x1, s.y1, s.x2, s.y2, 0.72, rubberMat, 0.26);
+  });
 
-    // 5-segment recessed LED Boss Hit Ring
-    const segs = 5;
-    for (let i = 0; i < segs; i++) {
-      const a0 = -Math.PI * 0.85 + (i * Math.PI * 1.7) / segs;
-      const a1 = a0 + (Math.PI * 1.7) / segs - 0.08;
-      ctx.beginPath();
-      ctx.arc(0, 0, b.r + 7, a0, a1);
-      ctx.lineWidth = 5;
-      ctx.lineCap = "round";
-      if (i < puzzles.bearHits) {
-        ctx.strokeStyle = defeated ? "#3df57a" : "#e03e2d";
-        ctx.shadowColor = defeated ? "#3df57a" : "#e03e2d";
-        ctx.shadowBlur = 9;
-      } else {
-        ctx.strokeStyle = "rgba(200, 175, 130, 0.22)";
-        ctx.shadowBlur = 0;
+  // 6. Elevated 3D Chrome Twin-Rail Wireform Ramps (Vertical 360° Loop + Spinning Corkscrew Spiral!)
+  function addTwinWireform(curve, railMat, ledColor, segments = 96) {
+    // Twin parallel chrome rails + cross-ties + glowing underside LED ribbon
+    const pts = curve.getPoints(segments);
+    const leftPts = [], rightPts = [];
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < pts.length; i++) {
+      const prev = pts[Math.max(0, i - 1)];
+      const next = pts[Math.min(pts.length - 1, i + 1)];
+      const tan = new THREE.Vector3().subVectors(next, prev).normalize();
+      let side = new THREE.Vector3().crossVectors(tan, up);
+      if (side.lengthSq() < 0.01) side.set(1, 0, 0);
+      side.normalize().multiplyScalar(0.38);
+      leftPts.push(pts[i].clone().add(side).add(new THREE.Vector3(0, -0.15, 0)));
+      rightPts.push(pts[i].clone().sub(side).add(new THREE.Vector3(0, -0.15, 0)));
+    }
+    const lTube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftPts), segments, 0.095, 8, false), railMat);
+    const rTube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightPts), segments, 0.095, 8, false), railMat);
+    lTube.castShadow = true;
+    rTube.castShadow = true;
+    tableGroup.add(lTube, rTube);
+
+    // Glowing neon guide rail underneath
+    const ledMat = new THREE.MeshStandardMaterial({
+      color: ledColor,
+      emissive: ledColor,
+      emissiveIntensity: 1.4,
+      roughness: 0.2,
+    });
+    const ledTube = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, 0.055, 6, false), ledMat);
+    ledTube.position.y = -0.34;
+    tableGroup.add(ledTube);
+
+    // Vertical support pillars along ramp
+    for (let i = 6; i < pts.length - 4; i += 14) {
+      const p = pts[i];
+      if (p.y > 0.7) {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, p.y, 8), darkSteelMat);
+        pillar.position.set(p.x, p.y / 2, p.z);
+        tableGroup.add(pillar);
       }
-      ctx.stroke();
     }
-    ctx.shadowBlur = 0;
-
-    // Deep cast shadow
-    ctx.fillStyle = "rgba(0,0,0,0.62)";
-    ctx.beginPath();
-    ctx.arc(3, 6, b.r, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Brushed gunmetal & aged bronze medallion base
-    const shieldGrad = ctx.createRadialGradient(-12, -14, 6, 0, 0, b.r);
-    shieldGrad.addColorStop(0, lit ? "#8c3b24" : "#3b2c22");
-    shieldGrad.addColorStop(0.7, lit ? "#541a10" : "#1f1814");
-    shieldGrad.addColorStop(1, "#0d0a09");
-    ctx.fillStyle = shieldGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, b.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = lit ? "#ffe0a3" : "#c8a055";
-    ctx.stroke();
-
-    // Inner engraved bevel ring
-    ctx.beginPath();
-    ctx.arc(0, 0, b.r - 5, 0, Math.PI * 2);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(210, 175, 110, 0.35)";
-    ctx.stroke();
-
-    // Sculpted Angular Grizzly Head Relief (cast bronze silhouette, not cartoon!)
-    const bronzeHead = ctx.createLinearGradient(-22, -26, 22, 22);
-    bronzeHead.addColorStop(0, lit ? "#f5c282" : "#cfa86e");
-    bronzeHead.addColorStop(0.5, lit ? "#b8612c" : "#805832");
-    bronzeHead.addColorStop(1, "#3b2412");
-    ctx.fillStyle = bronzeHead;
-    ctx.beginPath();
-    // Broad realistic grizzly cranium, small tufted ears, angular cheekbones & heavy ruff
-    ctx.moveTo(0, -28);
-    ctx.lineTo(13, -27);
-    ctx.lineTo(20, -31); ctx.lineTo(26, -24); ctx.lineTo(23, -17); // right ear
-    ctx.lineTo(31, -4); ctx.lineTo(27, 10); ctx.lineTo(17, 18);
-    ctx.lineTo(9, 23); ctx.lineTo(-9, 23);
-    ctx.lineTo(-17, 18); ctx.lineTo(-27, 10); ctx.lineTo(-31, -4);
-    ctx.lineTo(-23, -17); ctx.lineTo(-26, -24); ctx.lineTo(-20, -31); ctx.lineTo(-13, -27); // left ear
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#241409";
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-
-    // Chiseled brow shadow & bridge of snout
-    ctx.fillStyle = "rgba(22, 12, 6, 0.55)";
-    ctx.beginPath();
-    ctx.moveTo(-20, -13); ctx.lineTo(-6, -8); ctx.lineTo(0, -11);
-    ctx.lineTo(6, -8); ctx.lineTo(20, -13);
-    ctx.lineTo(16, -4); ctx.lineTo(0, -6); ctx.lineTo(-16, -4);
-    ctx.closePath();
-    ctx.fill();
-
-    // Sculpted bronze snout ridge
-    ctx.fillStyle = lit ? "#f2cfa0" : "#bfa070";
-    ctx.beginPath();
-    ctx.moveTo(-6, -6); ctx.lineTo(6, -6);
-    ctx.lineTo(11, 8); ctx.lineTo(6, 16); ctx.lineTo(-6, 16); ctx.lineTo(-11, 8);
-    ctx.closePath();
-    ctx.fill();
-
-    // Dark sculpted nose & snarling jaw cleft
-    ctx.fillStyle = "#170e09";
-    ctx.beginPath();
-    ctx.moveTo(-7, 2); ctx.lineTo(7, 2); ctx.lineTo(4, 8); ctx.lineTo(0, 10); ctx.lineTo(-4, 8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#170e09";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 10); ctx.lineTo(0, 14);
-    ctx.moveTo(-9, 15); ctx.quadraticCurveTo(0, 12, 9, 15);
-    ctx.stroke();
-
-    // Deep-set fierce amber/crimson slits (understated, realistic!)
-    const eyeColor = lit ? "#ff453a" : (defeated ? "#3df57a" : "#e8a84a");
-    ctx.fillStyle = eyeColor;
-    ctx.beginPath();
-    ctx.moveTo(-15, -9); ctx.lineTo(-8, -7); ctx.lineTo(-12, -5.5); ctx.closePath();
-    ctx.moveTo(15, -9); ctx.lineTo(8, -7); ctx.lineTo(12, -5.5); ctx.closePath();
-    ctx.fill();
-
-    // Engraved dark-steel nameplate
-    ctx.fillStyle = "#14100e";
-    ctx.strokeStyle = "#c8a055";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.roundRect(-34, 24, 68, 15, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#e8d2a2";
-    ctx.font = "700 8px Georgia, serif";
-    ctx.textAlign = "center";
-    ctx.fillText(defeated ? "GRIZZLY DOWN" : `GRIZZLY ${puzzles.bearHits}/5`, 0, 34);
-
-    ctx.restore();
+    return ledMat;
   }
 
-  function gRadial(c, x0, y0, r0, x1, y1, r1, c0, c1) {
-    const gr = c.createRadialGradient(x0, y0, r0, x1, y1, r1);
-    gr.addColorStop(0, c0);
-    gr.addColorStop(1, c1);
-    return gr;
+  const leftLoopLedMat = addTwinWireform(leftLoopCurve, chromeMat, 0x2ae8ff, 96);
+  const rightSpiralLedMat = addTwinWireform(rightSpiralCurve, brassMat, 0xffaa2b, 120);
+
+  // Rotating 3D Spiral Tower Core inside the Right Corkscrew Ramp ("cool ramps that spin around"!)
+  const spiralTowerGroup = new THREE.Group();
+  spiralTowerGroup.position.set(toWX(446), 2.1, toWZ(198));
+  const spiralCore = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 0.75, 4.4, 16),
+    new THREE.MeshStandardMaterial({ color: 0x232d3b, metalness: 0.85, roughness: 0.25 })
+  );
+  spiralTowerGroup.add(spiralCore);
+  for (let i = 0; i < 4; i++) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.82, 0.09, 10, 24),
+      new THREE.MeshStandardMaterial({ color: 0xffb338, emissive: 0xff7b1a, emissiveIntensity: 1.2, metalness: 0.7, roughness: 0.2 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = -1.4 + i * 0.95;
+    spiralTowerGroup.add(ring);
+  }
+  // Spinning vane blades on top of the spiral tower!
+  const spiralTopVane = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 0.35), brassMat);
+  spiralTopVane.position.y = 2.3;
+  spiralTowerGroup.add(spiralTopVane);
+  const spiralTopVane2 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.16, 2.2), chromeMat);
+  spiralTopVane2.position.y = 2.3;
+  spiralTowerGroup.add(spiralTopVane2);
+  tableGroup.add(spiralTowerGroup);
+
+  // 7. 2 Physical 3D Mechanical Spinning Flappers (Spinners!)
+  const spinnerMeshes = [];
+  for (const sp of spinners) {
+    const group = new THREE.Group();
+    group.position.set(toWX(sp.x), 0, toWZ(sp.y));
+    const halfW = (sp.w * SCALE) / 2;
+    // Left & right chrome support posts + top wire axle
+    const postGeo = new THREE.CylinderGeometry(0.08, 0.1, 1.85, 10);
+    const lp = new THREE.Mesh(postGeo, chromeMat); lp.position.set(-halfW, 0.92, 0);
+    const rp = new THREE.Mesh(postGeo, chromeMat); rp.position.set(halfW, 0.92, 0);
+    const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, halfW * 2 + 0.2, 10), chromeMat);
+    axle.rotation.z = Math.PI / 2;
+    axle.position.set(0, 1.65, 0);
+    group.add(lp, rp, axle);
+
+    // Hinged spinning metal flapper plate!
+    const flapperPivot = new THREE.Group();
+    flapperPivot.position.set(0, 1.65, 0);
+    const plateMat = new THREE.MeshPhysicalMaterial({
+      color: sp.color,
+      emissive: sp.color,
+      emissiveIntensity: 0.35,
+      metalness: 0.85,
+      roughness: 0.18,
+      clearcoat: 0.9,
+    });
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(halfW * 1.75, 1.15, 0.12), plateMat);
+    plate.position.set(0, -0.58, 0);
+    plate.castShadow = true;
+    flapperPivot.add(plate);
+    group.add(flapperPivot);
+
+    tableGroup.add(group);
+    spinnerMeshes.push({ pivot: flapperPivot, mat: plateMat });
   }
 
-  // Draw Elevated Chrome Double-Wireform Habitrails & the 360° BIG SKY LOOP-DE-LOOP!
-  function drawChromeWireforms() {
-    const drawDoubleRail = (pts, glowColor) => {
-      ctx.save();
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
+  // 8. Dedicated Multiball Zone — 3D Montana "TROPHY CABIN BALL LOCK" Scoop!
+  const cabinGroup = new THREE.Group();
+  cabinGroup.position.set(toWX(cabinLock.x), 0, toWZ(cabinLock.y));
+  // Recessed dark scoop pit
+  const scoopRim = new THREE.Mesh(
+    new THREE.TorusGeometry(cabinLock.r * SCALE, 0.14, 12, 28),
+    new THREE.MeshStandardMaterial({ color: 0xffc857, emissive: 0xd97a16, emissiveIntensity: 0.9, metalness: 0.8, roughness: 0.2 })
+  );
+  scoopRim.rotation.x = Math.PI / 2;
+  scoopRim.position.y = 0.08;
+  cabinGroup.add(scoopRim);
+  const scoopHole = new THREE.Mesh(
+    new THREE.CircleGeometry(cabinLock.r * SCALE * 0.9, 24),
+    new THREE.MeshBasicMaterial({ color: 0x05070c })
+  );
+  scoopHole.rotation.x = -Math.PI / 2;
+  scoopHole.position.y = 0.03;
+  cabinGroup.add(scoopHole);
 
-      // Cast drop shadow onto playfield below
-      ctx.beginPath();
-      pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x + 8, p.y + 10) : ctx.lineTo(p.x + 8, p.y + 10)));
-      ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
-      ctx.lineWidth = 18;
-      ctx.stroke();
+  // Miniature 3D Timber Cabin Roof Arch over the Lock Scoop!
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x5c341a, roughness: 0.55, metalness: 0.15 });
+  const roofL = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 1.6), roofMat);
+  roofL.position.set(-0.52, 1.55, -0.25); roofL.rotation.z = 0.55;
+  const roofR = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 1.6), roofMat);
+  roofR.position.set(0.52, 1.55, -0.25); roofR.rotation.z = -0.55;
+  const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.35, 10), roofMat);
+  pL.position.set(-0.98, 0.68, -0.25);
+  const pR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.35, 10), roofMat);
+  pR.position.set(0.98, 0.68, -0.25);
+  cabinGroup.add(roofL, roofR, pL, pR);
 
-      // Translucent neon acrylic ramp bed
-      ctx.beginPath();
-      pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-      ctx.strokeStyle = glowColor;
-      ctx.lineWidth = 16;
-      ctx.stroke();
+  // 3 Glowing LOCK LED Beacons on front of the Cabin
+  const lockLedMeshes = [];
+  for (let i = 0; i < 3; i++) {
+    const ledMat = new THREE.MeshStandardMaterial({
+      color: 0x332211,
+      emissive: 0xffae2b,
+      emissiveIntensity: 0.15,
+    });
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), ledMat);
+    led.position.set(-0.52 + i * 0.52, 1.95, 0.45);
+    cabinGroup.add(led);
+    lockLedMeshes.push(ledMat);
+  }
+  tableGroup.add(cabinGroup);
 
-      // Outer chrome steel rails (parallel double-wire look)
-      ctx.strokeStyle = "#d9e4f5";
-      ctx.lineWidth = 18;
-      ctx.stroke();
-      ctx.strokeStyle = "#182436";
-      ctx.lineWidth = 12;
-      ctx.stroke();
-      ctx.strokeStyle = glowColor;
-      ctx.lineWidth = 10;
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(255,255,255,0.65)";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
+  // 9. 7 Detailed 3D Illuminated Pop Bumpers (PIKE, BASS, BUCK, ELK, CAMP, MOOSE, TROUT)
+  const bumperMeshes = [];
+  for (const b of bumpers) {
+    const g = new THREE.Group();
+    g.position.set(toWX(b.x), 0, toWZ(b.y));
+    const r = b.r * SCALE;
+
+    // Chrome base skirt
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r * 1.06, 0.25, 24), chromeMat);
+    skirt.position.y = 0.125;
+    g.add(skirt);
+
+    // Translucent glowing LED body
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: b.color,
+      emissive: b.color,
+      emissiveIntensity: 0.55,
+      roughness: 0.22,
+      metalness: 0.18,
+    });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r * 0.94, 0.68, 24), bodyMat);
+    body.position.y = 0.55;
+    body.castShadow = true;
+    g.add(body);
+
+    // Glowing rim torus
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: b.rim,
+      emissive: b.rim,
+      emissiveIntensity: 0.7,
+      roughness: 0.2,
+    });
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.9, 0.08, 10, 28), rimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.86;
+    g.add(rim);
+
+    // Crisp labeled top cap (oriented right-side-up toward the player!)
+    const capMat = new THREE.MeshPhysicalMaterial({
+      map: makeCapTexture(b.label, b.hex),
+      roughness: 0.15,
+      clearcoat: 0.9,
+    });
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r * 0.92, 0.12, 24), capMat);
+    cap.position.y = 0.94;
+    cap.rotation.y = Math.PI / 2;
+    g.add(cap);
+
+    tableGroup.add(g);
+    bumperMeshes.push({ group: g, bodyMat, rimMat });
+  }
+
+  // 10. Sculpted 3D Cast-Bronze Grizzly Boss Bash Toy
+  const grizzlyGroup = new THREE.Group();
+  grizzlyGroup.position.set(toWX(grizzlyBoss.x), 0, toWZ(grizzlyBoss.y));
+  const gR = grizzlyBoss.r * SCALE;
+
+  const bossBase = new THREE.Mesh(new THREE.CylinderGeometry(gR, gR * 1.06, 0.45, 32), darkSteelMat);
+  bossBase.position.y = 0.22;
+  bossBase.castShadow = true;
+  grizzlyGroup.add(bossBase);
+
+  const bossBronzeMat = new THREE.MeshStandardMaterial({
+    color: 0x6b3e1d,
+    emissive: 0x1a0803,
+    metalness: 0.58,
+    roughness: 0.36,
+  });
+  // Sculpted angular 3D Grizzly head, snout, ears, fierce brows & glowing eyes!
+  const gCranium = new THREE.Mesh(new THREE.DodecahedronGeometry(gR * 0.76, 1), bossBronzeMat);
+  gCranium.scale.set(1.06, 0.82, 0.95);
+  gCranium.position.set(0, 1.35, -0.05);
+  gCranium.castShadow = true;
+  grizzlyGroup.add(gCranium);
+
+  const gSnout = new THREE.Mesh(new THREE.BoxGeometry(gR * 0.62, gR * 0.48, gR * 0.68), brassMat);
+  gSnout.position.set(0, 1.24, gR * 0.52);
+  gSnout.castShadow = true;
+  grizzlyGroup.add(gSnout);
+
+  const gNose = new THREE.Mesh(new THREE.BoxGeometry(gR * 0.34, gR * 0.22, gR * 0.24), darkSteelMat);
+  gNose.position.set(0, 1.44, gR * 0.82);
+  grizzlyGroup.add(gNose);
+
+  const earGeo = new THREE.SphereGeometry(gR * 0.27, 14, 14);
+  const gEarL = new THREE.Mesh(earGeo, bossBronzeMat); gEarL.position.set(-gR * 0.64, 1.92, -0.22);
+  const gEarR = new THREE.Mesh(earGeo, bossBronzeMat); gEarR.position.set(gR * 0.64, 1.92, -0.22);
+  grizzlyGroup.add(gEarL, gEarR);
+
+  const gEyeMat = new THREE.MeshStandardMaterial({ color: 0xffd15c, emissive: 0xff4526, emissiveIntensity: 3.0 });
+  const gEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), gEyeMat); gEyeL.position.set(-0.52, 1.72, 0.82);
+  const gEyeR = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), gEyeMat); gEyeR.position.set(0.52, 1.72, 0.82);
+  const browGeo = new THREE.BoxGeometry(0.55, 0.14, 0.18);
+  const gBrowL = new THREE.Mesh(browGeo, darkSteelMat); gBrowL.position.set(-0.5, 1.94, 0.82); gBrowL.rotation.z = -0.28;
+  const gBrowR = new THREE.Mesh(browGeo, darkSteelMat); gBrowR.position.set(0.5, 1.94, 0.82); gBrowR.rotation.z = 0.28;
+  grizzlyGroup.add(gEyeL, gEyeR, gBrowL, gBrowR);
+
+  // 5-segment glowing LED boss health ring around base
+  const bossSegMats = [];
+  for (let i = 0; i < 5; i++) {
+    const segMat = new THREE.MeshStandardMaterial({ color: 0x33221a, emissive: 0xff3b30, emissiveIntensity: 0.1 });
+    const a = -Math.PI * 0.35 + (i / 4) * Math.PI * 0.7;
+    const seg = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), segMat);
+    seg.position.set(Math.sin(a) * (gR + 0.24), 0.34, Math.cos(a) * (gR + 0.24));
+    grizzlyGroup.add(seg);
+    bossSegMats.push(segMat);
+  }
+  tableGroup.add(grizzlyGroup);
+
+  // 11. 3D Standup Targets (W-T-M & R-A-M) + M-O-N-T Rollover Inserts
+  const targetMeshes = [];
+  const buildTargets = (arr, color) => {
+    for (const t of arr) {
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.45,
+        metalness: 0.3,
+        roughness: 0.25,
+      });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 0.85), mat);
+      mesh.position.set(toWX(t.x), 0.48, toWZ(t.y));
+      mesh.castShadow = true;
+      tableGroup.add(mesh);
+      targetMeshes.push({ target: t, mesh, mat, baseColor: color });
+    }
+  };
+  buildTargets(deerTargets, 0x38d970);
+  buildTargets(rightTargets, 0xffaa2b);
+
+  const rolloverMeshes = [];
+  for (const r of rollovers) {
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffd15c,
+      emissive: 0xffa82b,
+      emissiveIntensity: 0.25,
+      roughness: 0.2,
+    });
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r.r * SCALE, r.r * SCALE, 0.08, 20), mat);
+    m.position.set(toWX(r.x), 0.04, toWZ(r.y));
+    tableGroup.add(m);
+    rolloverMeshes.push({ r, mat });
+  }
+
+  // 12. 3D Yellowstone River Fly-Fishing Hole (Bobbing Float + Leaping 3D Cutthroat Trout!)
+  const fishGroup = new THREE.Group();
+  fishGroup.position.set(toWX(fishingSpot.x), 0, toWZ(fishingSpot.y));
+  const waterRingMat = new THREE.MeshBasicMaterial({ color: 0x6ce8ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+  const waterRing = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.88, 28), waterRingMat);
+  waterRing.rotation.x = -Math.PI / 2;
+  waterRing.position.y = 0.05;
+  fishGroup.add(waterRing);
+
+  // 3D Weathered Cork & Crimson Float
+  const bobberGroup = new THREE.Group();
+  const bobTop = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb83024, roughness: 0.35 }));
+  const bobBot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9c69e, roughness: 0.6 }));
+  bobberGroup.add(bobTop, bobBot);
+  bobberGroup.position.set(-0.48, 0.22, 0);
+  fishGroup.add(bobberGroup);
+
+  // 3D Cutthroat Trout Sculpture (leaps into the air when hooked/landed!)
+  const troutGroup = new THREE.Group();
+  const troutBody = new THREE.Mesh(
+    new THREE.SphereGeometry(0.32, 16, 12),
+    new THREE.MeshPhysicalMaterial({ color: 0x6c8754, metalness: 0.45, roughness: 0.22, clearcoat: 0.9 })
+  );
+  troutBody.scale.set(1.8, 0.62, 0.55);
+  const troutTail = new THREE.Mesh(
+    new THREE.ConeGeometry(0.22, 0.42, 4),
+    new THREE.MeshStandardMaterial({ color: 0x455936, roughness: 0.4 })
+  );
+  troutTail.rotation.z = -Math.PI / 2;
+  troutTail.position.x = -0.62;
+  troutGroup.add(troutBody, troutTail);
+  troutGroup.position.set(0.38, 0.24, 0);
+  fishGroup.add(troutGroup);
+  tableGroup.add(fishGroup);
+
+  // 13. 3D Illuminated Flippers (2 Main + 1 Upper 3rd Flipper!)
+  const flipperMeshes = [];
+  for (const f of flippers) {
+    const pivot = new THREE.Group();
+    pivot.position.set(toWX(f.x), 0.42, toWZ(f.y));
+    const lenW = f.len * SCALE;
+    const radW = f.radius * SCALE;
+
+    const batMat = new THREE.MeshPhysicalMaterial({
+      color: f.upper ? 0x38d9ff : 0xff6b26,
+      emissive: f.upper ? 0x0b4c66 : 0x661a08,
+      roughness: 0.2,
+      metalness: 0.25,
+      clearcoat: 0.85,
+    });
+    const bat = new THREE.Mesh(new THREE.BoxGeometry(lenW, 0.62, radW * 1.65), batMat);
+    bat.position.set(lenW / 2, 0, 0);
+    bat.castShadow = true;
+    pivot.add(bat);
+
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(radW * 1.05, radW * 1.05, 0.72, 16), chromeMat);
+    pivot.add(hub);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(radW * 0.78, radW * 0.78, 0.65, 16), brassMat);
+    tip.position.set(lenW, 0, 0);
+    pivot.add(tip);
+
+    tableGroup.add(pivot);
+    flipperMeshes.push(pivot);
+  }
+
+  // 14. 3D Steel Plunger Rod & Spring
+  const plungerMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 2.2, 14), brassMat);
+  plungerMesh.rotation.x = Math.PI / 2;
+  plungerMesh.position.set(toWX(506), 0.42, toWZ(805));
+  tableGroup.add(plungerMesh);
+
+  // =========================================================================
+  // DYNAMIC 3D PINBALLS & 3D SPARK PARTICLES
+  // =========================================================================
+  const balls = [];
+  const ballGeo = new THREE.SphereGeometry(BALL_R * SCALE, 24, 24);
+  const sparks = [];
+  const sparkGeo = new THREE.SphereGeometry(0.11, 6, 6);
+
+  function spawnBall(x = 506, y = 768, vx = 0, vy = 0, inShooter = true) {
+    const mesh = new THREE.Mesh(ballGeo, ballMat);
+    mesh.castShadow = true;
+    mesh.position.set(toWX(x), BALL_R * SCALE, toWZ(y));
+    tableGroup.add(mesh);
+    const b = {
+      x, y, vx, vy, z: BALL_R,
+      inShooter,
+      rampMode: null, // "leftLoop" | "rightSpiral"
+      rampT: 0,
+      stallFrames: 0,
+      mesh,
     };
-
-    // Left Wireform return rail from the 360° Loop-de-Loop
-    drawDoubleRail(loopWireExit, "rgba(42, 232, 255, 0.32)");
-
-    // Right Yellowstone Elk Wireform Ramp
-    drawDoubleRail(rightRampPath, "rgba(255, 174, 43, 0.34)");
-
-    // THE 360° BIG SKY LOOP-DE-LOOP RING (Upper-Left Centerpiece!)
-    const lcx = 106;
-    const lcy = 172;
-    const lr = 54;
-    ctx.save();
-    // Cast shadow
-    ctx.beginPath();
-    ctx.arc(lcx + 8, lcy + 10, lr, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
-    ctx.lineWidth = 18;
-    ctx.stroke();
-
-    // Glowing cyan corkscrew track ring
-    const loopPulse = 0.55 + 0.45 * Math.sin(frameCount * 0.12);
-    ctx.beginPath();
-    ctx.arc(lcx, lcy, lr, 0, Math.PI * 2);
-    ctx.strokeStyle = "#dce8fa";
-    ctx.lineWidth = 18;
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(14, 165, 233, ${0.4 + loopPulse * 0.35})`;
-    ctx.lineWidth = 12;
-    ctx.stroke();
-    // Inner chrome highlight
-    ctx.beginPath();
-    ctx.arc(lcx, lcy, lr - 7, 0, Math.PI * 2);
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(lcx, lcy, lr + 7, 0, Math.PI * 2);
-    ctx.strokeStyle = "#b8d4f5";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // "360° LOOP" neon badge at center of loop
-    ctx.fillStyle = "rgba(8, 18, 34, 0.85)";
-    ctx.beginPath();
-    ctx.arc(lcx, lcy, 27, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#2ae8ff";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = "#2ae8ff";
-    ctx.font = "900 11px Impact, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("360°", lcx, lcy - 2);
-    ctx.fillStyle = "#ffe89e";
-    ctx.font = "900 9px 'Trebuchet MS', sans-serif";
-    ctx.fillText("BIG SKY", lcx, lcy + 9);
-    ctx.fillText("LOOP", lcx, lcy + 19);
-    ctx.restore();
+    balls.push(b);
+    return b;
   }
 
-  // Draw Blinking Arcade Chevron Shot Arrows on Playfield
-  function drawChevronLane(x, y, angle, color, active) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    for (let i = 0; i < 3; i++) {
-      const phase = (Math.floor(frameCount / 10) + i) % 3 === 0;
-      const lit = active && phase;
-      const cy = i * 16 - 16;
-      ctx.beginPath();
-      ctx.moveTo(0, cy - 8);
-      ctx.lineTo(11, cy + 5);
-      ctx.lineTo(0, cy + 1);
-      ctx.lineTo(-11, cy + 5);
-      ctx.closePath();
-      ctx.fillStyle = lit ? color : "rgba(15, 25, 40, 0.7)";
-      if (lit) {
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 12;
-      }
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+  function removeBallAt(idx) {
+    const b = balls[idx];
+    if (b && b.mesh) tableGroup.remove(b.mesh);
+    balls.splice(idx, 1);
+  }
+
+  function spawnSparks(x, y, colorHex, count = 12, height = 14) {
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 0.08 + Math.random() * 0.22;
+      const m = new THREE.Mesh(sparkGeo, mat);
+      m.position.set(toWX(x), toWY(height), toWZ(y));
+      tableGroup.add(m);
+      sparks.push({
+        mesh: m,
+        vx: Math.cos(a) * spd,
+        vy: 0.14 + Math.random() * 0.22,
+        vz: Math.sin(a) * spd,
+        life: 18 + Math.floor(Math.random() * 14),
+      });
     }
-    ctx.restore();
+    actionFlashLight.color.setHex(colorHex);
+    actionFlashLight.position.set(toWX(x), 3.6, toWZ(y));
+    actionFlashLight.intensity = 2.8;
   }
 
   // =========================================================================
-  // GAME LOGIC & PUZZLES
+  // SCORING, PUZZLES & MULTIBALL LOGIC
   // =========================================================================
-  function setCallout(text, duration = 200) {
-    calloutEl.textContent = text;
-    calloutTimer = duration;
+  function setCallout(msg) {
+    if (calloutEl) calloutEl.textContent = msg;
   }
 
-  function addScore(pts, x, y, color = "#ffe680") {
+  function addScore(pts, msg = null) {
     const wizardMult = puzzles.grandActive ? 2 : 1;
-    const gained = Math.round(pts * multiplier * wizardMult);
-    score += gained;
+    score += Math.round(pts * multiplier * wizardMult);
     if (score > highScore) {
       highScore = score;
-      localStorage.setItem("bigsky_deluxe_highscore", String(highScore));
+      localStorage.setItem("bigsky_pinball_hi_v3", String(highScore));
     }
-    if (!extraBallAwarded && score >= 35000) {
-      extraBallAwarded = true;
-      maxBalls += 1;
-      sound.fanfare();
-      setCallout("★ 35,000 PTS! EXTRA BALL AWARDED! ★", 260);
-      spawnPopup(254, 340, "EXTRA BALL!", "#3df57a");
-    }
-    if (x !== undefined && y !== undefined) {
-      spawnPopup(x, y, "+" + gained, color);
-    }
+    if (msg) setCallout(msg);
     updateHUD();
   }
 
-  function spawnPopup(x, y, text, color = "#ffe680") {
-    popups.push({ x, y, text, color, vy: -1.15, life: 52, maxLife: 52 });
-  }
-
-  function spawnSparks(x, y, color = "#ffbe3b", count = 12) {
-    for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = 1.6 + Math.random() * 4.6;
-      particles.push({
-        x, y,
-        vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp,
-        life: 16 + Math.random() * 14,
-        maxLife: 30,
-        color,
-        r: 1.6 + Math.random() * 2.4,
-      });
+  function triggerMultiball(title) {
+    strobeTimer = 180;
+    shakeTimer = 18;
+    sound.fanfare();
+    setCallout(title);
+    const toSpawn = Math.max(0, Math.min(2, 4 - balls.length));
+    for (let i = 0; i < toSpawn; i++) {
+      spawnBall(254 + (i === 0 ? -42 : 42), 145, (i === 0 ? -3.4 : 3.4), 2.5, false);
+      spawnSparks(254, 145, 0xffd15c, 18, 22);
     }
+    updateHUD();
   }
 
   function checkGrandSlam() {
-    if (puzzles.grandBeaten) return;
-    if (puzzles.deerBeaten && puzzles.elkBeaten && puzzles.bearBeaten && puzzles.fishBeaten) {
+    if (!puzzles.grandBeaten && puzzles.deerBeaten && puzzles.elkBeaten && puzzles.bearBeaten && puzzles.fishBeaten) {
       puzzles.grandBeaten = true;
       puzzles.grandActive = true;
-      puzzles.grandTimer = 1500; // 25 seconds of 2X Wizard Mode!
-      sound.fanfare();
-      setCallout("★ BIG SKY GRAND SLAM! 2X WIZARD MODE FOR 25s! ★", 360);
-      spawnPopup(254, 320, "GRAND SLAM 2X!", "#2ae8ff");
-      spawnExtraBall(254, 310);
-      updateHUD();
+      puzzles.grandTimer = 60 * 25;
+      addScore(25000, "★ BIG SKY GRAND SLAM! 2X WIZARD MODE FRENZY! ★");
+      triggerMultiball("★ GRAND SLAM 3D MULTIBALL! ★");
     }
-  }
-
-  function spawnExtraBall(x, y) {
-    balls.push({
-      x, y,
-      vx: (Math.random() - 0.5) * 6,
-      vy: 4 + Math.random() * 2,
-      inShooter: false,
-      launched: true,
-      mode: "playfield", // "playfield" | "loop" | "rightRamp"
-      railT: 0,
-      scale: 1,
-      trail: [],
-    });
-  }
-
-  function countPuzzlesBeaten() {
-    return [puzzles.deerBeaten, puzzles.elkBeaten, puzzles.bearBeaten, puzzles.fishBeaten, puzzles.grandBeaten].filter(Boolean).length;
-  }
-
-  function updateHUD() {
-    scoreEl.textContent = String(score).padStart(6, "0");
-    highScoreEl.textContent = String(highScore).padStart(6, "0");
-    ballEl.textContent = `${Math.min(ballNum, maxBalls)} / ${maxBalls}`;
-    multEl.textContent = `${multiplier * (puzzles.grandActive ? 2 : 1)}X`;
-
-    // Puzzle 1: Track the Whitetail
-    puzzleEls.deer.card.classList.toggle("beaten", puzzles.deerBeaten);
-    puzzleEls.deer.card.classList.toggle("active", !puzzles.deerBeaten);
-    puzzleEls.deer.status.textContent = puzzles.deerBeaten ? "BEATEN!" : `${puzzles.deerStep}/3`;
-    puzzleEls.deer.fill.style.width = `${(puzzles.deerStep / 3) * 100}%`;
-
-    // Puzzle 2: Elk Bugle Loop Combo
-    puzzleEls.elk.card.classList.toggle("beaten", puzzles.elkBeaten);
-    puzzleEls.elk.card.classList.toggle("active", !puzzles.elkBeaten && puzzles.elkComboTimer > 0);
-    if (puzzles.elkBeaten) {
-      puzzleEls.elk.status.textContent = "BEATEN!";
-      puzzleEls.elk.fill.style.width = "100%";
-    } else if (puzzles.elkComboTimer > 0) {
-      const secs = Math.ceil(puzzles.elkComboTimer / 60);
-      puzzleEls.elk.status.textContent = `ELK RAMP! ${secs}s`;
-      puzzleEls.elk.fill.style.width = "60%";
-    } else {
-      puzzleEls.elk.status.textContent = "LOOP FIRST";
-      puzzleEls.elk.fill.style.width = "0%";
-    }
-
-    // Puzzle 3: Grizzly Boss Showdown
-    puzzleEls.bear.card.classList.toggle("beaten", puzzles.bearBeaten);
-    puzzleEls.bear.card.classList.toggle("active", !puzzles.bearBeaten && puzzles.bearHits > 0);
-    puzzleEls.bear.status.textContent = puzzles.bearBeaten ? "BEATEN!" : `${puzzles.bearHits}/5 HITS`;
-    puzzleEls.bear.fill.style.width = `${(puzzles.bearHits / 5) * 100}%`;
-
-    // Puzzle 4: Yellowstone Fly Fishing
-    if (puzzleEls.fish && puzzleEls.fish.card) {
-      puzzleEls.fish.card.classList.toggle("beaten", puzzles.fishBeaten);
-      puzzleEls.fish.card.classList.toggle("active", !puzzles.fishBeaten && puzzles.fishStep > 0);
-      const fishLabels = ["CAST!", "FISH ON! 1/3", "REEL IT! 2/3"];
-      puzzleEls.fish.status.textContent = puzzles.fishBeaten ? `CAUGHT (${fishCaught})` : fishLabels[puzzles.fishStep];
-      puzzleEls.fish.fill.style.width = puzzles.fishBeaten ? "100%" : `${(puzzles.fishStep / 3) * 100}%`;
-    }
-
-    // Puzzle 5: Big Sky Grand Slam
-    const preDone = [puzzles.deerBeaten, puzzles.elkBeaten, puzzles.bearBeaten, puzzles.fishBeaten].filter(Boolean).length;
-    puzzleEls.grand.card.classList.toggle("beaten", puzzles.grandBeaten);
-    puzzleEls.grand.card.classList.toggle("active", puzzles.grandActive);
-    if (puzzles.grandActive) {
-      puzzleEls.grand.status.textContent = `2X! ${Math.ceil(puzzles.grandTimer / 60)}s`;
-      puzzleEls.grand.fill.style.width = "100%";
-    } else if (puzzles.grandBeaten) {
-      puzzleEls.grand.status.textContent = "BEATEN!";
-      puzzleEls.grand.fill.style.width = "100%";
-    } else {
-      puzzleEls.grand.status.textContent = `${preDone}/4`;
-      puzzleEls.grand.fill.style.width = `${(preDone / 4) * 100}%`;
-    }
-  }
-
-  function spawnShooterBall() {
-    balls.push({
-      x: SHOOTER_X,
-      y: 778,
-      vx: 0,
-      vy: 0,
-      inShooter: true,
-      launched: false,
-      mode: "playfield",
-      railT: 0,
-      scale: 1,
-      trail: [],
-    });
-    ballSaveTimer = 0;
-    tilted = false;
-    tiltWarnings = 0;
-    tiltOverlay.classList.add("hidden");
-    setCallout("HOLD SPACE / ↓ & RELEASE — AIM LEFT FOR 360° LOOP-DE-LOOP!", 260);
-  }
-
-  function resetGame() {
-    score = 0;
-    ballNum = 1;
-    maxBalls = 3;
-    extraBallAwarded = false;
-    multiplier = 1;
-    loopsRidden = 0;
-    fishCaught = 0;
-    gameOver = false;
-    tilted = false;
-    tiltWarnings = 0;
-    balls = [];
-    particles.length = 0;
-    popups.length = 0;
-
-    puzzles.deerStep = 0;
-    puzzles.deerBeaten = false;
-    puzzles.elkComboTimer = 0;
-    puzzles.elkBeaten = false;
-    puzzles.bearHits = 0;
-    puzzles.bearBeaten = false;
-    puzzles.fishStep = 0;
-    puzzles.fishBeaten = false;
-    fishingSpot.cooldown = 0;
-    fishingSpot.splashTimer = 0;
-    fishingSpot.jumpTimer = 0;
-    puzzles.grandActive = false;
-    puzzles.grandTimer = 0;
-    puzzles.grandBeaten = false;
-
-    rollovers.forEach((r) => (r.lit = false));
-    deerTargets.forEach((t) => (t.hit = false));
-    gameOverOverlay.classList.add("hidden");
-    tiltOverlay.classList.add("hidden");
-    spawnShooterBall();
     updateHUD();
   }
 
-  function nudgeTable() {
-    if (gameOver || tilted || tiltCooldown > 0) return;
-    tiltCooldown = 18;
-    tiltWarnings += 1;
-    shakeTime = 12;
-    sound.slingshot();
-    if (tiltWarnings >= 3) {
-      tilted = true;
-      sound.tilt();
-      tiltOverlay.classList.remove("hidden");
-      setCallout("TILT! FLIPPERS LOCKED FOR THIS BALL!", 240);
-      return;
+  function updateHUD() {
+    if (scoreEl) scoreEl.textContent = String(score).padStart(6, "0");
+    if (highScoreEl) highScoreEl.textContent = String(highScore).padStart(6, "0");
+    if (ballEl) ballEl.textContent = `${Math.min(ballNum, TOTAL_BALLS)} / ${TOTAL_BALLS}`;
+    if (multEl) multEl.textContent = `${multiplier * (puzzles.grandActive ? 2 : 1)}X`;
+    if (lockEl) lockEl.textContent = `LOCK ${cabinLocks}/3`;
+
+    // Puzzle Drawer bars
+    if (pDeerItem) {
+      pDeerItem.classList.toggle("beaten", puzzles.deerBeaten);
+      sDeer.textContent = puzzles.deerBeaten ? "BEATEN ✓" : `${puzzles.deerStep}/3`;
+      fDeer.style.width = `${(puzzles.deerStep / 3) * 100}%`;
     }
-    setCallout(`DANGER! TABLE NUDGE (${tiltWarnings}/2)`, 110);
-    balls.forEach((b) => {
-      if (!b.inShooter && b.mode === "playfield") {
-        b.vx += (Math.random() - 0.5) * 4.5;
-        b.vy -= 2.3;
-      }
-    });
+    if (pElkItem) {
+      pElkItem.classList.toggle("beaten", puzzles.elkBeaten);
+      sElk.textContent = puzzles.elkBeaten ? "BEATEN ✓" : (puzzles.elkComboTimer > 0 ? "HIT SPIRAL!" : "LOOP FIRST");
+      fElk.style.width = puzzles.elkBeaten ? "100%" : (puzzles.elkComboTimer > 0 ? "50%" : "0%");
+    }
+    if (pBearItem) {
+      pBearItem.classList.toggle("beaten", puzzles.bearBeaten);
+      sBear.textContent = puzzles.bearBeaten ? "BEATEN ✓" : `${puzzles.bearHits}/5 HITS`;
+      fBear.style.width = `${(puzzles.bearHits / 5) * 100}%`;
+    }
+    if (pFishItem) {
+      pFishItem.classList.toggle("beaten", puzzles.fishBeaten);
+      sFish.textContent = puzzles.fishBeaten ? `CAUGHT ${fishCaught}` : (puzzles.fishStep === 2 ? "FISH ON!" : `${puzzles.fishStep}/3`);
+      fFish.style.width = puzzles.fishBeaten ? "100%" : `${(puzzles.fishStep / 3) * 100}%`;
+    }
+    if (pGrandItem) {
+      pGrandItem.classList.toggle("beaten", puzzles.grandBeaten);
+      const doneCount = [puzzles.deerBeaten, puzzles.elkBeaten, puzzles.bearBeaten, puzzles.fishBeaten].filter(Boolean).length;
+      sGrand.textContent = puzzles.grandBeaten ? "WIZARD ✓" : `${doneCount}/4 READY`;
+      fGrand.style.width = `${(doneCount / 4) * 100}%`;
+    }
   }
 
-  // Geometry Collision Helpers
-  function closestPointOnSegment(px, py, x1, y1, x2, y2) {
-    const dx = x2 - x1;
-    const dy = y2 - y1;
+  // =========================================================================
+  // PHYSICS ENGINE (Sub-stepped 2D + 3D Elevated Ramps, Spinners & Lock Scoop)
+  // =========================================================================
+  function collideSegment(ball, x1, y1, x2, y2, restitution, extraBoost = 0) {
+    const dx = x2 - x1, dy = y2 - y1;
     const lenSq = dx * dx + dy * dy;
-    if (lenSq === 0) return { x: x1, y: y1, t: 0 };
-    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
-    return { x: x1 + t * dx, y: y1 + t * dy, t };
+    if (lenSq === 0) return false;
+    let t = ((ball.x - x1) * dx + (ball.y - y1) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    const cx = x1 + t * dx, cy = y1 + t * dy;
+    const distX = ball.x - cx, distY = ball.y - cy;
+    const dist = Math.hypot(distX, distY);
+    if (dist < BALL_R && dist > 0.0001) {
+      const nx = distX / dist, ny = distY / dist;
+      ball.x += nx * (BALL_R - dist + 0.05);
+      ball.y += ny * (BALL_R - dist + 0.05);
+      const vn = ball.vx * nx + ball.vy * ny;
+      if (vn < 0) {
+        ball.vx -= (1 + restitution) * vn * nx;
+        ball.vy -= (1 + restitution) * vn * ny;
+      }
+      if (extraBoost > 0) {
+        ball.vx += nx * extraBoost;
+        ball.vy += ny * extraBoost;
+      }
+      // Prevent vertical rail-tip balancing
+      if (Math.abs(nx) < 0.15 && Math.abs(ball.vx) < 0.8) {
+        ball.vx += (ball.x < W / 2 ? 1.5 : -1.5);
+      }
+      return true;
+    }
+    return false;
   }
 
-  function collideCircleSegment(ball, x1, y1, x2, y2, restitution, extraKick = 0) {
-    const cp = closestPointOnSegment(ball.x, ball.y, x1, y1, x2, y2);
-    const dx = ball.x - cp.x;
-    const dy = ball.y - cp.y;
-    const distSq = dx * dx + dy * dy;
-    if (distSq >= BALL_R * BALL_R || distSq === 0) return false;
-    const dist = Math.sqrt(distSq);
-    const nx = dx / dist;
-    const ny = dy / dist;
-    ball.x += nx * (BALL_R - dist);
-    ball.y += ny * (BALL_R - dist);
-    const vn = ball.vx * nx + ball.vy * ny;
-    if (vn < 0) {
-      ball.vx -= (1 + restitution) * vn * nx;
-      ball.vy -= (1 + restitution) * vn * ny;
-      // Never balance dead-center on a vertical rail tip
-      if (Math.abs(nx) < 0.12 && ny < -0.9 && Math.abs(ball.vx) < 0.8) {
-        ball.vx += (Math.random() < 0.5 ? -1.6 : 1.6);
+  function collideCircle(ball, cx, cy, cr, restitution, kick = 0) {
+    const dx = ball.x - cx, dy = ball.y - cy;
+    const dist = Math.hypot(dx, dy);
+    const minDist = BALL_R + cr;
+    if (dist < minDist && dist > 0.0001) {
+      const nx = dx / dist, ny = dy / dist;
+      ball.x = cx + nx * (minDist + 0.25);
+      ball.y = cy + ny * (minDist + 0.25);
+      const vn = ball.vx * nx + ball.vy * ny;
+      if (vn < 0) {
+        ball.vx -= (1 + restitution) * vn * nx;
+        ball.vy -= (1 + restitution) * vn * ny;
       }
-      if (extraKick > 0) {
-        ball.vx += nx * extraKick;
-        ball.vy += ny * extraKick;
+      if (kick > 0) {
+        const curOut = ball.vx * nx + ball.vy * ny;
+        if (curOut < kick) {
+          ball.vx += nx * (kick - curOut);
+          ball.vy += ny * (kick - curOut);
+        }
       }
       return true;
     }
@@ -1180,1214 +1382,830 @@
   }
 
   function collideFlipper(ball, f) {
-    const x1 = f.x;
-    const y1 = f.y;
-    const x2 = f.x + Math.cos(f.angle) * f.len;
-    const y2 = f.y + Math.sin(f.angle) * f.len;
+    const ex = f.x + Math.cos(f.angle) * f.len;
+    const ey = f.y + Math.sin(f.angle) * f.len;
+    const dx = ex - f.x, dy = ey - f.y;
+    const lenSq = dx * dx + dy * dy;
+    let t = ((ball.x - f.x) * dx + (ball.y - f.y) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    const cx = f.x + t * dx, cy = f.y + t * dy;
+    const distX = ball.x - cx, distY = ball.y - cy;
+    const dist = Math.hypot(distX, distY);
     const minDist = BALL_R + f.radius;
-    const cp = closestPointOnSegment(ball.x, ball.y, x1, y1, x2, y2);
-    const dx = ball.x - cp.x;
-    const dy = ball.y - cp.y;
-    const distSq = dx * dx + dy * dy;
-    if (distSq >= minDist * minDist || distSq === 0) return;
-
-    const dist = Math.sqrt(distSq);
-    const nx = dx / dist;
-    const ny = dy / dist;
-    ball.x += nx * (minDist - dist + 0.5);
-    ball.y += ny * (minDist - dist + 0.5);
-
-    const rx = cp.x - f.x;
-    const ry = cp.y - f.y;
-    const surfVx = -f.angVel * ry;
-    const surfVy = f.angVel * rx;
-    const vn = (ball.vx - surfVx) * nx + (ball.vy - surfVy) * ny;
-    if (vn < 0) {
-      ball.vx -= 1.55 * vn * nx;
-      ball.vy -= 1.55 * vn * ny;
-      if (Math.abs(f.angVel) > 0.04) {
-        const lev = 0.45 + 0.78 * cp.t;
-        ball.vx += surfVx * 0.44 * lev;
-        ball.vy += surfVy * 0.44 * lev;
+    if (dist < minDist && dist > 0.0001) {
+      const nx = distX / dist, ny = distY / dist;
+      ball.x = cx + nx * (minDist + 0.2);
+      ball.y = cy + ny * (minDist + 0.2);
+      // Surface velocity of rotating flipper at contact point
+      const rDist = t * f.len;
+      const surfVx = -Math.sin(f.angle) * f.angVel * rDist;
+      const surfVy = Math.cos(f.angle) * f.angVel * rDist;
+      const relVx = ball.vx - surfVx;
+      const relVy = ball.vy - surfVy;
+      const vn = relVx * nx + relVy * ny;
+      if (vn < 0) {
+        const rest = Math.abs(f.angVel) > 0.04 ? 0.65 : 0.42;
+        ball.vx -= (1 + rest) * vn * nx;
+        ball.vy -= (1 + rest) * vn * ny;
+        if (Math.abs(f.angVel) > 0.05) {
+          const boost = f.upper ? 1.15 : 1.38;
+          ball.vx += surfVx * boost * 0.42;
+          ball.vy += surfVy * boost * 0.42;
+        }
       }
+      return true;
     }
-  }
-
-  // Sample a point along a polyline path for wireform rail rides
-  function samplePath(pts, t) {
-    const clamped = Math.max(0, Math.min(1, t));
-    const segCount = pts.length - 1;
-    const scaled = clamped * segCount;
-    const idx = Math.min(segCount - 1, Math.floor(scaled));
-    const localT = scaled - idx;
-    const a = pts[idx];
-    const b = pts[idx + 1];
-    return {
-      x: a.x + (b.x - a.x) * localT,
-      y: a.y + (b.y - a.y) * localT,
-    };
+    return false;
   }
 
   function stepPhysics() {
-    frameCount += 1;
-    if (tiltCooldown > 0) tiltCooldown -= 1;
-    if (ballSaveTimer > 0) ballSaveTimer -= 1;
-    if (grizzlyBoss.flash > 0) grizzlyBoss.flash -= 1;
-    if (grizzlyBoss.shake > 0) grizzlyBoss.shake -= 1;
-    if (leftLoopGate.flash > 0) leftLoopGate.flash -= 1;
-    if (rightRampGate.flash > 0) rightRampGate.flash -= 1;
+    if (gameOver) return;
 
-    if (puzzles.elkComboTimer > 0) {
-      puzzles.elkComboTimer -= 1;
-      if (puzzles.elkComboTimer % 30 === 0) updateHUD();
-    }
-    if (puzzles.grandActive) {
-      puzzles.grandTimer -= 1;
-      if (puzzles.grandTimer % 30 === 0) updateHUD();
-      if (puzzles.grandTimer <= 0) {
+    // Timers
+    if (ballSaveTimer > 0) ballSaveTimer--;
+    if (strobeTimer > 0) strobeTimer--;
+    if (shakeTimer > 0) shakeTimer--;
+    if (puzzles.elkComboTimer > 0) puzzles.elkComboTimer--;
+    if (puzzles.grandActive && puzzles.grandTimer > 0) {
+      puzzles.grandTimer--;
+      if (puzzles.grandTimer === 0) {
         puzzles.grandActive = false;
-        setCallout("GRAND SLAM COMPLETE! KEEP HUNTING FOR HIGH SCORE!", 180);
+        setCallout("WIZARD MODE COMPLETE!");
         updateHUD();
       }
     }
+    if (tiltDecayTimer > 0) {
+      tiltDecayTimer--;
+      if (tiltDecayTimer === 0 && tiltWarnings > 0) tiltWarnings--;
+    }
 
-    if (calloutTimer > 0) {
-      calloutTimer -= 1;
-      if (calloutTimer === 0 && !gameOver) {
-        calloutEl.textContent = "BEAT ALL 4 MONTANA HUNTING PUZZLES FOR GRAND SLAM!";
+    // Update Flippers
+    for (const f of flippers) {
+      f.prevAngle = f.angle;
+      const pressed = !tilted && (f.side === "left" ? keys.left : keys.right);
+      const target = pressed ? f.activeAngle : f.restAngle;
+      const speed = pressed ? 0.25 : 0.16;
+      const diff = target - f.angle;
+      if (Math.abs(diff) <= speed) f.angle = target;
+      else f.angle += Math.sign(diff) * speed;
+      f.angVel = f.angle - f.prevAngle;
+    }
+
+    // Plunger charging
+    const shooterBall = balls.find((b) => b.inShooter);
+    if (plungerCharging && shooterBall) {
+      plungerCharge = Math.min(1, plungerCharge + 0.028);
+    }
+
+    // Update Spinners (mechanical spinning flappers!)
+    for (const sp of spinners) {
+      if (sp.cooldown > 0) sp.cooldown--;
+      if (Math.abs(sp.angVel) > 0.01) {
+        sp.angle += sp.angVel;
+        sp.spinAccum += Math.abs(sp.angVel);
+        sp.angVel *= 0.972;
+        if (sp.spinAccum >= Math.PI) {
+          sp.spinAccum -= Math.PI;
+          sound.spinnerClick();
+          addScore(150);
+        }
+      } else {
+        sp.angVel = 0;
+        // Gently settle back to hanging vertical
+        sp.angle += (0 - Math.sin(sp.angle)) * 0.08;
       }
     }
 
-    if (shakeTime > 0) {
-      shakeTime -= 1;
-      shakeX = (Math.random() - 0.5) * 8;
-      shakeY = (Math.random() - 0.5) * 6;
-    } else {
-      shakeX = 0;
-      shakeY = 0;
-    }
-
-    // Plunger
-    if (input.plunger && !gameOver) {
-      plunger.charging = true;
-      plunger.charge = Math.min(1, plunger.charge + 0.028);
-    } else if (plunger.charging) {
-      const charge = Math.max(0.25, plunger.charge);
-      balls.forEach((b) => {
-        if (b.inShooter && b.y > 680) {
-          b.vy = -(17.6 + charge * 3.6);
-          b.vx = (Math.random() - 0.5) * 0.2;
-          b.launched = true;
-          ballSaveTimer = 600;
-          sound.plunger(charge);
-          setCallout("BALL IN PLAY! AIM FOR GRIZZLY BOSS & 360° LOOP!", 180);
-        }
-      });
-      plunger.recoil = plunger.charge;
-      plunger.charge = 0;
-      plunger.charging = false;
-    }
-    plunger.recoil *= 0.78;
-
-    bumpers.forEach((b) => { if (b.flash > 0) b.flash -= 1; });
-    walls.forEach((w) => { if (w.flash > 0) w.flash -= 1; });
-    rollovers.forEach((r) => { if (r.cooldown > 0) r.cooldown -= 1; });
-    if (fishingSpot.cooldown > 0) fishingSpot.cooldown -= 1;
-    if (fishingSpot.splashTimer > 0) fishingSpot.splashTimer -= 1;
-    if (fishingSpot.jumpTimer > 0) fishingSpot.jumpTimer -= 1;
-    deerTargets.forEach((t) => { if (t.flash > 0) t.flash -= 1; });
-    rightTargets.forEach((t) => { if (t.flash > 0) t.flash -= 1; });
-
-    // Update balls currently riding elevated 360° Loop-de-Loop or Right Wireform Ramp
-    balls.forEach((ball) => {
-      if (ball.mode === "loop") {
-        ball.railT += 0.022;
-        if (ball.railT < 0.62) {
-          // Full 360° loop-de-loop around (106, 172, r=54)
-          const lt = ball.railT / 0.62;
-          const ang = Math.PI * 0.5 - lt * Math.PI * 2; // goes up right side, over top, down left!
-          ball.x = 106 + Math.cos(ang) * 54;
-          ball.y = 172 + Math.sin(ang) * 54;
-          // 3D height scale peaks at top of loop!
-          ball.scale = 1 + 0.45 * Math.sin(lt * Math.PI);
-          if (Math.random() < 0.45) spawnSparks(ball.x, ball.y, "#2ae8ff", 2);
-        } else if (ball.railT < 1.0) {
-          // Zip down the left chrome wireform habitrail to left inlane!
-          const wt = (ball.railT - 0.62) / 0.38;
-          const pt = samplePath(loopWireExit, wt);
-          ball.x = pt.x;
-          ball.y = pt.y;
-          ball.scale = 1.15 - wt * 0.15;
-        } else {
-          // Drop cleanly onto left inlane -> left flipper!
-          ball.mode = "playfield";
-          ball.scale = 1;
-          ball.vx = 0.6;
-          ball.vy = 4.5;
-        }
-      } else if (ball.mode === "rightRamp") {
-        ball.railT += 0.02;
-        if (ball.railT < 1.0) {
-          const pt = samplePath(rightRampPath, ball.railT);
-          ball.x = pt.x;
-          ball.y = pt.y;
-          ball.scale = 1 + 0.3 * Math.sin(ball.railT * Math.PI);
-          if (Math.random() < 0.35) spawnSparks(ball.x, ball.y, "#ffae2b", 2);
-        } else {
-          // Drop cleanly onto right inlane -> right flipper!
-          ball.mode = "playfield";
-          ball.scale = 1;
-          ball.vx = -0.6;
-          ball.vy = 4.5;
+    // Trophy Cabin Lock Scoop Hold & Kickout
+    if (cabinLock.cooldown > 0) cabinLock.cooldown--;
+    if (cabinLock.flash > 0) cabinLock.flash--;
+    if (cabinLock.holdBall) {
+      cabinLock.holdTimer--;
+      cabinLock.holdBall.x = cabinLock.x;
+      cabinLock.holdBall.y = cabinLock.y;
+      cabinLock.holdBall.vx = 0;
+      cabinLock.holdBall.vy = 0;
+      if (cabinLock.holdTimer <= 0) {
+        const hb = cabinLock.holdBall;
+        cabinLock.holdBall = null;
+        cabinLock.cooldown = 55;
+        hb.vx = -6.2 - Math.random() * 2.0;
+        hb.vy = 5.4 + Math.random() * 1.5;
+        sound.kickout();
+        spawnSparks(cabinLock.x, cabinLock.y, 0xffd15c, 16, 16);
+        if (cabinLocks >= 3) {
+          cabinLocks = 0;
+          triggerMultiball("★ TROPHY CABIN 3-BALL STAMPEDE MULTIBALL! ★");
         }
       }
-    });
+    }
 
-    // Sub-stepped physics for playfield balls & flippers
-    const dt = 1 / SUBSTEPS;
-    for (let s = 0; s < SUBSTEPS; s++) {
-      flippers.forEach((f) => {
-        f.prevAngle = f.angle;
-        const pressed = !tilted && !gameOver && (f.side === "left" ? input.left : input.right);
-        const target = pressed ? f.activeAngle : f.restAngle;
-        const diff = target - f.angle;
-        const speed = pressed ? 0.16 : 0.14;
-        f.angle += Math.sign(diff) * Math.min(Math.abs(diff), speed * dt * 4.5);
-        f.angVel = (f.angle - f.prevAngle) / dt;
-      });
+    // Fishing timers
+    if (fishingSpot.cooldown > 0) fishingSpot.cooldown--;
+    if (fishingSpot.splashTimer > 0) fishingSpot.splashTimer--;
+    if (fishingSpot.jumpTimer > 0) fishingSpot.jumpTimer--;
 
-      for (let bi = 0; bi < balls.length; bi++) {
-        const ball = balls[bi];
-        if (ball.mode !== "playfield") continue;
+    // Flash decay
+    if (grizzlyBoss.flash > 0) grizzlyBoss.flash--;
+    if (grizzlyBoss.shake > 0) grizzlyBoss.shake--;
+    for (const b of bumpers) if (b.flash > 0) b.flash--;
+    for (const s of slingshots) if (s.flash > 0) s.flash--;
+    for (const t of deerTargets) if (t.flash > 0) t.flash--;
+    for (const t of rightTargets) if (t.flash > 0) t.flash--;
+    for (const r of rollovers) if (r.cooldown > 0) r.cooldown--;
+    if (leftLoopGate.flash > 0) leftLoopGate.flash--;
+    if (rightRampGate.flash > 0) rightRampGate.flash--;
 
+    // Step each ball
+    for (let bi = balls.length - 1; bi >= 0; bi--) {
+      const ball = balls[bi];
+      if (ball === cabinLock.holdBall) continue;
+
+      // 3D Elevated Ramp Riding (Vertical 360° Loop OR Spinning Corkscrew Spiral!)
+      if (ball.rampMode) {
+        const speed = ball.rampMode === "leftLoop" ? 0.0155 : 0.0135;
+        ball.rampT += speed;
+        const curve = ball.rampMode === "leftLoop" ? leftLoopCurve : rightSpiralCurve;
+        if (ball.rampT >= 1) {
+          const wasLeft = ball.rampMode === "leftLoop";
+          ball.rampMode = null;
+          ball.rampT = 0;
+          ball.z = BALL_R;
+          if (wasLeft) {
+            ball.x = 64; ball.y = 588; ball.vx = 0.8; ball.vy = 5.4;
+          } else {
+            ball.x = 444; ball.y = 588; ball.vx = -0.8; ball.vy = 5.4;
+          }
+          spawnSparks(ball.x, ball.y, wasLeft ? 0x2ae8ff : 0xffae2b, 12, 14);
+        } else {
+          const p = curve.getPointAt(ball.rampT);
+          ball.mesh.position.copy(p);
+          ball.x = p.x / SCALE + W / 2;
+          ball.y = p.z / SCALE + H / 2;
+          ball.z = p.y / SCALE;
+        }
+        continue;
+      }
+
+      // Shooter lane resting
+      if (ball.inShooter) {
+        const restY = 768 + plungerCharge * 26;
+        ball.x = 506;
+        ball.y = restY;
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.z = BALL_R;
+        continue;
+      }
+
+      // Sub-stepped regular playfield physics
+      const dt = 1 / SUBSTEPS;
+      for (let s = 0; s < SUBSTEPS; s++) {
         ball.vy += GRAVITY * dt;
-        ball.vx *= 1 - 0.0012 * dt;
-        ball.vy *= 1 - 0.0012 * dt;
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
 
+        // Walls
+        for (const w of walls) {
+          collideSegment(ball, w.x1, w.y1, w.x2, w.y2, w.restitution);
+        }
+
+        // Slingshots
+        for (const sl of slingshots) {
+          if (collideSegment(ball, sl.x1, sl.y1, sl.x2, sl.y2, 0.9, 6.2)) {
+            if (sl.flash === 0) {
+              sl.flash = 14;
+              sound.slingshot();
+              addScore(150);
+              spawnSparks((sl.x1 + sl.x2) / 2, (sl.y1 + sl.y2) / 2, 0xff5a36, 8);
+            }
+          }
+        }
+
+        // Flippers (2 main + upper 3rd mini-flipper)
+        for (const f of flippers) {
+          collideFlipper(ball, f);
+        }
+
+        // 7 Pop Bumpers
+        for (const b of bumpers) {
+          if (collideCircle(ball, b.x, b.y, b.r, 1.05, 8.2)) {
+            if (b.flash < 8) {
+              b.flash = 15;
+              sound.bumper(b.pitch);
+              addScore(b.points, `${b.label} BUMPER +${b.points * multiplier}!`);
+              spawnSparks(b.x, b.y, b.color, 10, 18);
+            }
+          }
+        }
+
+        // Centerpiece 3D Grizzly Boss
+        if (collideCircle(ball, grizzlyBoss.x, grizzlyBoss.y, grizzlyBoss.r, 1.05, 9.2)) {
+          if (grizzlyBoss.flash < 10) {
+            grizzlyBoss.flash = 20;
+            grizzlyBoss.shake = 18;
+            shakeTimer = 10;
+            sound.bearRoar();
+            spawnSparks(grizzlyBoss.x, grizzlyBoss.y, 0xff5a2b, 18, 28);
+            if (!puzzles.bearBeaten) {
+              puzzles.bearHits++;
+              if (puzzles.bearHits >= 5) {
+                puzzles.bearBeaten = true;
+                addScore(10000, "★ GRIZZLY BOSS DEFEATED! 3-BALL MULTIBALL! ★");
+                triggerMultiball("★ GRIZZLY 3-BALL MULTIBALL! ★");
+                checkGrandSlam();
+              } else {
+                addScore(1000, `GRIZZLY BASH! ${puzzles.bearHits}/5 HITS!`);
+              }
+            } else {
+              addScore(1500, "GRIZZLY JACKPOT +1,500!");
+            }
+          }
+        }
+
+        // Standup Targets (W-T-M Whitetail Sequence)
+        deerTargets.forEach((t, idx) => {
+          if (collideCircle(ball, t.x, t.y, t.r, 0.85, 4.8)) {
+            if (t.flash === 0) {
+              t.flash = 16;
+              sound.targetHit();
+              spawnSparks(t.x, t.y, 0x3df57a, 10);
+              if (!puzzles.deerBeaten && idx === puzzles.deerStep) {
+                t.hit = true;
+                puzzles.deerStep++;
+                if (puzzles.deerStep >= 3) {
+                  puzzles.deerBeaten = true;
+                  addScore(5000, "★ WHITETAIL TRACKED! PUZZLE 1 BEATEN (+5,000)! ★");
+                  sound.fanfare();
+                  checkGrandSlam();
+                } else {
+                  addScore(750, `WHITETAIL TARGET ${t.label} HIT! (${puzzles.deerStep}/3)`);
+                }
+              } else {
+                addScore(350, `DEER TARGET ${t.label} +350!`);
+              }
+            }
+          }
+        });
+
+        // Right Targets (R-A-M)
+        for (const t of rightTargets) {
+          if (collideCircle(ball, t.x, t.y, t.r, 0.85, 4.8)) {
+            if (t.flash === 0) {
+              t.flash = 16;
+              sound.targetHit();
+              addScore(400, `BIGHORN RAM TARGET ${t.label} +400!`);
+              spawnSparks(t.x, t.y, 0xffae2b, 10);
+            }
+          }
+        }
+
+        // Speed clamp
         const spd = Math.hypot(ball.vx, ball.vy);
         if (spd > MAX_SPEED) {
           ball.vx = (ball.vx / spd) * MAX_SPEED;
           ball.vy = (ball.vy / spd) * MAX_SPEED;
         }
+      } // end substeps
 
-        ball.x += ball.vx * dt;
-        ball.y += ball.vy * dt;
+      // --- Sensors & Special Mechanisms (once per frame) ---
 
-        // Shooter lane plunger rest
-        if (ball.inShooter) {
-          const plungerY = 788 + plunger.charge * 36;
-          if (ball.y > plungerY - BALL_R) {
-            ball.y = plungerY - BALL_R;
-            if (ball.vy > 0) ball.vy = 0;
-          }
-          if (ball.x < 480) ball.inShooter = false;
-        }
-
-        // One-way gate blocking re-entry into shooter lane
-        if (!ball.inShooter && ball.y > oneWayGate.y1 && ball.y < oneWayGate.y2) {
-          if (ball.x + BALL_R > oneWayGate.x && ball.vx > 0) {
-            ball.x = oneWayGate.x - BALL_R;
-            ball.vx = -Math.abs(ball.vx) * 0.6;
+      // 1. M-O-N-T Top Rollovers
+      rollovers.forEach((r, idx) => {
+        if (r.cooldown === 0 && Math.hypot(ball.x - r.x, ball.y - r.y) < r.r + BALL_R) {
+          r.cooldown = 28;
+          r.lit = true;
+          sound.rollover(idx);
+          addScore(300, `M-O-N-T LANE ${r.label}!`);
+          if (rollovers.every((x) => x.lit)) {
+            multiplier = Math.min(5, multiplier + 1);
+            rollovers.forEach((x) => (x.lit = false));
+            sound.fanfare();
+            addScore(1500, `★ MONTANA MULTIPLIER NOW ${multiplier}X! ★`);
           }
         }
+      });
 
-        // Walls & Slingshots
-        for (let wi = 0; wi < walls.length; wi++) {
-          const w = walls[wi];
-          const hit = collideCircleSegment(ball, w.x1, w.y1, w.x2, w.y2, w.restitution, w.isSlingshot ? 5.0 : 0);
-          if (hit && w.isSlingshot) {
-            w.flash = 12;
-            sound.slingshot();
-            addScore(150, ball.x, ball.y - 12, "#ffae2b");
-            spawnSparks(ball.x, ball.y, "#ffae2b", 10);
+      // 2. Mechanical Spinning Flappers (Spinners!)
+      for (const sp of spinners) {
+        if (sp.cooldown === 0 && Math.abs(ball.x - sp.x) < sp.w * 0.55 && Math.abs(ball.y - sp.y) < 16) {
+          const vSpd = Math.hypot(ball.vx, ball.vy);
+          if (vSpd > 2.2) {
+            sp.cooldown = 16;
+            sp.angVel += (ball.vy < 0 ? -1 : 1) * Math.min(1.4, 0.45 + vSpd * 0.08);
+            sound.spinnerClick();
+            spawnSparks(sp.x, sp.y, sp.color, 8, 20);
+            setCallout(`${sp.label} RIPPING! +150 / SPIN!`);
           }
         }
+      }
 
-        // Flippers
-        flippers.forEach((f) => collideFlipper(ball, f));
+      // 3. Left 360° Vertical Loop-de-Loop Entrance
+      if (ball.vy < -2.2 && Math.hypot(ball.x - leftLoopGate.x, ball.y - leftLoopGate.y) < leftLoopGate.r) {
+        ball.rampMode = "leftLoop";
+        ball.rampT = 0;
+        leftLoopGate.flash = 28;
+        loopsRidden++;
+        puzzles.elkComboTimer = 60 * 14;
+        sound.loopWhoosh();
+        addScore(2500, "★ 360° BIG SKY LOOP-DE-LOOP! SHOOT RIGHT SPIRAL RAMP! ★");
+        spawnSparks(leftLoopGate.x, leftLoopGate.y, 0x2ae8ff, 18, 22);
+        updateHUD();
+        continue;
+      }
 
-        // 360° BIG SKY LOOP-DE-LOOP ENTRANCE CHECK! (ball moving upward into left cyan gate)
-        if (!ball.inShooter && ball.vy < -2.2) {
-          const dLoop = Math.hypot(ball.x - leftLoopGate.x, ball.y - leftLoopGate.y);
-          if (dLoop < leftLoopGate.r) {
-            ball.mode = "loop";
-            ball.railT = 0;
-            leftLoopGate.flash = 45;
-            loopsRidden += 1;
-            sound.loopWhoosh();
-            addScore(2000, 115, 165, "#2ae8ff");
-            spawnPopup(115, 190, "360° LOOP!", "#2ae8ff");
-            spawnSparks(leftLoopGate.x, leftLoopGate.y, "#2ae8ff", 20);
-            if (!puzzles.elkBeaten) {
-              puzzles.elkComboTimer = 720; // 12 seconds to shoot Right Elk Ramp!
-              setCallout("★ 360° LOOP! SHOOT RIGHT ELK RAMP WITHIN 12s FOR COMBO! ★", 260);
-              updateHUD();
+      // 4. Right 3D Spinning Corkscrew Spiral Ramp Entrance
+      if (ball.vy < -2.2 && Math.hypot(ball.x - rightRampGate.x, ball.y - rightRampGate.y) < rightRampGate.r) {
+        ball.rampMode = "rightSpiral";
+        ball.rampT = 0;
+        rightRampGate.flash = 28;
+        sound.spiralWhoosh();
+        spawnSparks(rightRampGate.x, rightRampGate.y, 0xffae2b, 20, 24);
+        if (puzzles.elkComboTimer > 0 && !puzzles.elkBeaten) {
+          puzzles.elkBeaten = true;
+          puzzles.elkComboTimer = 0;
+          sound.elkBugle();
+          addScore(7500, "★ ELK SPIRAL COMBO COMPLETE! PUZZLE 2 BEATEN (+7,500)! ★");
+          checkGrandSlam();
+        } else {
+          addScore(3000, "★ YELLOWSTONE 3D SPIRAL CORKSCREW RAMP (+3,000)! ★");
+        }
+        continue;
+      }
+
+      // 5. Trophy Cabin Multiball Lock Scoop!
+      if (!cabinLock.holdBall && cabinLock.cooldown === 0 && Math.hypot(ball.x - cabinLock.x, ball.y - cabinLock.y) < cabinLock.r) {
+        cabinLock.holdBall = ball;
+        cabinLock.holdTimer = 46;
+        cabinLock.flash = 46;
+        cabinLocks = Math.min(3, cabinLocks + 1);
+        sound.lockChime(cabinLocks);
+        spawnSparks(cabinLock.x, cabinLock.y, 0xffd15c, 18, 18);
+        if (cabinLocks >= 3) {
+          addScore(5000, "★ CABIN LOCK 3/3 — STAMPEDE MULTIBALL INCOMING! ★");
+        } else {
+          addScore(2000, `★ TROPHY CABIN BALL LOCKED (${cabinLocks}/3)! ★`);
+        }
+        continue;
+      }
+
+      // 6. Yellowstone River Fly-Fishing Hole
+      if (fishingSpot.cooldown === 0 && Math.hypot(ball.x - fishingSpot.x, ball.y - fishingSpot.y) < fishingSpot.r + BALL_R) {
+        fishingSpot.cooldown = 36;
+        fishingSpot.splashTimer = 34;
+        fishingSpot.jumpTimer = 58;
+        spawnSparks(fishingSpot.x, fishingSpot.y, 0x38e4ff, 14, 14);
+        if (puzzles.fishStep === 0) {
+          puzzles.fishStep = 1;
+          sound.splash();
+          addScore(800, "YELLOWSTONE RIVER CAST! HIT BOBBER AGAIN TO HOOK!");
+        } else if (puzzles.fishStep === 1) {
+          puzzles.fishStep = 2;
+          sound.fishReel();
+          addScore(1500, "FISH ON! HIT BOBBER ONE MORE TIME TO LAND TROUT!");
+        } else {
+          fishCaught++;
+          puzzles.fishStep = 0;
+          sound.fanfare();
+          sound.splash();
+          if (!puzzles.fishBeaten) {
+            puzzles.fishBeaten = true;
+            addScore(7500, "★ TROPHY CUTTHROAT TROUT LANDED! PUZZLE 4 BEATEN! ★");
+            checkGrandSlam();
+          } else {
+            addScore(5000, `★ TROPHY TROUT #${fishCaught} LANDED (+5,000)! ★`);
+          }
+        }
+      }
+
+      // 7. Automatic Ball Search (zero stuck-ball guarantee!)
+      const spdNow = Math.hypot(ball.vx, ball.vy);
+      if (spdNow < 0.35 && ball.y < 760) {
+        ball.stallFrames++;
+        if (ball.stallFrames > 130) {
+          ball.stallFrames = 0;
+          ball.vx = (ball.x < W / 2 ? 4.8 : -4.8);
+          ball.vy = -5.5;
+          setCallout("BALL SEARCH — BACK IN ACTION!");
+        }
+      } else {
+        ball.stallFrames = 0;
+      }
+
+      // 8. Drain Check
+      if (ball.y > H + 28) {
+        removeBallAt(bi);
+        if (balls.length === 0) {
+          if (ballSaveTimer > 0 && !tilted) {
+            sound.fanfare();
+            spawnBall();
+            setCallout("★ BALL SAVED — SHOOT AGAIN! ★");
+          } else {
+            sound.drain();
+            tilted = false;
+            tiltWarnings = 0;
+            tiltOverlay.classList.add("hidden");
+            multiplier = 1;
+            ballNum++;
+            if (ballNum > TOTAL_BALLS) {
+              gameOver = true;
+              const beaten = [puzzles.deerBeaten, puzzles.elkBeaten, puzzles.bearBeaten, puzzles.fishBeaten, puzzles.grandBeaten].filter(Boolean).length;
+              finalScoreEl.textContent = score.toLocaleString();
+              finalTrophiesEl.textContent = `${beaten} / 5`;
+              finalFishEl.textContent = String(fishCaught);
+              finalLoopsEl.textContent = String(loopsRidden);
+              finalBestEl.textContent = highScore.toLocaleString();
+              gameoverOverlay.classList.remove("hidden");
             } else {
-              setCallout(`★ 360° BIG SKY LOOP #${loopsRidden}! +2,000 PTS! ★`, 180);
-            }
-            continue;
-          }
-
-          // RIGHT YELLOWSTONE ELK RAMP ENTRANCE CHECK!
-          const dRamp = Math.hypot(ball.x - rightRampGate.x, ball.y - rightRampGate.y);
-          if (dRamp < rightRampGate.r) {
-            ball.mode = "rightRamp";
-            ball.railT = 0;
-            rightRampGate.flash = 45;
-            sound.loopWhoosh();
-            addScore(1500, 410, 210, "#ffae2b");
-            spawnSparks(rightRampGate.x, rightRampGate.y, "#ffae2b", 18);
-
-            if (!puzzles.elkBeaten && puzzles.elkComboTimer > 0) {
-              puzzles.elkBeaten = true;
-              puzzles.elkComboTimer = 0;
-              sound.fanfare();
-              addScore(5000, 360, 280, "#3df57a");
-              spawnPopup(254, 300, "ELK PUZZLE BEATEN!", "#3df57a");
-              setCallout("★ PUZZLE 2 BEATEN: 6x6 BULL ELK COMBO! +5,000 PTS! ★", 280);
-              updateHUD();
-              checkGrandSlam();
-            } else {
-              setCallout("YELLOWSTONE ELK RAMP! +1,500 PTS!", 160);
-            }
-            continue;
-          }
-        }
-
-        // Giant Center 3D Grizzly Boss Bash Toy Collision!
-        {
-          const dx = ball.x - grizzlyBoss.x;
-          const dy = ball.y - grizzlyBoss.y;
-          const dist = Math.hypot(dx, dy);
-          const minD = BALL_R + grizzlyBoss.r;
-          if (dist < minD && dist > 0) {
-            const nx = dx / dist;
-            const ny = dy / dist;
-            ball.x = grizzlyBoss.x + nx * (minD + 0.8);
-            ball.y = grizzlyBoss.y + ny * (minD + 0.8);
-            ball.vx = nx * 10.5 + (Math.random() - 0.5) * 2;
-            ball.vy = ny * 10.5 + (Math.random() - 0.5) * 2;
-
-            grizzlyBoss.flash = 18;
-            grizzlyBoss.shake = 14;
-            shakeTime = 7;
-            sound.bearRoar();
-            spawnSparks(ball.x, ball.y, "#ff3b30", 16);
-
-            if (!puzzles.bearBeaten) {
-              puzzles.bearHits += 1;
-              addScore(1000, grizzlyBoss.x, grizzlyBoss.y - 48, "#ff6b1a");
-              if (puzzles.bearHits >= 5) {
-                puzzles.bearBeaten = true;
-                sound.fanfare();
-                addScore(10000, 254, 290, "#3df57a");
-                spawnPopup(254, 260, "GRIZZLY MULTIBALL!", "#ff3b30");
-                setCallout("★ PUZZLE 3 BEATEN: GRIZZLY BOSS! 3-BALL MULTIBALL! ★", 320);
-                // Launch 2 extra chrome balls for 3-ball frenzy!
-                spawnExtraBall(210, 310);
-                spawnExtraBall(298, 310);
-                checkGrandSlam();
-              } else {
-                setCallout(`GRIZZLY BASHED! (${puzzles.bearHits}/5 HITS TO MULTIBALL!)`, 150);
-              }
-              updateHUD();
-            } else {
-              addScore(750, grizzlyBoss.x, grizzlyBoss.y - 48, "#ffe17d");
-            }
-          }
-        }
-
-        // Pop Bumpers
-        for (let i = 0; i < bumpers.length; i++) {
-          const bp = bumpers[i];
-          const dx = ball.x - bp.x;
-          const dy = ball.y - bp.y;
-          const dist = Math.hypot(dx, dy);
-          const minD = BALL_R + bp.r;
-          if (dist < minD && dist > 0) {
-            const nx = dx / dist;
-            const ny = dy / dist;
-            ball.x = bp.x + nx * (minD + 0.6);
-            ball.y = bp.y + ny * (minD + 0.6);
-            ball.vx = nx * 10.4 + (Math.random() - 0.5) * 1.4;
-            ball.vy = ny * 10.4 + (Math.random() - 0.5) * 1.4;
-            bp.flash = 14;
-            sound.bumper(bp.pitch);
-            addScore(bp.points, bp.x, bp.y - bp.r - 8, bp.rim);
-            spawnSparks(ball.x, ball.y, bp.rim, 12);
-          }
-        }
-
-        // Puzzle 1: Left Whitetail Deer Sequence Targets (W -> T -> M)
-        deerTargets.forEach((t, idx) => {
-          const dx = ball.x - t.x;
-          const dy = ball.y - t.y;
-          const dist = Math.hypot(dx, dy);
-          const minD = BALL_R + t.r;
-          if (dist < minD && dist > 0) {
-            const nx = dx / dist;
-            const ny = dy / dist;
-            ball.x = t.x + nx * (minD + 0.6);
-            ball.y = t.y + ny * (minD + 0.6);
-            ball.vx = Math.abs(nx) * 8.2 + 2.4;
-            ball.vy = ny * 5.8;
-            t.flash = 16;
-            sound.targetHit();
-            spawnSparks(t.x, t.y, "#3df57a", 12);
-
-            if (!puzzles.deerBeaten) {
-              if (idx === puzzles.deerStep) {
-                t.hit = true;
-                puzzles.deerStep += 1;
-                addScore(750, t.x + 22, t.y, "#3df57a");
-                if (puzzles.deerStep >= 3) {
-                  puzzles.deerBeaten = true;
-                  sound.fanfare();
-                  addScore(5000, 140, 410, "#3df57a");
-                  spawnPopup(160, 380, "DEER PUZZLE BEATEN!", "#3df57a");
-                  setCallout("★ PUZZLE 1 BEATEN: TROPHY WHITETAIL BUCK! +5,000 PTS! ★", 280);
-                  checkGrandSlam();
-                } else {
-                  setCallout(`WHITETAIL TRACK ${puzzles.deerStep}/3! HIT NEXT GLOWING TARGET!`, 150);
-                }
-                updateHUD();
-              } else {
-                addScore(300, t.x + 22, t.y, "#ffe17d");
-                setCallout(`HIT THE PULSING "${deerTargets[puzzles.deerStep].label}" TARGET NEXT!`, 110);
-              }
-            } else {
-              addScore(500, t.x + 22, t.y, "#ffe17d");
-            }
-          }
-        });
-
-        // Right Standup Bonus Targets (R-A-M)
-        rightTargets.forEach((t) => {
-          const dx = ball.x - t.x;
-          const dy = ball.y - t.y;
-          const dist = Math.hypot(dx, dy);
-          const minD = BALL_R + t.r;
-          if (dist < minD && dist > 0) {
-            const nx = dx / dist;
-            const ny = dy / dist;
-            ball.x = t.x + nx * (minD + 0.6);
-            ball.y = t.y + ny * (minD + 0.6);
-            ball.vx = -Math.abs(nx) * 8.2 - 2.4;
-            ball.vy = ny * 5.8;
-            t.flash = 16;
-            sound.targetHit();
-            addScore(500, t.x - 22, t.y, "#ffae2b");
-            spawnSparks(t.x, t.y, "#ffae2b", 10);
-          }
-        });
-
-        // M-O-N-T Top Rollovers
-        rollovers.forEach((r, idx) => {
-          if (r.cooldown > 0) return;
-          if (Math.hypot(ball.x - r.x, ball.y - r.y) < r.r + BALL_R * 0.45) {
-            r.cooldown = 35;
-            r.lit = true;
-            sound.rollover(idx);
-            addScore(350, r.x, r.y + 18, "#2ae8ff");
-            if (rollovers.every((ro) => ro.lit)) {
-              multiplier = Math.min(5, multiplier + 1);
-              sound.fanfare();
-              addScore(2500, 254, 130, "#2ae8ff");
-              setCallout(`★ M-O-N-T COMPLETE! BONUS MULTIPLIER NOW ${multiplier}X! ★`, 220);
-              rollovers.forEach((ro) => (ro.lit = false));
-              updateHUD();
-            }
-          }
-        });
-
-        // Yellowstone River Fly Fishing Hole rollover sensor (zero stuck-ball risk!)
-        if (fishingSpot.cooldown === 0 && !ball.inShooter) {
-          const fd = Math.hypot(ball.x - fishingSpot.x, ball.y - fishingSpot.y);
-          if (fd < fishingSpot.r + BALL_R) {
-            fishingSpot.cooldown = 36;
-            fishingSpot.splashTimer = 34;
-            fishingSpot.jumpTimer = 58;
-            spawnSparks(fishingSpot.x, fishingSpot.y, "#2ae8ff", 16);
-            spawnSparks(fishingSpot.x, fishingSpot.y, "#ffffff", 10);
-            if (puzzles.fishStep === 0) {
-              puzzles.fishStep = 1;
-              sound.splash();
-              addScore(800, fishingSpot.x, fishingSpot.y - 16, "#2ae8ff");
-              spawnPopup(fishingSpot.x, fishingSpot.y - 30, "CAST OUT!", "#2ae8ff");
-              setCallout("LINE CAST IN YELLOWSTONE RIVER! HIT BOBBER TO HOOK A TROUT!", 200);
-            } else if (puzzles.fishStep === 1) {
-              puzzles.fishStep = 2;
-              sound.fishReel();
-              addScore(1500, fishingSpot.x, fishingSpot.y - 16, "#ffe45e");
-              spawnPopup(fishingSpot.x, fishingSpot.y - 30, "FISH ON!", "#ffe45e");
-              setCallout("FISH ON! CUTTHROAT TROUT HOOKED — HIT RIVER AGAIN TO LAND IT!", 220);
-            } else {
-              puzzles.fishStep = 0;
-              puzzles.fishBeaten = true;
-              fishCaught += 1;
-              sound.splash();
-              sound.fanfare();
-              addScore(7500, fishingSpot.x, fishingSpot.y - 18, "#3df57a");
-              spawnPopup(fishingSpot.x, fishingSpot.y - 36, "TROPHY TROUT! +7,500", "#3df57a");
-              setCallout(`★ TROPHY CUTTHROAT TROUT LANDED (#${fishCaught})! +7,500 BONUS! ★`, 260);
-              checkGrandSlam();
+              spawnBall();
+              setCallout(`BALL ${ballNum} READY — HOLD TO LAUNCH!`);
             }
             updateHUD();
           }
         }
-
-        // Ball-to-ball collision during Multiball
-        for (let bj = bi + 1; bj < balls.length; bj++) {
-          const b2 = balls[bj];
-          if (b2.mode !== "playfield") continue;
-          const dx = b2.x - ball.x;
-          const dy = b2.y - ball.y;
-          const d = Math.hypot(dx, dy);
-          if (d < BALL_R * 2 && d > 0) {
-            const nx = dx / d;
-            const ny = dy / d;
-            const overlap = (BALL_R * 2 - d) * 0.5;
-            ball.x -= nx * overlap; ball.y -= ny * overlap;
-            b2.x += nx * overlap; b2.y += ny * overlap;
-            const imp = (ball.vx - b2.vx) * nx + (ball.vy - b2.vy) * ny;
-            if (imp > 0) {
-              ball.vx -= imp * nx; ball.vy -= imp * ny;
-              b2.vx += imp * nx; b2.vy += imp * ny;
-            }
-          }
-        }
       }
     }
+  }
 
-    // Trails, Automatic Ball Search (anti-stuck failsafe), & Drain checks
-    for (let i = balls.length - 1; i >= 0; i--) {
-      const b = balls[i];
-      b.trail.push({ x: b.x, y: b.y, mode: b.mode });
-      if (b.trail.length > 9) b.trail.shift();
+  // =========================================================================
+  // 3D VISUAL SYNC, ANIMATIONS & RESPONSIVE CAMERA (LAPTOP + IPAD + MOBILE)
+  // =========================================================================
+  function updateCamera() {
+    const aspect = window.innerWidth / window.innerHeight;
+    const isPortrait = aspect < 0.85;
+    const isTablet = aspect >= 0.85 && aspect < 1.35;
 
-      // Stern-style automatic Ball Search if a playfield ball stalls for > 2.2s
-      if (b.mode === "playfield" && !b.inShooter) {
-        const spd = Math.hypot(b.vx, b.vy);
-        if (spd < 0.45) {
-          b.stuckFrames = (b.stuckFrames || 0) + 1;
-          if (b.stuckFrames > 130) {
-            b.stuckFrames = 0;
-            const towardCenter = b.x < 254 ? 1 : -1;
-            b.vx = towardCenter * (4.5 + Math.random() * 2.5);
-            b.vy = -(6.5 + Math.random() * 2.5);
-            sound.slingshot();
-            spawnSparks(b.x, b.y, "#2ae8ff", 12);
-            setCallout("BALL SEARCH KICK!", 90);
-          }
-        } else {
-          b.stuckFrames = 0;
-        }
+    // Subtle dynamic ball tracking in 3D Dynamic mode
+    let trackX = 0, trackZ = 0;
+    if (cameraMode === 0 && balls.length > 0) {
+      const b = balls[0];
+      trackX = (toWX(b.x)) * 0.08;
+      trackZ = (toWZ(b.y)) * 0.05;
+    }
+
+    let targetPos, lookTarget;
+    if (cameraMode === 0) {
+      // 3D Dynamic Modern Pinball View — frames full table from glowing Backglass down to Flippers!
+      if (isPortrait) {
+        targetPos = new THREE.Vector3(trackX, 46.5, 39.5 + trackZ);
+        lookTarget = new THREE.Vector3(trackX * 0.35, -0.5, 1.8);
+      } else if (isTablet) {
+        targetPos = new THREE.Vector3(trackX, 39.0, 35.5 + trackZ);
+        lookTarget = new THREE.Vector3(trackX * 0.35, 0.2, 1.2);
       } else {
-        b.stuckFrames = 0;
+        // Modern Laptop Widescreen (dramatic Stern / Pinball FX angle showing Backglass + Full Table + Flippers!)
+        targetPos = new THREE.Vector3(trackX, 35.5, 33.5 + trackZ);
+        lookTarget = new THREE.Vector3(trackX * 0.35, 0.6, 1.0);
       }
-
-      if (b.y > H + 24) {
-        balls.splice(i, 1);
-        if (balls.length === 0) {
-          if (ballSaveTimer > 0 && !tilted) {
-            sound.fanfare();
-            setCallout("★ BALL SAVED! SHOOT AGAIN! ★", 200);
-            spawnPopup(254, 670, "BALL SAVED!", "#3df57a");
-            spawnShooterBall();
-          } else {
-            sound.drain();
-            if (ballNum < maxBalls) {
-              ballNum += 1;
-              multiplier = 1;
-              spawnShooterBall();
-              updateHUD();
-            } else {
-              gameOver = true;
-              finalScoreEl.textContent = score.toLocaleString();
-              finalTrophiesEl.textContent = `${countPuzzlesBeaten()} / 5`;
-              if (finalFishEl) finalFishEl.textContent = String(fishCaught);
-              finalLoopsEl.textContent = String(loopsRidden);
-              finalBestEl.textContent = highScore.toLocaleString();
-              gameOverOverlay.classList.remove("hidden");
-              setCallout("GAME OVER — PRESS ENTER TO PLAY AGAIN!", 9999);
-            }
-          }
-        }
-      }
+    } else if (cameraMode === 1) {
+      // 3D Low Action Angle (closer, steeper perspective!)
+      const distBoost = isPortrait ? 1.35 : 1.05;
+      targetPos = new THREE.Vector3(trackX * 1.4, 24.0 * distBoost, 34.5 * distBoost);
+      lookTarget = new THREE.Vector3(trackX * 0.5, 1.2, -1.0);
+    } else {
+      // Overhead Pro View
+      const h = isPortrait ? 58 : 48;
+      targetPos = new THREE.Vector3(0, h, 5.0);
+      lookTarget = new THREE.Vector3(0, 0, 0.6);
     }
 
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx; p.y += p.vy; p.vy += 0.08; p.life -= 1;
-      if (p.life <= 0) particles.splice(i, 1);
+    // Subtle cabinet shake on Grizzly hits / Multiball
+    if (shakeTimer > 0) {
+      targetPos.x += (Math.random() - 0.5) * 0.45;
+      targetPos.y += (Math.random() - 0.5) * 0.35;
     }
-    for (let i = popups.length - 1; i >= 0; i--) {
-      const pop = popups[i];
-      pop.y += pop.vy; pop.life -= 1;
-      if (pop.life <= 0) popups.splice(i, 1);
+
+    if (frameCount <= 2) camera.position.copy(targetPos);
+    else camera.position.lerp(targetPos, 0.14);
+    camera.lookAt(lookTarget);
+  }
+
+  function sync3DScene() {
+    frameCount++;
+
+    // Sync Balls
+    for (const b of balls) {
+      if (!b.rampMode) {
+        b.mesh.position.set(toWX(b.x), toWY(b.z), toWZ(b.y));
+      }
     }
+
+    // Sync Flippers
+    flippers.forEach((f, i) => {
+      flipperMeshes[i].rotation.y = -f.angle;
+    });
+
+    // Sync Plunger
+    plungerMesh.position.z = toWZ(806 + plungerCharge * 24);
+
+    // Sync 3D Pop Bumpers (glow pulse + physical bounce!)
+    bumpers.forEach((b, i) => {
+      const bm = bumperMeshes[i];
+      const hit = b.flash > 0;
+      bm.group.position.y = hit ? -0.18 * (b.flash / 15) : 0;
+      bm.bodyMat.emissiveIntensity = hit ? 2.6 : 0.55 + Math.sin(frameCount * 0.05 + i) * 0.12;
+      bm.rimMat.emissiveIntensity = hit ? 3.0 : 0.7;
+    });
+
+    // Sync 3D Grizzly Boss
+    const gShake = grizzlyBoss.shake > 0 ? (Math.random() - 0.5) * 0.32 : 0;
+    grizzlyGroup.position.set(toWX(grizzlyBoss.x) + gShake, 0, toWZ(grizzlyBoss.y));
+    gEyeMat.emissiveIntensity = grizzlyBoss.flash > 0 ? 5.0 : 1.8 + Math.sin(frameCount * 0.08) * 0.4;
+    bossLight.intensity = grizzlyBoss.flash > 0 ? 4.5 : 1.4;
+    bossSegMats.forEach((m, i) => {
+      const lit = i < puzzles.bearHits || puzzles.bearBeaten;
+      m.emissive.setHex(puzzles.bearBeaten ? 0x3df57a : 0xff3b30);
+      m.emissiveIntensity = lit ? 2.4 : 0.1;
+    });
+
+    // Sync Mechanical Spinners
+    spinners.forEach((sp, i) => {
+      spinnerMeshes[i].pivot.rotation.x = sp.angle;
+      spinnerMeshes[i].mat.emissiveIntensity = Math.abs(sp.angVel) > 0.08 ? 1.8 : 0.32;
+    });
+
+    // Rotate the 3D Corkscrew Spiral Tower Vanes!
+    spiralTopVane.rotation.y += 0.035 + (rightRampGate.flash > 0 ? 0.18 : 0);
+    spiralTopVane2.rotation.y += 0.035 + (rightRampGate.flash > 0 ? 0.18 : 0);
+    rightSpiralLedMat.emissiveIntensity = rightRampGate.flash > 0 ? 3.5 : 1.15 + Math.sin(frameCount * 0.07) * 0.35;
+    leftLoopLedMat.emissiveIntensity = leftLoopGate.flash > 0 ? 3.5 : 1.15 + Math.cos(frameCount * 0.07) * 0.35;
+
+    // Sync Trophy Cabin Lock LEDs
+    lockLedMeshes.forEach((m, i) => {
+      const lit = i < cabinLocks || strobeTimer > 0;
+      m.emissiveIntensity = lit ? (2.5 + Math.sin(frameCount * 0.2 + i) * 0.8) : 0.12;
+    });
+
+    // Sync Slingshots, Targets, Rollovers
+    slingshots.forEach((s, i) => {
+      slingMeshes[i].material.emissiveIntensity = s.flash > 0 ? 2.2 : 0.35;
+    });
+    for (const tm of targetMeshes) {
+      tm.mat.emissiveIntensity = tm.target.flash > 0 ? 2.8 : (tm.target.hit ? 1.5 : 0.45);
+    }
+    for (const rm of rolloverMeshes) {
+      rm.mat.emissiveIntensity = rm.r.lit ? 2.2 : 0.22;
+    }
+
+    // Sync 3D Yellowstone Fly Fishing (bobbing float & leaping 3D trout!)
+    const bobSpeed = puzzles.fishStep === 2 ? 0.38 : 0.09;
+    bobberGroup.position.y = 0.22 + Math.sin(frameCount * bobSpeed) * (puzzles.fishStep === 2 ? 0.16 : 0.06);
+    const rippleScale = 1 + ((frameCount % 60) / 60) * 0.5;
+    waterRing.scale.set(rippleScale, rippleScale, 1);
+    waterRingMat.opacity = (1 - (frameCount % 60) / 60) * 0.5;
+    if (fishingSpot.jumpTimer > 0) {
+      const jp = 1 - fishingSpot.jumpTimer / 58;
+      troutGroup.position.set(-0.6 + jp * 1.4, 0.24 + Math.sin(jp * Math.PI) * 2.1, 0);
+      troutGroup.rotation.z = (0.5 - jp) * 1.5;
+    } else {
+      troutGroup.position.set(0.35 + Math.sin(frameCount * 0.05) * 0.2, 0.22, Math.cos(frameCount * 0.05) * 0.12);
+      troutGroup.rotation.z = Math.sin(frameCount * 0.07) * 0.12;
+    }
+
+    // Sync 3D Sparks
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const sp = sparks[i];
+      sp.vy -= 0.015;
+      sp.mesh.position.x += sp.vx;
+      sp.mesh.position.y = Math.max(0.05, sp.mesh.position.y + sp.vy);
+      sp.mesh.position.z += sp.vz;
+      sp.life--;
+      sp.mesh.scale.setScalar(Math.max(0.01, sp.life / 26));
+      if (sp.life <= 0) {
+        tableGroup.remove(sp.mesh);
+        sparks.splice(i, 1);
+      }
+    }
+
+    // Dynamic Action Flash & Multiball Strobe
+    if (actionFlashLight.intensity > 0.05) actionFlashLight.intensity *= 0.86;
+    else actionFlashLight.intensity = 0;
+
+    if (strobeTimer > 0) {
+      spiralLight.intensity = 2.6 + Math.sin(frameCount * 0.45) * 1.4;
+      loopLight.intensity = 2.6 + Math.cos(frameCount * 0.45) * 1.4;
+    } else {
+      spiralLight.intensity = 1.4;
+      loopLight.intensity = 1.4;
+    }
+
+    // Show/hide floating Launch button automatically
+    const launchBtn = document.getElementById("m-plunger");
+    if (launchBtn) {
+      const hasShooter = balls.some((b) => b.inShooter) && !gameOver;
+      launchBtn.classList.toggle("hidden-launch", !hasShooter);
+    }
+
+    updateCamera();
   }
 
   // =========================================================================
-  // RENDER LOOP
+  // LAUNCH, NUDGE, CONTROLS & RESIZE
   // =========================================================================
-  function draw() {
-    ctx.save();
-    ctx.translate(shakeX, shakeY);
-
-    // 1. Full-color illustrated Montana playfield base
-    ctx.drawImage(bgCanvas, 0, 0);
-
-    // Wizard mode rainbow glow wash
-    if (puzzles.grandActive) {
-      const hue = (frameCount * 4) % 360;
-      ctx.fillStyle = `hsla(${hue}, 95%, 55%, 0.14)`;
-      ctx.fillRect(0, 0, W, H);
+  function releasePlunger() {
+    plungerCharging = false;
+    const sb = balls.find((b) => b.inShooter);
+    if (!sb) {
+      plungerCharge = 0;
+      return;
     }
-
-    // 2. Blinking Shot Lane Chevrons guiding the player to active puzzles!
-    drawChevronLane(108, 332, -0.22, "#2ae8ff", true); // Left 360° Loop-de-Loop
-    drawChevronLane(400, 332, 0.22, "#ffae2b", puzzles.elkComboTimer > 0 || !puzzles.elkBeaten); // Right Elk Ramp
-    drawChevronLane(254, 435, 0, "#ff3b30", !puzzles.bearBeaten); // Center Grizzly Boss
-
-    // 3. Ball Save & Multiplier LED Inserts above drain
-    const saveLit = ballSaveTimer > 0 && (ballSaveTimer > 150 || Math.floor(frameCount / 8) % 2 === 0);
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(254, 702, 22, 0, Math.PI * 2);
-    ctx.fillStyle = saveLit ? "#ffae2b" : "rgba(10, 18, 30, 0.85)";
-    if (saveLit) { ctx.shadowColor = "#ffae2b"; ctx.shadowBlur = 16; }
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = saveLit ? "#fff5c0" : "#5c759e";
-    ctx.stroke();
-    ctx.fillStyle = saveLit ? "#261100" : "#8da6c7";
-    ctx.font = "900 8px 'Trebuchet MS', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("SHOOT", 254, 700);
-    ctx.fillText("AGAIN", 254, 710);
-    ctx.restore();
-
-    // Multiplier diamond inserts
-    [
-      { x: 254, y: 636, label: "2X", on: multiplier >= 2 },
-      { x: 218, y: 612, label: "3X", on: multiplier >= 3 },
-      { x: 290, y: 612, label: "4X", on: multiplier >= 4 },
-      { x: 254, y: 588, label: "5X", on: multiplier >= 5 },
-    ].forEach((m) => {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, 13, 0, Math.PI * 2);
-      ctx.fillStyle = m.on ? "#2ae8ff" : "#0b1422";
-      if (m.on) { ctx.shadowColor = "#2ae8ff"; ctx.shadowBlur = 12; }
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = m.on ? "#ffffff" : "#44628c";
-      ctx.stroke();
-      ctx.fillStyle = m.on ? "#041a26" : "#8aa8cc";
-      ctx.font = "900 10px 'Courier New', monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(m.label, m.x, m.y + 1);
-      ctx.restore();
-    });
-
-    // 4. M-O-N-T Top Rollover Lamps
-    rollovers.forEach((r) => {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(r.x, r.y, 15, 0, Math.PI * 2);
-      ctx.fillStyle = r.lit ? "#2ae8ff" : "#0b1829";
-      if (r.lit) { ctx.shadowColor = "#2ae8ff"; ctx.shadowBlur = 15; }
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = r.lit ? "#ffffff" : "#f5b942";
-      ctx.stroke();
-      ctx.fillStyle = r.lit ? "#041c2b" : "#ffe6a8";
-      ctx.font = "900 14px 'Courier New', monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(r.label, r.x, r.y + 1);
-      ctx.restore();
-    });
-
-    // 4b. Yellowstone River Fly Fishing Hole (Bobber + Leaping Cutthroat Trout!)
-    {
-      const fx = fishingSpot.x;
-      const fy = fishingSpot.y;
-      ctx.save();
-
-      // Animated turquoise river ripples
-      const ripplePhase = (frameCount % 60) / 60;
-      for (let i = 0; i < 2; i++) {
-        const p = (ripplePhase + i * 0.5) % 1;
-        ctx.beginPath();
-        ctx.ellipse(fx, fy, 12 + p * 22, 7 + p * 12, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(180, 250, 255, ${(1 - p) * 0.55})`;
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-      }
-
-      // Extra splash ring when hit
-      if (fishingSpot.splashTimer > 0) {
-        const sp = 1 - fishingSpot.splashTimer / 34;
-        ctx.beginPath();
-        ctx.arc(fx, fy, 14 + sp * 32, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - sp) * 0.9})`;
-        ctx.lineWidth = 3;
-        ctx.stroke();
-      }
-
-      // Natural weathered-cork & crimson fly float (dunks fast when FISH ON!)
-      const bobSpeed = puzzles.fishStep === 2 ? 0.45 : 0.1;
-      const bobAmp = puzzles.fishStep === 2 ? 4.5 : 2;
-      const by = fy - 2 + Math.sin(frameCount * bobSpeed) * bobAmp;
-      ctx.beginPath();
-      ctx.ellipse(fx - 13, by, 5.5, 6.5, 0, Math.PI, 0);
-      ctx.fillStyle = "#a83226";
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(fx - 13, by, 5.5, 6.5, 0, 0, Math.PI);
-      ctx.fillStyle = "#d6c39c";
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(fx - 13, by, 5.5, 6.5, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = "#1c1915";
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-
-      // Realistic Natural-Shaded Montana Cutthroat Trout
-      let tx = fx + 10 + Math.sin(frameCount * 0.06) * 5;
-      let ty = fy + Math.cos(frameCount * 0.08) * 2.5;
-      let trot = Math.sin(frameCount * 0.08) * 0.15;
-      if (fishingSpot.jumpTimer > 0) {
-        const jp = 1 - fishingSpot.jumpTimer / 58;
-        tx = fx - 14 + jp * 36;
-        ty = fy - Math.sin(jp * Math.PI) * 34;
-        trot = (jp - 0.5) * 1.6;
-      }
-      ctx.save();
-      ctx.translate(tx, ty);
-      ctx.rotate(trot);
-      // Forked natural tail fin
-      ctx.beginPath();
-      ctx.moveTo(-12, 0);
-      ctx.lineTo(-20, -6.5);
-      ctx.lineTo(-17, 0);
-      ctx.lineTo(-20, 6.5);
-      ctx.closePath();
-      ctx.fillStyle = "#4d5e3a";
-      ctx.fill();
-      // Dorsal fin
-      ctx.beginPath();
-      ctx.moveTo(-3, -5); ctx.lineTo(-8, -9); ctx.lineTo(2, -5.5); ctx.closePath();
-      ctx.fillStyle = "#3f4f32";
-      ctx.fill();
-      // Sleek tapered trout body (olive-bronze dorsal, muted silver-gold flank)
-      ctx.beginPath();
-      ctx.moveTo(15, 0);
-      ctx.quadraticCurveTo(6, -6.5, -13, -1.5);
-      ctx.lineTo(-13, 1.5);
-      ctx.quadraticCurveTo(6, 6.5, 15, 0);
-      ctx.closePath();
-      const tGrad = ctx.createLinearGradient(0, -6, 0, 6);
-      tGrad.addColorStop(0, "#35472a");
-      tGrad.addColorStop(0.45, "#7e8f61");
-      tGrad.addColorStop(0.8, "#c2ccd1");
-      tGrad.addColorStop(1, "#dce3e6");
-      ctx.fillStyle = tGrad;
-      ctx.fill();
-      ctx.strokeStyle = "#1c2618";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      // Subtle crimson cutthroat jaw slash
-      ctx.beginPath();
-      ctx.moveTo(5, 2.8);
-      ctx.lineTo(10, 3.6);
-      ctx.strokeStyle = "#b82e24";
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-      // Fine natural speckles & dark eye
-      ctx.fillStyle = "rgba(20, 26, 18, 0.75)";
-      ctx.beginPath(); ctx.arc(-4, -1.8, 0.9, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(-8, -0.4, 0.85, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(-1, -2.1, 0.85, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(-6, 1.0, 0.8, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#101417";
-      ctx.beginPath(); ctx.arc(10, -1, 1.3, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-
-      // Engraved brass/slate fishing tag
-      const tagText = puzzles.fishStep === 2 ? "FISH ON!" : (puzzles.fishStep === 1 ? "REEL 1/3" : "CAST HERE");
-      ctx.fillStyle = "rgba(12, 18, 24, 0.88)";
-      ctx.strokeStyle = puzzles.fishStep === 2 ? "#e8b44c" : "#8ab4c9";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(fx - 31, fy + 16, 62, 14, 4);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = puzzles.fishStep === 2 ? "#f5d07a" : "#c7dfe8";
-      ctx.font = "700 8px Georgia, serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(tagText, fx, fy + 23.5);
-
-      ctx.restore();
-    }
-
-    // 5. Left Deer Sequence Targets (W -> T -> M)
-    deerTargets.forEach((t, idx) => {
-      const isNext = !puzzles.deerBeaten && idx === puzzles.deerStep;
-      const pulse = isNext && Math.floor(frameCount / 10) % 2 === 0;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
-      ctx.fillStyle = t.hit ? "#3df57a" : (pulse ? "#ffe45e" : "#1c3324");
-      if (isNext || t.hit) {
-        ctx.shadowColor = t.hit ? "#3df57a" : "#ffe45e";
-        ctx.shadowBlur = 14;
-      }
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = t.hit ? "#ffffff" : (isNext ? "#fff7b0" : "#5e9c6b");
-      ctx.stroke();
-      ctx.fillStyle = t.hit || pulse ? "#082412" : "#cde8d4";
-      ctx.font = "900 12px 'Courier New', monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(t.label, t.x, t.y + 1);
-      ctx.restore();
-    });
-
-    // Right R-A-M Targets
-    rightTargets.forEach((t) => {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
-      ctx.fillStyle = t.flash > 0 ? "#ffffff" : "#f59e0b";
-      ctx.shadowColor = "#f59e0b";
-      ctx.shadowBlur = t.flash > 0 ? 16 : 6;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#fff1c2";
-      ctx.stroke();
-      ctx.fillStyle = "#2b1200";
-      ctx.font = "900 11px 'Courier New', monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(t.label, t.x, t.y + 1);
-      ctx.restore();
-    });
-
-    // 6. Slingshots (vivid red/gold arcade rubber triangles)
-    const drawSling = (pts, side) => {
-      const aw = walls.find((w) => w.isSlingshot && w.side === side);
-      const lit = aw && aw.flash > 0;
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      ctx.lineTo(pts[1][0], pts[1][1]);
-      ctx.lineTo(pts[2][0], pts[2][1]);
-      ctx.closePath();
-      ctx.fillStyle = lit ? "#fff099" : "#b81d13";
-      if (lit) { ctx.shadowColor = "#ffae2b"; ctx.shadowBlur = 18; }
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = lit ? "#ffffff" : "#ffd15c";
-      ctx.stroke();
-      ctx.restore();
-    };
-    drawSling(leftSlingPts, "left");
-    drawSling(rightSlingPts, "right");
-
-    // 7. Chrome Playfield Rails & Walls
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    walls.forEach((w) => {
-      if (w.isSlingshot) return;
-      ctx.beginPath();
-      ctx.moveTo(w.x1, w.y1);
-      ctx.lineTo(w.x2, w.y2);
-      ctx.strokeStyle = "#9fb6d4";
-      ctx.lineWidth = 5.5;
-      ctx.stroke();
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-    });
-    ctx.restore();
-
-    // 8. Giant 3D Centerpiece Grizzly Boss Toy!
-    drawGrizzlyBoss();
-
-    // 9. Glossy 3D Pop Bumpers
-    bumpers.forEach((bp) => {
-      const lit = bp.flash > 0;
-      const r = bp.r + (lit ? 4 : 0);
-      ctx.save();
-      if (lit) { ctx.shadowColor = bp.rim; ctx.shadowBlur = 24; }
-      ctx.beginPath();
-      ctx.arc(bp.x, bp.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = lit ? "#ffffff" : bp.rim;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(bp.x, bp.y, r - 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = lit ? "#ffae2b" : bp.color;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(bp.x, bp.y, r - 11, 0, Math.PI * 2);
-      ctx.fillStyle = "#101826";
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "900 8.5px 'Trebuchet MS', sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(bp.label, bp.x, bp.y);
-      ctx.restore();
-    });
-
-    // 10. Playfield-level Balls (balls riding elevated rails draw AFTER wireforms!)
-    const drawBall = (b) => {
-      // Glowing trail
-      for (let i = 0; i < b.trail.length; i++) {
-        const pt = b.trail[i];
-        const alpha = ((i + 1) / b.trail.length) * (b.mode !== "playfield" ? 0.5 : 0.24);
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, BALL_R * b.scale * (0.45 + 0.45 * (i / b.trail.length)), 0, Math.PI * 2);
-        ctx.fillStyle = b.mode === "loop"
-          ? `rgba(42, 232, 255, ${alpha})`
-          : b.mode === "rightRamp"
-            ? `rgba(255, 174, 43, ${alpha})`
-            : `rgba(255, 245, 210, ${alpha})`;
-        ctx.fill();
-      }
-
-      const br = BALL_R * b.scale;
-      // Drop shadow (bigger offset when high up on the 360° loop!)
-      const shOff = b.mode !== "playfield" ? 10 : 3;
-      ctx.beginPath();
-      ctx.arc(b.x + shOff, b.y + shOff, br, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(0,0,0,0.4)";
-      ctx.fill();
-
-      const grad = ctx.createRadialGradient(b.x - br * 0.35, b.y - br * 0.35, 1.5, b.x, b.y, br);
-      grad.addColorStop(0, "#ffffff");
-      grad.addColorStop(0.35, "#e6eef8");
-      grad.addColorStop(0.75, "#7e8ea3");
-      grad.addColorStop(1, "#27303d");
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, br, 0, Math.PI * 2);
-      ctx.fillStyle = grad;
-      ctx.fill();
-      ctx.strokeStyle = "rgba(0,0,0,0.45)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    };
-
-    balls.filter((b) => b.mode === "playfield").forEach(drawBall);
-
-    // 11. Elevated Chrome Wireform Habitrails & 360° LOOP-DE-LOOP (drawn OVER playfield!)
-    drawChromeWireforms();
-
-    // 12. Elevated Balls riding the 360° Loop-de-Loop or Yellowstone Ramp (drawn ON TOP of rails!)
-    balls.filter((b) => b.mode !== "playfield").forEach(drawBall);
-
-    // 13. Spring Plunger
-    const plungerHeadY = 788 + plunger.charge * 36 - plunger.recoil * 12;
-    ctx.save();
-    ctx.strokeStyle = "#f5b942";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    for (let i = 0; i <= 7; i++) {
-      const sy = plungerHeadY + 10 + ((828 - (plungerHeadY + 10)) * i) / 7;
-      const sx = SHOOTER_X + (i % 2 === 0 ? -7 : 7);
-      if (i === 0) ctx.moveTo(SHOOTER_X, sy);
-      else ctx.lineTo(sx, sy);
-    }
-    ctx.stroke();
-    ctx.fillStyle = "#e84e1b";
-    ctx.fillRect(SHOOTER_X - 10, plungerHeadY, 20, 10);
-    ctx.strokeStyle = "#fff1c2";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(SHOOTER_X - 10, plungerHeadY, 20, 10);
-
-    if (plunger.charge > 0) {
-      ctx.fillStyle = "rgba(0,0,0,0.75)";
-      ctx.fillRect(474, 695, 9, 98);
-      const fillH = plunger.charge * 94;
-      const pGrad = ctx.createLinearGradient(0, 790, 0, 698);
-      pGrad.addColorStop(0, "#3df57a");
-      pGrad.addColorStop(0.5, "#ffae2b");
-      pGrad.addColorStop(1, "#ff3b30");
-      ctx.fillStyle = pGrad;
-      ctx.fillRect(476, 791 - fillH, 5, fillH);
-    }
-    ctx.restore();
-
-    // 14. Glossy Arcade Flippers
-    flippers.forEach((f) => {
-      const x2 = f.x + Math.cos(f.angle) * f.len;
-      const y2 = f.y + Math.sin(f.angle) * f.len;
-      ctx.save();
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(f.x, f.y + 4); ctx.lineTo(x2, y2 + 4);
-      ctx.strokeStyle = "rgba(0,0,0,0.5)";
-      ctx.lineWidth = f.radius * 2 + 2;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(f.x, f.y); ctx.lineTo(x2, y2);
-      ctx.strokeStyle = "#ff4e1a";
-      ctx.lineWidth = f.radius * 2;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(f.x, f.y); ctx.lineTo(x2, y2);
-      ctx.strokeStyle = "#fff4cf";
-      ctx.lineWidth = f.radius * 1.15;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, 5.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#f5b942";
-      ctx.fill();
-      ctx.restore();
-    });
-
-    // 15. Sparks & Floating Score Popups
-    particles.forEach((p) => {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    });
-
-    popups.forEach((pop) => {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
-      ctx.font = "900 15px 'Courier New', monospace";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#000";
-      ctx.fillText(pop.text, pop.x + 1.5, pop.y + 1.5);
-      ctx.fillStyle = pop.color;
-      ctx.fillText(pop.text, pop.x, pop.y);
-      ctx.restore();
-    });
-
-    ctx.restore();
+    const power = Math.max(0.32, plungerCharge);
+    sb.inShooter = false;
+    // Tuned launch velocity so ball clears top arch cleanly and drops right into center M-O-N-T, PIKE/BASS, & Grizzly!
+    sb.vy = -(13.8 + power * 4.4);
+    sb.vx = -0.35 - Math.random() * 0.3;
+    ballSaveTimer = 60 * 10;
+    sound.launch(power);
+    plungerCharge = 0;
+    setCallout("BALL IN PLAY — AIM FOR SPIRAL RAMP, SPINNERS & CABIN LOCK!");
   }
 
-  function loop() {
-    stepPhysics();
-    draw();
-    if (mPlungerBtn) {
-      const waiting = !gameOver && balls.some((b) => b.inShooter && b.y > 680);
-      mPlungerBtn.classList.toggle("hidden-launch", !waiting);
+  function nudgeTable() {
+    if (gameOver || tilted) return;
+    shakeTimer = 10;
+    tiltWarnings++;
+    tiltDecayTimer = 240;
+    sound.slingshot();
+    for (const b of balls) {
+      if (!b.inShooter && !b.rampMode) {
+        b.vx += (Math.random() - 0.5) * 3.8;
+        b.vy -= 2.2;
+      }
     }
-    requestAnimationFrame(loop);
+    if (tiltWarnings >= 3) {
+      tilted = true;
+      keys.left = false;
+      keys.right = false;
+      sound.tilt();
+      tiltOverlay.classList.remove("hidden");
+    } else {
+      setCallout(`NUDGE WARNING (${tiltWarnings}/2) — EASY ON THE CABINET!`);
+    }
   }
 
-  // Controls
+  function resetGame() {
+    while (balls.length > 0) removeBallAt(0);
+    score = 0;
+    ballNum = 1;
+    multiplier = 1;
+    loopsRidden = 0;
+    fishCaught = 0;
+    cabinLocks = 0;
+    cabinLock.holdBall = null;
+    cabinLock.holdTimer = 0;
+    gameOver = false;
+    tilted = false;
+    tiltWarnings = 0;
+    strobeTimer = 0;
+    puzzles.deerStep = 0; puzzles.deerBeaten = false;
+    puzzles.elkComboTimer = 0; puzzles.elkBeaten = false;
+    puzzles.bearHits = 0; puzzles.bearBeaten = false;
+    puzzles.fishStep = 0; puzzles.fishBeaten = false;
+    puzzles.grandActive = false; puzzles.grandTimer = 0; puzzles.grandBeaten = false;
+    deerTargets.forEach((t) => (t.hit = false));
+    rollovers.forEach((r) => (r.lit = false));
+    gameoverOverlay.classList.add("hidden");
+    tiltOverlay.classList.add("hidden");
+    spawnBall();
+    setCallout("HOLD LAUNCH — TAP LEFT / RIGHT HALF FOR FLIPPERS (C = CAMERA)");
+    updateHUD();
+  }
+
+  function cycleCamera() {
+    cameraMode = (cameraMode + 1) % 3;
+    const names = ["3D CAM", "LOW 3D", "TOP CAM"];
+    const btn = document.getElementById("m-cam");
+    if (btn) btn.textContent = names[cameraMode];
+    setCallout(`CAMERA: ${names[cameraMode]}`);
+  }
+
+  function handleResize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener("resize", handleResize);
+  handleResize();
+
+  // Keyboard controls (Modern Laptop)
   window.addEventListener("keydown", (e) => {
-    const code = e.code;
-    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(code)) e.preventDefault();
-    if (code === "KeyZ" || code === "ArrowLeft" || code === "ShiftLeft") {
-      if (!input.left && !tilted && !gameOver) sound.flipper();
-      input.left = true;
-    } else if (code === "Slash" || code === "ArrowRight" || code === "ShiftRight") {
-      if (!input.right && !tilted && !gameOver) sound.flipper();
-      input.right = true;
-    } else if (code === "Space" || code === "ArrowDown") {
-      input.plunger = true;
-    } else if (code === "KeyX" || code === "ArrowUp") {
+    if (e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (k === "z" || k === "arrowleft" || e.code === "ShiftLeft") {
+      if (!keys.left) sound.flipper();
+      keys.left = true;
+    } else if (k === "/" || k === "arrowright" || e.code === "ShiftRight") {
+      if (!keys.right) sound.flipper();
+      keys.right = true;
+    } else if (e.code === "Space" || k === "arrowdown") {
+      e.preventDefault();
+      plungerCharging = true;
+    } else if (k === "x" || k === "arrowup") {
       nudgeTable();
-    } else if (code === "KeyM") {
-      muteBtn.textContent = sound.toggleMute() ? "SOUND: OFF" : "SOUND: ON";
-    } else if (code === "KeyF") {
-      toggleFullscreen();
-    } else if (code === "KeyR" || (code === "Enter" && gameOver)) {
+    } else if (k === "c") {
+      cycleCamera();
+    } else if (k === "m") {
+      sound.toggleMute();
+    } else if (k === "r") {
       resetGame();
     }
   });
 
   window.addEventListener("keyup", (e) => {
-    const code = e.code;
-    if (code === "KeyZ" || code === "ArrowLeft" || code === "ShiftLeft") input.left = false;
-    else if (code === "Slash" || code === "ArrowRight" || code === "ShiftRight") input.right = false;
-    else if (code === "Space" || code === "ArrowDown") input.plunger = false;
+    const k = e.key.toLowerCase();
+    if (k === "z" || k === "arrowleft" || e.code === "ShiftLeft") keys.left = false;
+    else if (k === "/" || k === "arrowright" || e.code === "ShiftRight") keys.right = false;
+    else if (e.code === "Space" || k === "arrowdown") releasePlunger();
   });
 
-  function syncMuteLabels(isMuted) {
-    muteBtn.textContent = isMuted ? "SOUND: OFF" : "SOUND: ON";
-    if (mMuteBtn) mMuteBtn.textContent = isMuted ? "SFX OFF" : "SFX ON";
-  }
-
-  function bindHoldButton(el, onDown, onUp) {
-    if (!el) return;
-    const activeIds = new Set();
-    el.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      sound.ensure();
-      if (el.setPointerCapture) {
-        try { el.setPointerCapture(e.pointerId); } catch (_) {}
-      }
-      activeIds.add(e.pointerId);
-      el.classList.add("pressed");
-      onDown();
-    });
-    const release = (e) => {
-      if (!activeIds.has(e.pointerId)) return;
-      e.preventDefault();
-      activeIds.delete(e.pointerId);
-      if (activeIds.size === 0) {
-        el.classList.remove("pressed");
-        onUp();
-      }
-    };
-    el.addEventListener("pointerup", release);
-    el.addEventListener("pointercancel", release);
-    el.addEventListener("lostpointercapture", release);
-  }
-
-  // Multi-touch direct canvas zones: tap left half = left flipper, right half = right flipper,
-  // bottom-right shooter lane = hold & release plunger!
-  const canvasTouches = new Map();
-  function recomputeCanvasTouches() {
-    let hasL = false, hasR = false, hasP = false;
-    canvasTouches.forEach((zone) => {
-      if (zone === "left") hasL = true;
-      else if (zone === "right") hasR = true;
-      else if (zone === "plunger") hasP = true;
-    });
-    if (hasL && !input.left && !tilted && !gameOver) sound.flipper();
-    if (hasR && !input.right && !tilted && !gameOver) sound.flipper();
-    input.left = hasL;
-    input.right = hasR;
-    input.plunger = hasP;
+  // Multi-Touch & Pointer Controls (iPad + iPhone + Laptop Click!)
+  const activeTouches = new Map();
+  function recomputeTouchFlippers() {
+    let l = false, r = false;
+    for (const side of activeTouches.values()) {
+      if (side === "left") l = true;
+      if (side === "right") r = true;
+    }
+    if (l && !keys.left) sound.flipper();
+    if (r && !keys.right) sound.flipper();
+    keys.left = l;
+    keys.right = r;
   }
 
   canvas.addEventListener("pointerdown", (e) => {
     e.preventDefault();
-    sound.ensure();
     const rect = canvas.getBoundingClientRect();
-    const relX = (e.clientX - rect.left) / rect.width;
-    const relY = (e.clientY - rect.top) / rect.height;
-    const ballWaiting = balls.some((b) => b.inShooter && b.y > 700);
-    let zone;
-    if (ballWaiting && relX > 0.78 && relY > 0.62) {
-      zone = "plunger";
-    } else if (relX < 0.5) {
-      zone = "left";
-    } else {
-      zone = "right";
-    }
-    canvasTouches.set(e.pointerId, zone);
-    recomputeCanvasTouches();
+    const side = (e.clientX - rect.left) < rect.width / 2 ? "left" : "right";
+    activeTouches.set(e.pointerId, side);
+    recomputeTouchFlippers();
   });
-
-  const endCanvasTouch = (e) => {
-    if (!canvasTouches.has(e.pointerId)) return;
-    e.preventDefault();
-    canvasTouches.delete(e.pointerId);
-    recomputeCanvasTouches();
+  const endPointer = (e) => {
+    if (activeTouches.delete(e.pointerId)) recomputeTouchFlippers();
   };
-  canvas.addEventListener("pointerup", endCanvasTouch);
-  canvas.addEventListener("pointercancel", endCanvasTouch);
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+  canvas.addEventListener("pointerleave", endPointer);
 
-  const pressLeft = () => { if (!input.left && !tilted && !gameOver) sound.flipper(); input.left = true; };
-  const releaseLeft = () => { input.left = false; };
-  const pressRight = () => { if (!input.right && !tilted && !gameOver) sound.flipper(); input.right = true; };
-  const releaseRight = () => { input.right = false; };
-  const pressPlunger = () => {
-    input.plunger = true;
-    if (!gameOver) {
-      plunger.charging = true;
-      plunger.charge = Math.max(plunger.charge, 0.25);
-    }
+  // Floating Launch Button
+  const launchBtn = document.getElementById("m-plunger");
+  if (launchBtn) {
+    launchBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      plungerCharging = true;
+    });
+    const endLaunch = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (plungerCharging) releasePlunger();
+    };
+    launchBtn.addEventListener("pointerup", endLaunch);
+    launchBtn.addEventListener("pointercancel", endLaunch);
+  }
+
+  // HUD Buttons
+  const camBtn = document.getElementById("m-cam");
+  if (camBtn) camBtn.addEventListener("click", cycleCamera);
+
+  const nudgeBtn = document.getElementById("m-nudge");
+  if (nudgeBtn) nudgeBtn.addEventListener("click", nudgeTable);
+
+  const muteBtn = document.getElementById("m-mute");
+  const muteBtn2 = document.getElementById("btn-mute");
+  const toggleMuteUI = () => {
+    const muted = sound.toggleMute();
+    if (muteBtn) muteBtn.textContent = muted ? "MUTE" : "SFX";
+    if (muteBtn2) muteBtn2.textContent = muted ? "SOUND: OFF" : "SOUND: ON";
   };
-  const releasePlunger = () => { input.plunger = false; };
+  if (muteBtn) muteBtn.addEventListener("click", toggleMuteUI);
+  if (muteBtn2) muteBtn2.addEventListener("click", toggleMuteUI);
 
-  bindHoldButton(leftBtn, pressLeft, releaseLeft);
-  bindHoldButton(rightBtn, pressRight, releaseRight);
-  bindHoldButton(plungerBtn, pressPlunger, releasePlunger);
-  bindHoldButton(mLeftBtn, pressLeft, releaseLeft);
-  bindHoldButton(mRightBtn, pressRight, releaseRight);
-  bindHoldButton(mPlungerBtn, pressPlunger, releasePlunger);
+  const newBtn = document.getElementById("m-new");
+  const newBtn2 = document.getElementById("btn-new");
+  const playAgainBtn = document.getElementById("play-again-btn");
+  if (newBtn) newBtn.addEventListener("click", resetGame);
+  if (newBtn2) newBtn2.addEventListener("click", resetGame);
+  if (playAgainBtn) playAgainBtn.addEventListener("click", resetGame);
 
-  if (mNudgeBtn) mNudgeBtn.addEventListener("click", () => { sound.ensure(); nudgeTable(); });
-  if (mMuteBtn) mMuteBtn.addEventListener("click", () => syncMuteLabels(sound.toggleMute()));
-  if (mNewBtn) mNewBtn.addEventListener("click", () => { sound.ensure(); resetGame(); });
+  // Puzzle Drawer Toggle
+  const sidePanel = document.getElementById("side-panel");
+  const pBtn = document.getElementById("btn-puzzles");
+  const closePBtn = document.getElementById("btn-close-puzzles");
+  if (pBtn && sidePanel) pBtn.addEventListener("click", () => sidePanel.classList.toggle("open"));
+  if (closePBtn && sidePanel) closePBtn.addEventListener("click", () => sidePanel.classList.remove("open"));
 
-  muteBtn.addEventListener("click", () => syncMuteLabels(sound.toggleMute()));
-  newBtn.addEventListener("click", resetGame);
-  playAgainBtn.addEventListener("click", resetGame);
-
-  // Fullscreen & mobile puzzles drawer controls
-  const fsBtn = document.getElementById("btn-fullscreen");
-  const puzzlesBtn = document.getElementById("btn-puzzles");
-  const closePuzzlesBtn = document.getElementById("btn-close-puzzles");
-  const sidePanelEl = document.getElementById("side-panel");
-
-  function syncFullscreenLabel() {
-    const active = document.body.classList.contains("fs-active") || Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-    if (fsBtn) fsBtn.textContent = active ? "EXIT FULL" : "FULL SCREEN";
-  }
-
-  function toggleFullscreen() {
-    const docEl = document.documentElement;
-    const isNativeFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-    const isCssFs = document.body.classList.contains("fs-active");
-
-    if (isNativeFs || isCssFs) {
-      document.body.classList.remove("fs-active");
-      if (isNativeFs) {
-        const exit = document.exitFullscreen || document.webkitExitFullscreen;
-        if (exit) Promise.resolve(exit.call(document)).catch(() => {});
-      }
-      syncFullscreenLabel();
-      return;
-    }
-
-    document.body.classList.add("fs-active");
-    const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
-    if (req) {
-      try {
-        Promise.resolve(req.call(docEl)).catch(() => {});
-      } catch (_) {}
-    }
-    syncFullscreenLabel();
-  }
-
-  if (fsBtn) fsBtn.addEventListener("click", toggleFullscreen);
-  document.addEventListener("fullscreenchange", () => {
-    if (!document.fullscreenElement) document.body.classList.remove("fs-active");
-    syncFullscreenLabel();
-  });
-  document.addEventListener("webkitfullscreenchange", () => {
-    if (!document.webkitFullscreenElement) document.body.classList.remove("fs-active");
-    syncFullscreenLabel();
-  });
-
-  if (puzzlesBtn && sidePanelEl) {
-    puzzlesBtn.addEventListener("click", () => sidePanelEl.classList.toggle("drawer-open"));
-  }
-  if (closePuzzlesBtn && sidePanelEl) {
-    closePuzzlesBtn.addEventListener("click", () => sidePanelEl.classList.remove("drawer-open"));
-  }
-
-  renderStaticPlayfield();
+  // =========================================================================
+  // MAIN 60FPS ANIMATION LOOP
+  // =========================================================================
   resetGame();
-  requestAnimationFrame(loop);
+
+  function animate() {
+    requestAnimationFrame(animate);
+    stepPhysics();
+    sync3DScene();
+    renderer.render(scene, camera);
+  }
+  animate();
 })();

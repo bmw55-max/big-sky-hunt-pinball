@@ -50,7 +50,6 @@ html, body {
   display: block;
   width: 100vw;
   height: 100dvh;
-  object-fit: contain;
   touch-action: none;
 }
 
@@ -96,6 +95,11 @@ html, body {
 
 .hud-mult {
   color: var(--cyan);
+}
+
+.hud-lock {
+  color: #f5b942;
+  text-shadow: 0 0 8px rgba(245, 185, 66, 0.7);
 }
 
 .hud-sep {

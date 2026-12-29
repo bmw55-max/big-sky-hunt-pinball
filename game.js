@@ -305,173 +305,162 @@
   function renderStaticPlayfield() {
     const g = bgCtx;
 
-    // 1. Big Sky Sunset-to-Alpine-Forest vibrant gradient backdrop
+    // 1. Realistic Montana Dusk-to-Timberline atmospheric backdrop
     const skyGrad = g.createLinearGradient(0, 0, 0, H);
-    skyGrad.addColorStop(0.00, "#0b2247"); // Deep Big Sky zenith blue
-    skyGrad.addColorStop(0.18, "#1b4d89"); // Cobalt alpine sky
-    skyGrad.addColorStop(0.32, "#e87e24"); // Montana golden-orange sunset glow
-    skyGrad.addColorStop(0.42, "#ffd15c"); // Bright sunlit horizon
-    skyGrad.addColorStop(0.50, "#1d6338"); // Lush emerald valley
-    skyGrad.addColorStop(0.75, "#11402a"); // Deep pine timber
-    skyGrad.addColorStop(1.00, "#0d1a24"); // Apron shadow
+    skyGrad.addColorStop(0.00, "#0b131f"); // Deep alpine twilight
+    skyGrad.addColorStop(0.18, "#162436"); // Steel mountain dusk
+    skyGrad.addColorStop(0.31, "#3b3e4f"); // Misty ridge haze
+    skyGrad.addColorStop(0.39, "#7d553a"); // Natural alpenglow horizon
+    skyGrad.addColorStop(0.45, "#2b3830"); // Sub-alpine foothills
+    skyGrad.addColorStop(0.72, "#15211c"); // Deep Douglas fir forest
+    skyGrad.addColorStop(1.00, "#0b1014"); // Dark gunmetal apron shadow
     g.fillStyle = skyGrad;
     g.fillRect(0, 0, W, H);
 
-    // 2. Radiant arcade sunburst rays behind the mountains & Grizzly
-    g.save();
-    g.translate(254, 340);
-    for (let i = 0; i < 24; i++) {
-      g.rotate(Math.PI / 12);
-      g.fillStyle = i % 2 === 0 ? "rgba(255, 240, 170, 0.08)" : "rgba(10, 30, 60, 0.05)";
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(-28, -460);
-      g.lineTo(28, -460);
-      g.closePath();
-      g.fill();
-    }
-    g.restore();
+    // Subtle brushed playfield grain / spotlight vignette
+    const vig = g.createRadialGradient(254, 340, 40, 254, 420, 480);
+    vig.addColorStop(0, "rgba(255, 224, 175, 0.08)");
+    vig.addColorStop(0.65, "rgba(10, 16, 22, 0.05)");
+    vig.addColorStop(1, "rgba(4, 7, 11, 0.42)");
+    g.fillStyle = vig;
+    g.fillRect(0, 0, W, H);
 
-    // 3. Dramatic layered Glacier / Bitterroot snow-capped mountain range
-    // Back purple-blue peaks
-    g.fillStyle = "#2b3b66";
+    // 2. Layered Realistic Rocky Mountain Ridges (3 atmospheric depth planes)
+    // Far misty peaks
+    g.fillStyle = "#263242";
     g.beginPath();
-    g.moveTo(18, 440);
-    g.lineTo(80, 315);
-    g.lineTo(148, 370);
-    g.lineTo(235, 285);
-    g.lineTo(310, 355);
-    g.lineTo(395, 295);
-    g.lineTo(488, 380);
-    g.lineTo(488, 450);
+    g.moveTo(18, 425);
+    g.lineTo(58, 338); g.lineTo(86, 355); g.lineTo(132, 304);
+    g.lineTo(176, 346); g.lineTo(228, 282); g.lineTo(268, 326);
+    g.lineTo(318, 294); g.lineTo(364, 340); g.lineTo(412, 298);
+    g.lineTo(458, 345); g.lineTo(490, 368); g.lineTo(490, 435);
     g.closePath();
     g.fill();
 
-    // Front rich slate-indigo mountains with sunlit snow facets
-    g.fillStyle = "#1c2c4a";
+    // Mid-range granite peaks with subtle alpenglow ridge lighting
+    const midMtn = g.createLinearGradient(0, 295, 0, 455);
+    midMtn.addColorStop(0, "#354152");
+    midMtn.addColorStop(1, "#1a2430");
+    g.fillStyle = midMtn;
     g.beginPath();
-    g.moveTo(18, 465);
-    g.lineTo(98, 345);
-    g.lineTo(168, 405);
-    g.lineTo(254, 325);
-    g.lineTo(335, 398);
-    g.lineTo(418, 338);
-    g.lineTo(490, 465);
+    g.moveTo(18, 455);
+    g.lineTo(74, 354); g.lineTo(106, 336); g.lineTo(154, 392);
+    g.lineTo(206, 356); g.lineTo(254, 314); g.lineTo(298, 362);
+    g.lineTo(346, 384); g.lineTo(412, 326); g.lineTo(456, 378);
+    g.lineTo(490, 455);
     g.closePath();
     g.fill();
 
-    // Snow caps (bright crisp white-gold sunlit side + ice-blue shadow side)
-    const drawSnowCap = (px, py, w, h) => {
-      g.fillStyle = "#fff4d9";
+    // Shaded glacial snowfields & rocky ridge facets (muted natural ivory & slate)
+    const drawFacetedPeak = (px, py, w, h) => {
+      g.fillStyle = "rgba(232, 224, 210, 0.72)";
       g.beginPath();
       g.moveTo(px, py);
-      g.lineTo(px + w * 0.5, py + h);
-      g.lineTo(px, py + h * 0.72);
+      g.lineTo(px + w * 0.48, py + h);
+      g.lineTo(px + w * 0.14, py + h * 0.76);
+      g.lineTo(px - w * 0.04, py + h * 0.56);
       g.closePath();
       g.fill();
-      g.fillStyle = "#a8d8f0";
+      g.fillStyle = "rgba(116, 140, 166, 0.42)";
       g.beginPath();
       g.moveTo(px, py);
-      g.lineTo(px - w * 0.5, py + h);
-      g.lineTo(px, py + h * 0.72);
+      g.lineTo(px - w * 0.46, py + h * 0.92);
+      g.lineTo(px - w * 0.14, py + h * 0.68);
+      g.lineTo(px - w * 0.04, py + h * 0.56);
       g.closePath();
       g.fill();
     };
-    drawSnowCap(98, 345, 58, 42);
-    drawSnowCap(254, 325, 72, 48);
-    drawSnowCap(418, 338, 60, 44);
+    drawFacetedPeak(106, 336, 56, 44);
+    drawFacetedPeak(254, 314, 74, 52);
+    drawFacetedPeak(412, 326, 62, 46);
 
-    // 4. Winding Turquoise Yellowstone River flowing through center valley!
+    // 3. Realistic Jagged Spruce/Fir Timberline Silhouette along the foothills
+    g.fillStyle = "#0e1915";
+    g.beginPath();
+    g.moveTo(18, 495);
+    for (let tx = 18; tx <= 490; tx += 11) {
+      const h1 = 18 + Math.sin(tx * 0.17) * 9 + Math.cos(tx * 0.41) * 7;
+      g.lineTo(tx + 4, 466 - h1);
+      g.lineTo(tx + 8, 466 - h1 * 0.45);
+      g.lineTo(tx + 11, 468);
+    }
+    g.lineTo(490, 515);
+    g.lineTo(18, 515);
+    g.closePath();
+    g.fill();
+
+    // 4. Natural Glacial-Slate Yellowstone River with stony banks
     g.save();
     g.beginPath();
     g.moveTo(254, 425);
     g.bezierCurveTo(180, 470, 340, 520, 254, 600);
     g.bezierCurveTo(195, 650, 280, 700, 254, 755);
-    g.lineWidth = 54;
-    g.strokeStyle = "rgba(255, 224, 140, 0.35)"; // sandy riverbank glow
+    g.lineWidth = 52;
+    g.strokeStyle = "rgba(110, 98, 82, 0.42)"; // Natural river cobble bank
     g.stroke();
     g.lineWidth = 40;
     const riverGrad = g.createLinearGradient(180, 420, 320, 740);
-    riverGrad.addColorStop(0, "#1ee3ff");
-    riverGrad.addColorStop(0.5, "#0ea5e9");
-    riverGrad.addColorStop(1, "#0369a1");
+    riverGrad.addColorStop(0, "#245d75");
+    riverGrad.addColorStop(0.5, "#1b4a61");
+    riverGrad.addColorStop(1, "#103042");
     g.strokeStyle = riverGrad;
     g.stroke();
-    // White-water river shimmer streaks
-    g.lineWidth = 3;
-    g.strokeStyle = "rgba(255,255,255,0.45)";
-    g.setLineDash([14, 18]);
+    // Subtle natural water current sheen
+    g.lineWidth = 2;
+    g.strokeStyle = "rgba(195, 228, 240, 0.28)";
+    g.setLineDash([18, 22]);
     g.stroke();
     g.restore();
 
-    // 5. Lush Autumn Golden Aspen & Pine Tree Clusters along left/right ridges
-    const drawTree = (x, y, s, color) => {
-      g.save();
-      g.translate(x, y);
-      g.scale(s, s);
-      g.fillStyle = color;
-      for (let i = 0; i < 3; i++) {
-        g.beginPath();
-        g.moveTo(0, -34 + i * 10);
-        g.lineTo(-14 - i * 4, -14 + i * 11);
-        g.lineTo(14 + i * 4, -14 + i * 11);
-        g.closePath();
-        g.fill();
-      }
-      g.restore();
-    };
-    drawTree(45, 535, 1.1, "#134e2a");
-    drawTree(74, 520, 0.9, "#e69d1e"); // golden Montana aspen
-    drawTree(462, 535, 1.1, "#134e2a");
-    drawTree(434, 520, 0.9, "#e69d1e");
-
-    // 6. Bold Illustrated Center Playfield Crest: "MONTANA BIG SKY HUNT"
+    // 5. Brushed-Gunmetal & Weathered-Brass Center Plaque: "MONTANA • BIG SKY HUNT"
     g.save();
     g.translate(254, 530);
-    // Shield / Montana State Badge
-    const badgeGrad = g.createLinearGradient(-95, -55, 95, 55);
-    badgeGrad.addColorStop(0, "#1c3d70");
-    badgeGrad.addColorStop(0.5, "#0d1f3d");
-    badgeGrad.addColorStop(1, "#3b170e");
+    const badgeGrad = g.createLinearGradient(-95, -48, 95, 48);
+    badgeGrad.addColorStop(0, "#232a33");
+    badgeGrad.addColorStop(0.5, "#141920");
+    badgeGrad.addColorStop(1, "#241b16");
     g.fillStyle = badgeGrad;
-    g.strokeStyle = "#ffd15c";
-    g.lineWidth = 3.5;
+    g.strokeStyle = "#c8a055";
+    g.lineWidth = 2.5;
     g.beginPath();
-    g.moveTo(-88, -44);
-    g.lineTo(90, -40);
-    g.lineTo(86, 42);
-    g.lineTo(-34, 40);
-    g.lineTo(-56, 48);
-    g.lineTo(-82, 26);
-    g.lineTo(-94, -4);
+    g.moveTo(-86, -42);
+    g.lineTo(88, -38);
+    g.lineTo(84, 40);
+    g.lineTo(-34, 38);
+    g.lineTo(-56, 46);
+    g.lineTo(-80, 24);
+    g.lineTo(-92, -4);
     g.closePath();
     g.fill();
     g.stroke();
 
-    // Inner bright title art
-    g.fillStyle = "#2ae8ff";
-    g.font = "900 10px 'Trebuchet MS', sans-serif";
+    // Inner engraved bevel line
+    g.strokeStyle = "rgba(218, 182, 108, 0.35)";
+    g.lineWidth = 1;
+    g.stroke();
+
+    g.fillStyle = "#9fb3c4";
+    g.font = "700 9px Georgia, serif";
     g.textAlign = "center";
-    g.fillText("★ TREASURE STATE ★", 2, -23);
-    g.fillStyle = "#ffe58a";
-    g.font = "900 22px Impact, 'Arial Black', sans-serif";
-    g.fillText("MONTANA", 2, 2);
-    g.fillStyle = "#ff6b1a";
-    g.font = "900 12px 'Trebuchet MS', sans-serif";
-    g.fillText("BIG SKY HUNT", 2, 20);
+    g.fillText("EST. 1978  •  TREASURE STATE", 2, -22);
+    g.fillStyle = "#e6cfa0";
+    g.font = "900 21px Georgia, 'Times New Roman', serif";
+    g.fillText("MONTANA", 2, 3);
+    g.fillStyle = "#c98344";
+    g.font = "700 10.5px 'Trebuchet MS', sans-serif";
+    g.fillText("BIG SKY HUNT & FISH", 2, 21);
     g.restore();
 
-    // 7. Illustrated Full-Color Wildlife Portrait Medallions on the Playfield!
+    // 6. Sculpted Antique-Brass Wildlife Relief Medallions (Non-Cartoon!)
     drawDeerPortrait(g, 134, 466);
     drawElkPortrait(g, 376, 466);
 
-    // 8. Stern-Style Bold Red & Gold Lower Apron
+    // 7. Brushed Crimson-Enamel & Antique-Brass Lower Apron
     g.save();
-    const apronGrad = g.createLinearGradient(0, 740, 0, H);
-    apronGrad.addColorStop(0, "#d92b1c");
-    apronGrad.addColorStop(0.5, "#9c160e");
-    apronGrad.addColorStop(1, "#4a0905");
-    // Left apron wing (matches outer drain wall cleanly)
+    const apronGrad = g.createLinearGradient(0, 700, 0, H);
+    apronGrad.addColorStop(0, "#5e1914");
+    apronGrad.addColorStop(0.5, "#3d100d");
+    apronGrad.addColorStop(1, "#1e0807");
     g.fillStyle = apronGrad;
     g.beginPath();
     g.moveTo(0, 680);
@@ -480,11 +469,10 @@
     g.lineTo(0, H);
     g.closePath();
     g.fill();
-    g.strokeStyle = "#ffd15c";
-    g.lineWidth = 3;
+    g.strokeStyle = "#c8a055";
+    g.lineWidth = 2.5;
     g.stroke();
 
-    // Right apron wing
     g.beginPath();
     g.moveTo(490, 680);
     g.lineTo(352, 796);
@@ -494,32 +482,31 @@
     g.fill();
     g.stroke();
 
-    // Apron graphic decals
-    g.fillStyle = "#ffe8a3";
-    g.font = "900 11px Impact, sans-serif";
+    g.fillStyle = "#e0c896";
+    g.font = "700 10.5px Georgia, serif";
     g.textAlign = "left";
     g.fillText("BIG SKY", 14, 795);
-    g.fillStyle = "#2ae8ff";
-    g.font = "bold 9px 'Trebuchet MS', sans-serif";
-    g.fillText("BOZEMAN, MT", 14, 810);
+    g.fillStyle = "#8ea3b5";
+    g.font = "700 8.5px 'Trebuchet MS', sans-serif";
+    g.fillText("BOZEMAN, MT", 14, 809);
 
-    g.fillStyle = "#ffe8a3";
-    g.font = "900 11px Impact, sans-serif";
+    g.fillStyle = "#e0c896";
+    g.font = "700 10.5px Georgia, serif";
     g.textAlign = "right";
-    g.fillText("DELUXE", 476, 795);
-    g.fillStyle = "#ffae2b";
-    g.font = "bold 9px 'Trebuchet MS', sans-serif";
-    g.fillText("360° LOOP", 476, 810);
+    g.fillText("COLLECTOR", 476, 795);
+    g.fillStyle = "#c98344";
+    g.font = "700 8.5px 'Trebuchet MS', sans-serif";
+    g.fillText("360° LOOP", 476, 809);
     g.restore();
 
-    // 9. Shooter Lane metallic track
+    // 8. Shooter Lane brushed-steel track
     const laneGrad = g.createLinearGradient(490, 0, 524, 0);
-    laneGrad.addColorStop(0, "#121a28");
-    laneGrad.addColorStop(0.5, "#23314a");
-    laneGrad.addColorStop(1, "#101622");
+    laneGrad.addColorStop(0, "#10161e");
+    laneGrad.addColorStop(0.5, "#1e2733");
+    laneGrad.addColorStop(1, "#0d1218");
     g.fillStyle = laneGrad;
     g.fillRect(490, 178, 34, 652);
-    g.strokeStyle = "#5c759e";
+    g.strokeStyle = "rgba(180, 195, 210, 0.25)";
     g.lineWidth = 1;
     for (let y = 230; y < 770; y += 32) {
       g.beginPath();
@@ -529,124 +516,145 @@
     }
   }
 
-  // Full-color illustrated Whitetail Buck Medallion
+  // Sculpted Antique-Brass Whitetail Buck Relief Medallion
   function drawDeerPortrait(g, x, y) {
     g.save();
     g.translate(x, y);
-    // Medallion circle
-    const grad = g.createRadialGradient(-6, -6, 4, 0, 0, 32);
-    grad.addColorStop(0, "#47a84a");
-    grad.addColorStop(1, "#113d1c");
+    const grad = g.createRadialGradient(-8, -8, 4, 0, 0, 32);
+    grad.addColorStop(0, "#24382c");
+    grad.addColorStop(1, "#0d1712");
     g.fillStyle = grad;
     g.beginPath();
-    g.arc(0, 0, 32, 0, Math.PI * 2);
+    g.arc(0, 0, 31, 0, Math.PI * 2);
     g.fill();
-    g.lineWidth = 3;
-    g.strokeStyle = "#ffd15c";
+    g.lineWidth = 2.5;
+    g.strokeStyle = "#c8a055";
+    g.stroke();
+    g.beginPath();
+    g.arc(0, 0, 27, 0, Math.PI * 2);
+    g.lineWidth = 0.8;
+    g.strokeStyle = "rgba(215, 180, 110, 0.45)";
     g.stroke();
 
-    // Antlers (bright ivory)
-    g.strokeStyle = "#fff1c7";
-    g.lineWidth = 3;
+    // Realistic bronze-gold Whitetail Buck silhouette & multi-point rack
+    g.strokeStyle = "#e3c98d";
+    g.lineWidth = 2.2;
     g.lineCap = "round";
     g.beginPath();
-    g.moveTo(-6, -8); g.quadraticCurveTo(-20, -18, -14, -27);
-    g.moveTo(-14, -18); g.lineTo(-9, -25);
-    g.moveTo(6, -8); g.quadraticCurveTo(20, -18, 14, -27);
-    g.moveTo(14, -18); g.lineTo(9, -25);
+    // Left beam & tines
+    g.moveTo(-4, -8); g.bezierCurveTo(-18, -11, -22, -20, -13, -25);
+    g.moveTo(-11, -13); g.lineTo(-10, -22);
+    g.moveTo(-16, -17); g.lineTo(-15, -24);
+    // Right beam & tines
+    g.moveTo(4, -8); g.bezierCurveTo(18, -11, 22, -20, 13, -25);
+    g.moveTo(11, -13); g.lineTo(10, -22);
+    g.moveTo(16, -17); g.lineTo(15, -24);
     g.stroke();
 
-    // Ears
-    g.fillStyle = "#c9833a";
-    g.beginPath(); g.ellipse(-14, -6, 6, 3, -0.4, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(14, -6, 6, 3, 0.4, 0, Math.PI * 2); g.fill();
-
-    // Deer face
-    g.fillStyle = "#d98f43";
+    // Sculpted bronze neck & head silhouette
+    const bronze = g.createLinearGradient(-12, -10, 12, 18);
+    bronze.addColorStop(0, "#d9b778");
+    bronze.addColorStop(0.55, "#9c753d");
+    bronze.addColorStop(1, "#5c401c");
+    g.fillStyle = bronze;
     g.beginPath();
-    g.ellipse(0, 3, 12, 15, 0, 0, Math.PI * 2);
+    g.moveTo(-11, 18);
+    g.quadraticCurveTo(-9, 6, -7, -2);
+    g.lineTo(-13, -6); g.lineTo(-6, -8); // left ear
+    g.quadraticCurveTo(0, -11, 6, -8);
+    g.lineTo(13, -6); g.lineTo(7, -2);   // right ear
+    g.quadraticCurveTo(9, 6, 11, 18);
+    g.closePath();
     g.fill();
-    // White throat & muzzle
-    g.fillStyle = "#fff4dc";
+    // Angular muzzle highlight
+    g.fillStyle = "#e8d2a2";
     g.beginPath();
-    g.ellipse(0, 10, 7, 6, 0, 0, Math.PI * 2);
+    g.moveTo(-4, 0); g.lineTo(4, 0); g.lineTo(3, 10); g.lineTo(0, 13); g.lineTo(-3, 10);
+    g.closePath();
     g.fill();
-    // Eyes & black nose
-    g.fillStyle = "#140b05";
-    g.beginPath(); g.arc(-5, -1, 2.1, 0, Math.PI * 2); g.arc(5, -1, 2.1, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(0, 9, 4, 2.6, 0, 0, Math.PI * 2); g.fill();
 
-    // Label banner
-    g.fillStyle = "#0e1a24";
-    g.fillRect(-26, 20, 52, 12);
-    g.strokeStyle = "#ffd15c";
-    g.lineWidth = 1.5;
-    g.strokeRect(-26, 20, 52, 12);
-    g.fillStyle = "#ffe89e";
-    g.font = "900 8px 'Trebuchet MS', sans-serif";
+    // Engraved plate
+    g.fillStyle = "#10151b";
+    g.fillRect(-26, 18, 52, 12);
+    g.strokeStyle = "#c8a055";
+    g.lineWidth = 1.2;
+    g.strokeRect(-26, 18, 52, 12);
+    g.fillStyle = "#e6cfa0";
+    g.font = "700 7.5px Georgia, serif";
     g.textAlign = "center";
-    g.fillText("WHITETAIL", 0, 29);
+    g.fillText("WHITETAIL", 0, 26.5);
     g.restore();
   }
 
-  // Full-color illustrated 6x6 Bull Elk Medallion
+  // Sculpted Antique-Brass 6x6 Bull Elk Relief Medallion
   function drawElkPortrait(g, x, y) {
     g.save();
     g.translate(x, y);
-    const grad = g.createRadialGradient(-6, -6, 4, 0, 0, 32);
-    grad.addColorStop(0, "#f59e0b");
-    grad.addColorStop(1, "#7c2d12");
+    const grad = g.createRadialGradient(-8, -8, 4, 0, 0, 32);
+    grad.addColorStop(0, "#3b281c");
+    grad.addColorStop(1, "#140e0a");
     g.fillStyle = grad;
     g.beginPath();
-    g.arc(0, 0, 32, 0, Math.PI * 2);
+    g.arc(0, 0, 31, 0, Math.PI * 2);
     g.fill();
-    g.lineWidth = 3;
-    g.strokeStyle = "#ffd15c";
+    g.lineWidth = 2.5;
+    g.strokeStyle = "#c8a055";
+    g.stroke();
+    g.beginPath();
+    g.arc(0, 0, 27, 0, Math.PI * 2);
+    g.lineWidth = 0.8;
+    g.strokeStyle = "rgba(215, 180, 110, 0.45)";
     g.stroke();
 
-    // Giant 6x6 swept antlers
-    g.strokeStyle = "#fff5d6";
-    g.lineWidth = 2.8;
+    // Sweeping 6x6 Bull Elk ivory-bronze rack
+    g.strokeStyle = "#e6cfa0";
+    g.lineWidth = 2.1;
     g.lineCap = "round";
     g.beginPath();
-    g.moveTo(-5, -8); g.quadraticCurveTo(-24, -14, -22, -28);
-    g.moveTo(-14, -14); g.lineTo(-14, -24);
-    g.moveTo(-20, -20); g.lineTo(-15, -28);
-    g.moveTo(5, -8); g.quadraticCurveTo(24, -14, 22, -28);
-    g.moveTo(14, -14); g.lineTo(14, -24);
-    g.moveTo(20, -20); g.lineTo(15, -28);
+    g.moveTo(-3, -8); g.bezierCurveTo(-16, -12, -25, -18, -21, -26);
+    g.moveTo(-10, -12); g.lineTo(-9, -21);
+    g.moveTo(-16, -15); g.lineTo(-14, -24);
+    g.moveTo(-21, -19); g.lineTo(-17, -26);
+    g.moveTo(3, -8); g.bezierCurveTo(16, -12, 25, -18, 21, -26);
+    g.moveTo(10, -12); g.lineTo(9, -21);
+    g.moveTo(16, -15); g.lineTo(14, -24);
+    g.moveTo(21, -19); g.lineTo(17, -26);
     g.stroke();
 
-    // Dark shaggy elk mane
-    g.fillStyle = "#4a2511";
+    // Sculpted shaggy elk bust silhouette
+    const bronze = g.createLinearGradient(-14, -10, 14, 18);
+    bronze.addColorStop(0, "#d4b072");
+    bronze.addColorStop(0.55, "#875f30");
+    bronze.addColorStop(1, "#452d14");
+    g.fillStyle = bronze;
     g.beginPath();
-    g.ellipse(0, 12, 16, 12, 0, 0, Math.PI * 2);
+    g.moveTo(-15, 18);
+    g.quadraticCurveTo(-14, 4, -7, -2);
+    g.lineTo(-12, -5); g.lineTo(-6, -8);
+    g.quadraticCurveTo(0, -10, 6, -8);
+    g.lineTo(12, -5); g.lineTo(7, -2);
+    g.quadraticCurveTo(14, 4, 15, 18);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "#e3c998";
+    g.beginPath();
+    g.moveTo(-3.5, -1); g.lineTo(3.5, -1); g.lineTo(2.5, 9); g.lineTo(0, 12); g.lineTo(-2.5, 9);
+    g.closePath();
     g.fill();
 
-    // Tan elk face
-    g.fillStyle = "#c88d55";
-    g.beginPath();
-    g.ellipse(0, 2, 11, 14, 0, 0, Math.PI * 2);
-    g.fill();
-
-    // Eyes & nose
-    g.fillStyle = "#140b05";
-    g.beginPath(); g.arc(-4.5, -1, 2, 0, Math.PI * 2); g.arc(4.5, -1, 2, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(0, 9, 4.5, 2.8, 0, 0, Math.PI * 2); g.fill();
-
-    g.fillStyle = "#0e1a24";
-    g.fillRect(-26, 20, 52, 12);
-    g.strokeStyle = "#ffd15c";
-    g.lineWidth = 1.5;
-    g.strokeRect(-26, 20, 52, 12);
-    g.fillStyle = "#ffe89e";
-    g.font = "900 8px 'Trebuchet MS', sans-serif";
+    g.fillStyle = "#10151b";
+    g.fillRect(-26, 18, 52, 12);
+    g.strokeStyle = "#c8a055";
+    g.lineWidth = 1.2;
+    g.strokeRect(-26, 18, 52, 12);
+    g.fillStyle = "#e6cfa0";
+    g.font = "700 7.5px Georgia, serif";
     g.textAlign = "center";
-    g.fillText("BULL ELK", 0, 29);
+    g.fillText("BULL ELK", 0, 26.5);
     g.restore();
   }
 
-  // Draw the Giant Centerpiece 3D Grizzly Bear Bash Toy!
+  // Sculpted Cast-Bronze & Brushed-Steel Grizzly Boss Bash Toy (Realistic, Non-Cartoon!)
   function drawGrizzlyBoss() {
     const b = grizzlyBoss;
     const hitShake = b.shake > 0 ? (Math.random() - 0.5) * 7 : 0;
@@ -656,121 +664,124 @@
     ctx.save();
     ctx.translate(b.x + hitShake, b.y);
 
-    // 5-segment Glowing Boss Health/Bash Ring around the Grizzly
+    // 5-segment recessed LED Boss Hit Ring
     const segs = 5;
     for (let i = 0; i < segs; i++) {
       const a0 = -Math.PI * 0.85 + (i * Math.PI * 1.7) / segs;
       const a1 = a0 + (Math.PI * 1.7) / segs - 0.08;
       ctx.beginPath();
       ctx.arc(0, 0, b.r + 7, a0, a1);
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 5;
       ctx.lineCap = "round";
       if (i < puzzles.bearHits) {
-        ctx.strokeStyle = defeated ? "#3df57a" : "#ff3b30";
-        ctx.shadowColor = defeated ? "#3df57a" : "#ff3b30";
-        ctx.shadowBlur = 10;
+        ctx.strokeStyle = defeated ? "#3df57a" : "#e03e2d";
+        ctx.shadowColor = defeated ? "#3df57a" : "#e03e2d";
+        ctx.shadowBlur = 9;
       } else {
-        ctx.strokeStyle = "rgba(255, 220, 140, 0.25)";
+        ctx.strokeStyle = "rgba(200, 175, 130, 0.22)";
         ctx.shadowBlur = 0;
       }
       ctx.stroke();
     }
     ctx.shadowBlur = 0;
 
-    // Shadow under toy
-    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    // Deep cast shadow
+    ctx.fillStyle = "rgba(0,0,0,0.62)";
     ctx.beginPath();
-    ctx.arc(4, 7, b.r, 0, Math.PI * 2);
+    ctx.arc(3, 6, b.r, 0, Math.PI * 2);
     ctx.fill();
 
-    // Base armored shield
-    const shieldGrad = ctx.createRadialGradient(-10, -12, 6, 0, 0, b.r);
-    shieldGrad.addColorStop(0, lit ? "#ff944d" : "#8a4b1f");
-    shieldGrad.addColorStop(0.65, lit ? "#d9381e" : "#542a10");
-    shieldGrad.addColorStop(1, "#261206");
+    // Brushed gunmetal & aged bronze medallion base
+    const shieldGrad = ctx.createRadialGradient(-12, -14, 6, 0, 0, b.r);
+    shieldGrad.addColorStop(0, lit ? "#8c3b24" : "#3b2c22");
+    shieldGrad.addColorStop(0.7, lit ? "#541a10" : "#1f1814");
+    shieldGrad.addColorStop(1, "#0d0a09");
     ctx.fillStyle = shieldGrad;
     ctx.beginPath();
     ctx.arc(0, 0, b.r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = lit ? "#fff5b8" : "#f5b942";
-    ctx.stroke();
-
-    // Round Bear Ears
-    ctx.fillStyle = "#5c2e12";
-    ctx.strokeStyle = "#2b1306";
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(-26, -24, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(26, -24, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#a35e30";
-    ctx.beginPath(); ctx.arc(-26, -24, 5.5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(26, -24, 5.5, 0, Math.PI * 2); ctx.fill();
-
-    // Grizzly Head Fur
-    const furGrad = gRadial(ctx, -6, -10, 4, 0, 0, 34, "#a8622e", "#4d250d");
-    ctx.fillStyle = furGrad;
-    ctx.beginPath();
-    ctx.arc(0, -2, 33, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Tan Snout
-    ctx.fillStyle = "#e0b07b";
-    ctx.beginPath();
-    ctx.ellipse(0, 9, 17, 13, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Roaring Mouth + Sharp Fangs
-    ctx.fillStyle = "#59090d";
-    ctx.beginPath();
-    ctx.ellipse(0, 14, 11, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.moveTo(-7, 9); ctx.lineTo(-4.5, 16); ctx.lineTo(-2, 9);
-    ctx.moveTo(7, 9); ctx.lineTo(4.5, 16); ctx.lineTo(2, 9);
-    ctx.fill();
-
-    // Black Nose
-    ctx.fillStyle = "#120905";
-    ctx.beginPath();
-    ctx.ellipse(0, 4, 7.5, 4.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.35)";
-    ctx.beginPath();
-    ctx.ellipse(-2, 2.5, 2.5, 1.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Glowing Fierce Eyes (flare bright neon red when hit!)
-    const eyeColor = lit ? "#ff2a2a" : (defeated ? "#3df57a" : "#ffae2b");
-    ctx.fillStyle = eyeColor;
-    ctx.shadowColor = eyeColor;
-    ctx.shadowBlur = lit ? 16 : 8;
-    ctx.beginPath();
-    ctx.arc(-12, -8, 4.2, 0, Math.PI * 2);
-    ctx.arc(12, -8, 4.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-
-    // Angry Eyebrows
-    ctx.strokeStyle = "#210e04";
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-19, -15); ctx.lineTo(-7, -11);
-    ctx.moveTo(19, -15); ctx.lineTo(7, -11);
+    ctx.strokeStyle = lit ? "#ffe0a3" : "#c8a055";
     ctx.stroke();
 
-    // Bottom Collar Plate ("GRIZZLY BOSS")
-    ctx.fillStyle = "#b81d13";
-    ctx.strokeStyle = "#ffd15c";
+    // Inner engraved bevel ring
+    ctx.beginPath();
+    ctx.arc(0, 0, b.r - 5, 0, Math.PI * 2);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(210, 175, 110, 0.35)";
+    ctx.stroke();
+
+    // Sculpted Angular Grizzly Head Relief (cast bronze silhouette, not cartoon!)
+    const bronzeHead = ctx.createLinearGradient(-22, -26, 22, 22);
+    bronzeHead.addColorStop(0, lit ? "#f5c282" : "#cfa86e");
+    bronzeHead.addColorStop(0.5, lit ? "#b8612c" : "#805832");
+    bronzeHead.addColorStop(1, "#3b2412");
+    ctx.fillStyle = bronzeHead;
+    ctx.beginPath();
+    // Broad realistic grizzly cranium, small tufted ears, angular cheekbones & heavy ruff
+    ctx.moveTo(0, -28);
+    ctx.lineTo(13, -27);
+    ctx.lineTo(20, -31); ctx.lineTo(26, -24); ctx.lineTo(23, -17); // right ear
+    ctx.lineTo(31, -4); ctx.lineTo(27, 10); ctx.lineTo(17, 18);
+    ctx.lineTo(9, 23); ctx.lineTo(-9, 23);
+    ctx.lineTo(-17, 18); ctx.lineTo(-27, 10); ctx.lineTo(-31, -4);
+    ctx.lineTo(-23, -17); ctx.lineTo(-26, -24); ctx.lineTo(-20, -31); ctx.lineTo(-13, -27); // left ear
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#241409";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Chiseled brow shadow & bridge of snout
+    ctx.fillStyle = "rgba(22, 12, 6, 0.55)";
+    ctx.beginPath();
+    ctx.moveTo(-20, -13); ctx.lineTo(-6, -8); ctx.lineTo(0, -11);
+    ctx.lineTo(6, -8); ctx.lineTo(20, -13);
+    ctx.lineTo(16, -4); ctx.lineTo(0, -6); ctx.lineTo(-16, -4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sculpted bronze snout ridge
+    ctx.fillStyle = lit ? "#f2cfa0" : "#bfa070";
+    ctx.beginPath();
+    ctx.moveTo(-6, -6); ctx.lineTo(6, -6);
+    ctx.lineTo(11, 8); ctx.lineTo(6, 16); ctx.lineTo(-6, 16); ctx.lineTo(-11, 8);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dark sculpted nose & snarling jaw cleft
+    ctx.fillStyle = "#170e09";
+    ctx.beginPath();
+    ctx.moveTo(-7, 2); ctx.lineTo(7, 2); ctx.lineTo(4, 8); ctx.lineTo(0, 10); ctx.lineTo(-4, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#170e09";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(-34, 24, 68, 15, 5);
+    ctx.moveTo(0, 10); ctx.lineTo(0, 14);
+    ctx.moveTo(-9, 15); ctx.quadraticCurveTo(0, 12, 9, 15);
+    ctx.stroke();
+
+    // Deep-set fierce amber/crimson slits (understated, realistic!)
+    const eyeColor = lit ? "#ff453a" : (defeated ? "#3df57a" : "#e8a84a");
+    ctx.fillStyle = eyeColor;
+    ctx.beginPath();
+    ctx.moveTo(-15, -9); ctx.lineTo(-8, -7); ctx.lineTo(-12, -5.5); ctx.closePath();
+    ctx.moveTo(15, -9); ctx.lineTo(8, -7); ctx.lineTo(12, -5.5); ctx.closePath();
+    ctx.fill();
+
+    // Engraved dark-steel nameplate
+    ctx.fillStyle = "#14100e";
+    ctx.strokeStyle = "#c8a055";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-34, 24, 68, 15, 4);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#fff4c2";
-    ctx.font = "900 8.5px 'Trebuchet MS', sans-serif";
+    ctx.fillStyle = "#e8d2a2";
+    ctx.font = "700 8px Georgia, serif";
     ctx.textAlign = "center";
-    ctx.fillText(defeated ? "GRIZZLY BEATEN" : `GRIZZLY ${puzzles.bearHits}/5`, 0, 34.5);
+    ctx.fillText(defeated ? "GRIZZLY DOWN" : `GRIZZLY ${puzzles.bearHits}/5`, 0, 34);
 
     ctx.restore();
   }
@@ -1826,28 +1837,28 @@
         ctx.stroke();
       }
 
-      // Classic red-and-white fishing bobber (dunks fast when FISH ON!)
+      // Natural weathered-cork & crimson fly float (dunks fast when FISH ON!)
       const bobSpeed = puzzles.fishStep === 2 ? 0.45 : 0.1;
       const bobAmp = puzzles.fishStep === 2 ? 4.5 : 2;
       const by = fy - 2 + Math.sin(frameCount * bobSpeed) * bobAmp;
       ctx.beginPath();
-      ctx.arc(fx - 12, by, 7, Math.PI, 0);
-      ctx.fillStyle = "#ff3b30";
+      ctx.ellipse(fx - 13, by, 5.5, 6.5, 0, Math.PI, 0);
+      ctx.fillStyle = "#a83226";
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(fx - 12, by, 7, 0, Math.PI);
-      ctx.fillStyle = "#ffffff";
+      ctx.ellipse(fx - 13, by, 5.5, 6.5, 0, 0, Math.PI);
+      ctx.fillStyle = "#d6c39c";
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(fx - 12, by, 7, 0, Math.PI * 2);
-      ctx.strokeStyle = "#111b2b";
-      ctx.lineWidth = 1.4;
+      ctx.ellipse(fx - 13, by, 5.5, 6.5, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = "#1c1915";
+      ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // Animated Montana Cutthroat Trout (swims calmly, leaps out of the river when hooked/caught!)
-      let tx = fx + 10 + Math.sin(frameCount * 0.06) * 6;
-      let ty = fy + Math.cos(frameCount * 0.08) * 3;
-      let trot = Math.sin(frameCount * 0.08) * 0.18;
+      // Realistic Natural-Shaded Montana Cutthroat Trout
+      let tx = fx + 10 + Math.sin(frameCount * 0.06) * 5;
+      let ty = fy + Math.cos(frameCount * 0.08) * 2.5;
+      let trot = Math.sin(frameCount * 0.08) * 0.15;
       if (fishingSpot.jumpTimer > 0) {
         const jp = 1 - fishingSpot.jumpTimer / 58;
         tx = fx - 14 + jp * 36;
@@ -1857,58 +1868,68 @@
       ctx.save();
       ctx.translate(tx, ty);
       ctx.rotate(trot);
-      // Tail fin
+      // Forked natural tail fin
       ctx.beginPath();
       ctx.moveTo(-12, 0);
-      ctx.lineTo(-19, -6);
-      ctx.lineTo(-19, 6);
+      ctx.lineTo(-20, -6.5);
+      ctx.lineTo(-17, 0);
+      ctx.lineTo(-20, 6.5);
       ctx.closePath();
-      ctx.fillStyle = "#6e9e4a";
+      ctx.fillStyle = "#4d5e3a";
       ctx.fill();
-      // Trout body (olive-gold back, silver belly)
+      // Dorsal fin
       ctx.beginPath();
-      ctx.ellipse(0, 0, 14, 6.2, 0, 0, Math.PI * 2);
+      ctx.moveTo(-3, -5); ctx.lineTo(-8, -9); ctx.lineTo(2, -5.5); ctx.closePath();
+      ctx.fillStyle = "#3f4f32";
+      ctx.fill();
+      // Sleek tapered trout body (olive-bronze dorsal, muted silver-gold flank)
+      ctx.beginPath();
+      ctx.moveTo(15, 0);
+      ctx.quadraticCurveTo(6, -6.5, -13, -1.5);
+      ctx.lineTo(-13, 1.5);
+      ctx.quadraticCurveTo(6, 6.5, 15, 0);
+      ctx.closePath();
       const tGrad = ctx.createLinearGradient(0, -6, 0, 6);
-      tGrad.addColorStop(0, "#4c7d3b");
-      tGrad.addColorStop(0.55, "#b7d979");
-      tGrad.addColorStop(1, "#e8f6ff");
+      tGrad.addColorStop(0, "#35472a");
+      tGrad.addColorStop(0.45, "#7e8f61");
+      tGrad.addColorStop(0.8, "#c2ccd1");
+      tGrad.addColorStop(1, "#dce3e6");
       ctx.fillStyle = tGrad;
       ctx.fill();
-      ctx.strokeStyle = "#1a331d";
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "#1c2618";
+      ctx.lineWidth = 1;
       ctx.stroke();
-      // Signature Montana Cutthroat red throat slash!
+      // Subtle crimson cutthroat jaw slash
       ctx.beginPath();
-      ctx.moveTo(4, 3);
-      ctx.lineTo(9, 4.2);
-      ctx.strokeStyle = "#ff3b30";
-      ctx.lineWidth = 2.2;
+      ctx.moveTo(5, 2.8);
+      ctx.lineTo(10, 3.6);
+      ctx.strokeStyle = "#b82e24";
+      ctx.lineWidth = 1.8;
       ctx.stroke();
-      // Spots & eye
-      ctx.fillStyle = "#1a2618";
-      ctx.beginPath(); ctx.arc(-4, -1.5, 1.1, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(-8, 0.5, 1.0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(1, -2.0, 1.0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath(); ctx.arc(8.5, -1.2, 1.9, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#080c12";
-      ctx.beginPath(); ctx.arc(9, -1.2, 1.0, 0, Math.PI * 2); ctx.fill();
+      // Fine natural speckles & dark eye
+      ctx.fillStyle = "rgba(20, 26, 18, 0.75)";
+      ctx.beginPath(); ctx.arc(-4, -1.8, 0.9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-8, -0.4, 0.85, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-1, -2.1, 0.85, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-6, 1.0, 0.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#101417";
+      ctx.beginPath(); ctx.arc(10, -1, 1.3, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
 
-      // Glowing status tag under the fishing hole
+      // Engraved brass/slate fishing tag
       const tagText = puzzles.fishStep === 2 ? "FISH ON!" : (puzzles.fishStep === 1 ? "REEL 1/3" : "CAST HERE");
-      ctx.fillStyle = "rgba(5, 18, 30, 0.85)";
-      ctx.strokeStyle = puzzles.fishStep === 2 ? "#ffe45e" : "#2ae8ff";
-      ctx.lineWidth = 1.4;
+      ctx.fillStyle = "rgba(12, 18, 24, 0.88)";
+      ctx.strokeStyle = puzzles.fishStep === 2 ? "#e8b44c" : "#8ab4c9";
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.roundRect(fx - 31, fy + 16, 62, 14, 7);
+      ctx.roundRect(fx - 31, fy + 16, 62, 14, 4);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = puzzles.fishStep === 2 ? "#ffe45e" : "#9af4ff";
-      ctx.font = "900 8.5px 'Courier New', monospace";
+      ctx.fillStyle = puzzles.fishStep === 2 ? "#f5d07a" : "#c7dfe8";
+      ctx.font = "700 8px Georgia, serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(tagText, fx, fy + 23);
+      ctx.fillText(tagText, fx, fy + 23.5);
 
       ctx.restore();
     }

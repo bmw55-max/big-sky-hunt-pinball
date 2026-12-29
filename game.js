@@ -71,6 +71,8 @@
   let tiltWarnings = 0;
   let tiltDecayTimer = 0;
   let ballSaveTimer = 0;
+  let ballSaveArmed = true;
+  let autoLaunchTimer = 0;
   let frameCount = 0;
   let strobeTimer = 0;
   let shakeTimer = 0;
@@ -1212,6 +1214,8 @@
     const b = {
       x, y, vx, vy, z: BALL_R,
       inShooter,
+      leftLane: false,
+      gateBounces: 0,
       rampMode: null, // "leftLoop" | "rightSpiral"
       rampT: 0,
       stallFrames: 0,
@@ -1227,6 +1231,7 @@
       cabinLock.holdTimer = 0;
     }
     ball.inShooter = true;
+    ball.leftLane = false;
     ball.rampMode = null;
     ball.rampT = 0;
     ball.x = 506;
@@ -1444,6 +1449,13 @@
 
     // Timers
     if (ballSaveTimer > 0) ballSaveTimer--;
+    if (autoLaunchTimer > 0) {
+      autoLaunchTimer--;
+      if (autoLaunchTimer === 0 && balls.some((ball) => ball.inShooter)) {
+        plungerCharge = 0.6;
+        releasePlunger();
+      }
+    }
     if (strobeTimer > 0) strobeTimer--;
     if (shakeTimer > 0) shakeTimer--;
     if (puzzles.elkComboTimer > 0) puzzles.elkComboTimer--;
@@ -1701,6 +1713,14 @@
         }
       } // end substeps
 
+      if (ball.x < 470) ball.leftLane = true;
+      if (ball.leftLane && ball.x > 476 && ball.y > 140 && ball.y < 205 && ball.vy > 0) {
+        ball.vy = -(Math.abs(ball.vy) * 0.4 + 1.2);
+        ball.vx = -(Math.abs(ball.vx) + 2.6);
+        ball.y = Math.min(ball.y, 160);
+        ball.gateBounces++;
+      }
+
       // --- Sensors & Special Mechanisms (once per frame) ---
 
       // 1. M-O-N-T Top Rollovers
@@ -1838,8 +1858,10 @@
         if (balls.length === 0) {
           if (ballSaveTimer > 0 && !tilted) {
             sound.fanfare();
+            ballSaveTimer = 0;
             spawnBall();
-            setCallout("★ BALL SAVED — SHOOT AGAIN! ★");
+            autoLaunchTimer = 50;
+            setCallout("★ BALL SAVED! ★");
           } else {
             sound.drain();
             tilted = false;
@@ -1847,6 +1869,8 @@
             tiltOverlay.classList.add("hidden");
             multiplier = 1;
             ballNum++;
+            ballSaveArmed = true;
+            autoLaunchTimer = 0;
             if (ballNum > TOTAL_BALLS) {
               gameOver = true;
               const beaten = [puzzles.deerBeaten, puzzles.elkBeaten, puzzles.bearBeaten, puzzles.fishBeaten, puzzles.grandBeaten].filter(Boolean).length;
@@ -2033,7 +2057,7 @@
     const launchBtn = document.getElementById("m-plunger");
     if (launchBtn) {
       const hasShooter = balls.some((b) => b.inShooter) && !gameOver;
-      launchBtn.classList.toggle("hidden-launch", !hasShooter);
+      launchBtn.classList.toggle("hidden-launch", !hasShooter || autoLaunchTimer > 0);
     }
 
     updateCamera();
@@ -2054,7 +2078,10 @@
     // Tuned launch velocity so ball clears top arch cleanly and drops right into center M-O-N-T, PIKE/BASS, & Grizzly!
     sb.vy = -(19.6 + power * 1.9);
     sb.vx = -0.35 - Math.random() * 0.3;
-    ballSaveTimer = 60 * 10;
+    if (ballSaveArmed) {
+      ballSaveTimer = 60 * 10;
+      ballSaveArmed = false;
+    }
     sound.plunger(power);
     plungerCharge = 0;
     setCallout("BALL IN PLAY — AIM FOR SPIRAL RAMP, SPINNERS & CABIN LOCK!");
@@ -2087,6 +2114,9 @@
     while (balls.length > 0) removeBallAt(0);
     plungerCharging = false;
     plungerCharge = 0;
+    ballSaveTimer = 0;
+    ballSaveArmed = true;
+    autoLaunchTimer = 0;
     score = 0;
     ballNum = 1;
     multiplier = 1;
@@ -2244,6 +2274,10 @@
   // =========================================================================
   window.__bigSky = {
     get balls() { return balls; },
+    get ballNum() { return ballNum; },
+    get ballSaveArmed() { return ballSaveArmed; },
+    get ballSaveTimer() { return ballSaveTimer; },
+    get autoLaunchTimer() { return autoLaunchTimer; },
     stepPhysics,
     releasePlunger,
     setCharge(v) { plungerCharge = v; },

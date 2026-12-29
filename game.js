@@ -19,6 +19,7 @@
   const multEl = document.getElementById("mult-display");
   const lockEl = document.getElementById("lock-display");
   const calloutEl = document.getElementById("callout-text");
+  const drainBannerEl = document.getElementById("drain-banner");
   const tiltOverlay = document.getElementById("tilt-overlay");
   const gameoverOverlay = document.getElementById("gameover-overlay");
   const finalScoreEl = document.getElementById("final-score");
@@ -73,6 +74,7 @@
   let ballSaveTimer = 0;
   let ballSaveArmed = true;
   let autoLaunchTimer = 0;
+  let drainBannerTimeout = 0;
   let frameCount = 0;
   let strobeTimer = 0;
   let shakeTimer = 0;
@@ -304,64 +306,80 @@
     antialias: true,
     powerPreference: "high-performance",
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const isPhoneViewport = () => Math.min(window.innerWidth, window.innerHeight) < 600;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isPhoneViewport() ? 1.5 : 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 0.8;
   renderer.outputEncoding = THREE.sRGBEncoding;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x05080f);
-  scene.fog = new THREE.FogExp2(0x05080f, 0.0085);
+  scene.background = new THREE.Color(0x21160e);
 
-  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 220);
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 220);
 
-  // Build procedural HDR-like studio reflection environment via PMREMGenerator
-  // (gives chrome pinballs, wireform ramps, and lacquered playfield realistic reflections!)
-  function createReflectionEnv() {
+  const photoSources = {
+    grizzly: "grizzly.jpg",
+    elk: "elk.jpg",
+    whitetail: "whitetail.jpg",
+    moose: "moose.jpg",
+    cutthroat: "cutthroat.jpg",
+    river: "river.jpg",
+    pike: "pike.jpg",
+    stmary: "stmary.jpg",
+  };
+  const photos = {};
+  const photosReady = Promise.all(Object.entries(photoSources).map(([key, filename]) => new Promise((resolve) => {
+    const image = new Image();
+    photos[key] = image;
+    image.onload = resolve;
+    image.onerror = resolve;
+    image.src = `assets/${filename}`;
+  })));
+
+  const textureLoader = new THREE.TextureLoader();
+  const loadTiledTexture = (filename, repeatX, repeatY, colorMap = false) => {
+    const texture = textureLoader.load(`assets/${filename}`);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(repeatX, repeatY);
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    if (colorMap) texture.encoding = THREE.sRGBEncoding;
+    return texture;
+  };
+
+  textureLoader.load("assets/env_bar.jpg", (texture) => {
+    texture.mapping = THREE.EquirectangularReflectionMapping;
+    texture.encoding = THREE.sRGBEncoding;
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color(0x0c1424);
-    const panelGeo = new THREE.PlaneGeometry(14, 14);
-    const lightPanels = [
-      { pos: [0, 18, 0], rot: [Math.PI / 2, 0, 0], color: 0xfff0d4 },
-      { pos: [-16, 10, 6], rot: [0, Math.PI / 2, 0], color: 0x4cc9ff },
-      { pos: [16, 10, -4], rot: [0, -Math.PI / 2, 0], color: 0xffa040 },
-      { pos: [0, 10, -18], rot: [0, 0, 0], color: 0xff5a36 },
-      { pos: [0, 10, 18], rot: [0, Math.PI, 0], color: 0x5878a8 },
-    ];
-    for (const lp of lightPanels) {
-      const m = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: lp.color }));
-      m.position.set(...lp.pos);
-      m.rotation.set(...lp.rot);
-      envScene.add(m);
-    }
-    const envRT = pmrem.fromScene(envScene, 0.04);
+    pmrem.compileEquirectangularShader();
+    scene.environment = pmrem.fromEquirectangular(texture).texture;
+    texture.dispose();
     pmrem.dispose();
-    return envRT.texture;
-  }
-  scene.environment = createReflectionEnv();
+  });
+  textureLoader.load("assets/env_bar_bg.jpg", (texture) => {
+    texture.mapping = THREE.EquirectangularReflectionMapping;
+    texture.encoding = THREE.sRGBEncoding;
+    scene.background = texture;
+  });
 
-  // Lighting Rig (Overhead Playfield Spots + Cool Alpine Rim + Dynamic Action Lights)
-  const ambientLight = new THREE.HemisphereLight(0x8bb6e8, 0x1b1510, 0.72);
+  // Lighting Rig (Warm Bar Pools + Dynamic Action Lights)
+  const ambientLight = new THREE.HemisphereLight(0xffe4c1, 0x24150c, 0.42);
   scene.add(ambientLight);
 
-  const mainSpot = new THREE.DirectionalLight(0xfff4df, 1.35);
-  mainSpot.position.set(6, 36, 14);
+  const mainSpot = new THREE.SpotLight(0xffe7c7, 1.45, 100, Math.PI / 4.6, 0.68, 1.5);
+  mainSpot.position.set(-5, 34, -24);
+  mainSpot.target.position.set(0, 0, 2);
   mainSpot.castShadow = true;
-  mainSpot.shadow.mapSize.width = 1024;
-  mainSpot.shadow.mapSize.height = 1024;
+  mainSpot.shadow.mapSize.width = isPhoneViewport() ? 1024 : 2048;
+  mainSpot.shadow.mapSize.height = isPhoneViewport() ? 1024 : 2048;
   mainSpot.shadow.camera.near = 10;
-  mainSpot.shadow.camera.far = 70;
-  mainSpot.shadow.camera.left = -16;
-  mainSpot.shadow.camera.right = 16;
-  mainSpot.shadow.camera.top = 22;
-  mainSpot.shadow.camera.bottom = -22;
+  mainSpot.shadow.camera.far = 100;
   mainSpot.shadow.bias = -0.0005;
-  scene.add(mainSpot);
+  scene.add(mainSpot, mainSpot.target);
 
-  const rimLight = new THREE.DirectionalLight(0x52b8ff, 0.55);
+  const rimLight = new THREE.DirectionalLight(0xd9a66d, 0.25);
   rimLight.position.set(-18, 22, -16);
   scene.add(rimLight);
 
@@ -399,248 +417,311 @@
     roughness: 0.32,
   });
   const walnutMat = new THREE.MeshPhysicalMaterial({
-    color: 0x26160e,
-    roughness: 0.28,
+    map: loadTiledTexture("walnut_diff.jpg", 2, 8, true),
+    normalMap: loadTiledTexture("walnut_nor.jpg", 2, 8),
+    roughnessMap: loadTiledTexture("walnut_rough.jpg", 2, 8),
+    color: 0xd7c3a1,
+    roughness: 0.34,
     metalness: 0.08,
     clearcoat: 0.75,
     clearcoatRoughness: 0.18,
+  });
+  const metalMat = new THREE.MeshStandardMaterial({
+    map: loadTiledTexture("metal_diff.jpg", 2, 2, true),
+    normalMap: loadTiledTexture("metal_nor.jpg", 2, 2),
+    roughnessMap: loadTiledTexture("metal_rough.jpg", 2, 2),
+    color: 0xf0e7d7,
+    metalness: 0.96,
+    roughness: 0.3,
   });
   const rubberMat = new THREE.MeshStandardMaterial({
     color: 0xd93025,
     roughness: 0.42,
     metalness: 0.1,
   });
+  const whiteRubberMat = new THREE.MeshStandardMaterial({
+    color: 0xe9e4d6,
+    roughness: 0.68,
+  });
+  const whitePlasticMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf0ece1,
+    roughness: 0.22,
+    clearcoat: 0.95,
+    clearcoatRoughness: 0.08,
+  });
   const ballMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     metalness: 1.0,
     roughness: 0.04,
   });
+  const glowCanvas = document.createElement("canvas");
+  glowCanvas.width = glowCanvas.height = 128;
+  const glowContext = glowCanvas.getContext("2d");
+  const glowGradient = glowContext.createRadialGradient(64, 64, 0, 64, 64, 64);
+  glowGradient.addColorStop(0, "rgba(255,255,255,0.9)");
+  glowGradient.addColorStop(0.25, "rgba(255,255,255,0.42)");
+  glowGradient.addColorStop(1, "rgba(255,255,255,0)");
+  glowContext.fillStyle = glowGradient;
+  glowContext.fillRect(0, 0, 128, 128);
+  const glowTexture = new THREE.CanvasTexture(glowCanvas);
+  const makeGlowSprite = (color, size, opacity = 0.26) => {
+    const material = new THREE.SpriteMaterial({
+      map: glowTexture,
+      color,
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const sprite = new THREE.Sprite(material);
+    sprite.scale.set(size, size, 1);
+    return { sprite, material, baseOpacity: opacity };
+  };
 
-  // =========================================================================
-  // HIGH-RES PROCEDURAL 2048px PLAYFIELD ART TEXTURE (Realistic Montana Look)
-  // =========================================================================
+  function traceRoundedRect(context, x, y, width, height, radius) {
+    const r = Math.min(radius, width / 2, height / 2);
+    context.beginPath();
+    context.moveTo(x + r, y);
+    context.lineTo(x + width - r, y);
+    context.quadraticCurveTo(x + width, y, x + width, y + r);
+    context.lineTo(x + width, y + height - r);
+    context.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+    context.lineTo(x + r, y + height);
+    context.quadraticCurveTo(x, y + height, x, y + height - r);
+    context.lineTo(x, y + r);
+    context.quadraticCurveTo(x, y, x + r, y);
+    context.closePath();
+  }
+
+  function drawCover(context, image, x, y, width, height) {
+    if (!image || !image.complete || !image.naturalWidth) return;
+    const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+    const sourceWidth = width / scale;
+    const sourceHeight = height / scale;
+    const sourceX = (image.naturalWidth - sourceWidth) / 2;
+    const sourceY = (image.naturalHeight - sourceHeight) / 2;
+    context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
+  }
+
+  function drawPhotoInsert(context, image, x, y, width, height, label) {
+    const labelHeight = 13;
+    const frame = 3;
+    const photoY = y - height / 2;
+    const photoHeight = height - labelHeight;
+    const glow = context.createRadialGradient(x, y, 1, x, y, width * 0.86);
+    glow.addColorStop(0, "rgba(238, 199, 126, 0.19)");
+    glow.addColorStop(1, "rgba(238, 199, 126, 0)");
+    context.fillStyle = glow;
+    context.fillRect(x - width, y - height, width * 2, height * 2);
+    context.save();
+    context.shadowColor = "rgba(236, 186, 103, 0.42)";
+    context.shadowBlur = 10;
+    traceRoundedRect(context, x - width / 2, photoY, width, height, 5);
+    context.fillStyle = "#171a17";
+    context.fill();
+    context.restore();
+    context.save();
+    traceRoundedRect(context, x - width / 2 + frame, photoY + frame, width - frame * 2, photoHeight - frame, 3);
+    context.clip();
+    drawCover(context, image, x - width / 2 + frame, photoY + frame, width - frame * 2, photoHeight - frame);
+    const shade = context.createLinearGradient(0, photoY + photoHeight * 0.4, 0, photoY + photoHeight);
+    shade.addColorStop(0, "rgba(8, 11, 12, 0)");
+    shade.addColorStop(1, "rgba(8, 11, 12, 0.34)");
+    context.fillStyle = shade;
+    context.fillRect(x - width / 2, photoY, width, photoHeight);
+    context.restore();
+    context.fillStyle = "#171a17";
+    context.fillRect(x - width / 2 + 1, y - labelHeight, width - 2, labelHeight - 1);
+    context.strokeStyle = "rgba(221, 184, 116, 0.95)";
+    context.lineWidth = 1.35;
+    traceRoundedRect(context, x - width / 2, photoY, width, height, 5);
+    context.stroke();
+    context.fillStyle = "#f5ead2";
+    context.font = "700 7px Georgia, serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(label, x, y - labelHeight / 2);
+    context.textBaseline = "alphabetic";
+  }
+
   function createPlayfieldTexture() {
     const texCanvas = document.createElement("canvas");
-    texCanvas.width = W * 2;
-    texCanvas.height = H * 2;
+    const textureHeight = isPhoneViewport() ? 1536 : 2048;
+    const textureScale = textureHeight / H;
+    texCanvas.width = Math.round(W * textureScale);
+    texCanvas.height = textureHeight;
     const g = texCanvas.getContext("2d");
-    g.scale(2, 2);
+    g.scale(textureScale, textureScale);
 
-    // 1. Deep Alpine Dusk-to-Forest Backdrop
-    const skyGrad = g.createLinearGradient(0, 0, 0, H);
-    skyGrad.addColorStop(0.00, "#09101c");
-    skyGrad.addColorStop(0.18, "#152336");
-    skyGrad.addColorStop(0.31, "#383b4c");
-    skyGrad.addColorStop(0.39, "#7d5338");
-    skyGrad.addColorStop(0.45, "#27352d");
-    skyGrad.addColorStop(0.72, "#13201b");
-    skyGrad.addColorStop(1.00, "#0a0f14");
-    g.fillStyle = skyGrad;
-    g.fillRect(0, 0, W, H);
+    const draw = () => {
+      g.fillStyle = "#121610";
+      g.fillRect(0, 0, W, H);
+      drawCover(g, photos.stmary, 0, 0, W, H * 0.57);
 
-    // Subtle wood/lacquer vignette
-    const vig = g.createRadialGradient(254, 340, 40, 254, 420, 480);
-    vig.addColorStop(0, "rgba(255, 224, 175, 0.09)");
-    vig.addColorStop(1, "rgba(4, 7, 11, 0.46)");
-    g.fillStyle = vig;
-    g.fillRect(0, 0, W, H);
+      const fade = g.createLinearGradient(0, H * 0.32, 0, H * 0.67);
+      fade.addColorStop(0, "rgba(13, 19, 17, 0)");
+      fade.addColorStop(0.55, "rgba(13, 19, 17, 0.76)");
+      fade.addColorStop(1, "#111610");
+      g.fillStyle = fade;
+      g.fillRect(0, H * 0.25, W, H * 0.5);
+      g.fillStyle = "#111610";
+      g.fillRect(0, H * 0.67, W, H * 0.33);
 
-    // 2. Layered Rocky Mountain Peaks
-    g.fillStyle = "#243040";
-    g.beginPath();
-    g.moveTo(18, 425);
-    g.lineTo(58, 338); g.lineTo(86, 355); g.lineTo(132, 304);
-    g.lineTo(176, 346); g.lineTo(228, 282); g.lineTo(268, 326);
-    g.lineTo(318, 294); g.lineTo(364, 340); g.lineTo(412, 298);
-    g.lineTo(458, 345); g.lineTo(490, 368); g.lineTo(490, 435);
-    g.closePath();
-    g.fill();
+      const vignette = g.createRadialGradient(W * 0.5, H * 0.38, 90, W * 0.5, H * 0.48, 420);
+      vignette.addColorStop(0, "rgba(10, 14, 12, 0)");
+      vignette.addColorStop(1, "rgba(5, 8, 7, 0.42)");
+      g.fillStyle = vignette;
+      g.fillRect(0, 0, W, H);
 
-    const midMtn = g.createLinearGradient(0, 295, 0, 455);
-    midMtn.addColorStop(0, "#364457");
-    midMtn.addColorStop(1, "#18222e");
-    g.fillStyle = midMtn;
-    g.beginPath();
-    g.moveTo(18, 455);
-    g.lineTo(74, 354); g.lineTo(106, 336); g.lineTo(154, 392);
-    g.lineTo(206, 356); g.lineTo(254, 314); g.lineTo(298, 362);
-    g.lineTo(346, 384); g.lineTo(412, 326); g.lineTo(456, 378);
-    g.lineTo(490, 455);
-    g.closePath();
-    g.fill();
-
-    const drawPeakSnow = (px, py, w, h) => {
-      g.fillStyle = "rgba(235, 226, 212, 0.75)";
-      g.beginPath();
-      g.moveTo(px, py); g.lineTo(px + w * 0.48, py + h);
-      g.lineTo(px + w * 0.14, py + h * 0.76); g.lineTo(px - w * 0.04, py + h * 0.56);
-      g.closePath(); g.fill();
-      g.fillStyle = "rgba(116, 142, 170, 0.42)";
-      g.beginPath();
-      g.moveTo(px, py); g.lineTo(px - w * 0.46, py + h * 0.92);
-      g.lineTo(px - w * 0.14, py + h * 0.68); g.lineTo(px - w * 0.04, py + h * 0.56);
-      g.closePath(); g.fill();
-    };
-    drawPeakSnow(106, 336, 56, 44);
-    drawPeakSnow(254, 314, 74, 52);
-    drawPeakSnow(412, 326, 62, 46);
-
-    // 3. Jagged Pine Timberline
-    g.fillStyle = "#0d1713";
-    g.beginPath();
-    g.moveTo(18, 495);
-    for (let tx = 18; tx <= 490; tx += 11) {
-      const h1 = 18 + Math.sin(tx * 0.17) * 9 + Math.cos(tx * 0.41) * 7;
-      g.lineTo(tx + 4, 466 - h1);
-      g.lineTo(tx + 8, 466 - h1 * 0.45);
-      g.lineTo(tx + 11, 468);
-    }
-    g.lineTo(490, 515); g.lineTo(18, 515); g.closePath(); g.fill();
-
-    // 4. Natural Glacial-Slate Yellowstone River
-    g.save();
-    g.beginPath();
-    g.moveTo(254, 425);
-    g.bezierCurveTo(180, 470, 340, 520, 254, 600);
-    g.bezierCurveTo(195, 650, 280, 700, 254, 755);
-    g.lineWidth = 54;
-    g.strokeStyle = "rgba(115, 102, 84, 0.42)";
-    g.stroke();
-    g.lineWidth = 42;
-    const rGrad = g.createLinearGradient(180, 420, 320, 740);
-    rGrad.addColorStop(0, "#24647e");
-    rGrad.addColorStop(0.5, "#194c64");
-    rGrad.addColorStop(1, "#0f2f42");
-    g.strokeStyle = rGrad;
-    g.stroke();
-    g.lineWidth = 2;
-    g.strokeStyle = "rgba(195, 232, 246, 0.3)";
-    g.setLineDash([18, 22]);
-    g.stroke();
-    g.restore();
-
-    // 5. Brushed-Gunmetal & Weathered-Brass Center Plaque
-    g.save();
-    g.translate(254, 534);
-    const bGrad = g.createLinearGradient(-95, -48, 95, 48);
-    bGrad.addColorStop(0, "#252d38");
-    bGrad.addColorStop(0.5, "#131820");
-    bGrad.addColorStop(1, "#261c16");
-    g.fillStyle = bGrad;
-    g.strokeStyle = "#d4a853";
-    g.lineWidth = 2.6;
-    g.beginPath();
-    g.moveTo(-88, -42); g.lineTo(90, -38); g.lineTo(86, 40);
-    g.lineTo(-34, 38); g.lineTo(-56, 46); g.lineTo(-82, 24); g.lineTo(-94, -4);
-    g.closePath();
-    g.fill();
-    g.stroke();
-    g.fillStyle = "#9fb6c8";
-    g.font = "700 9px Georgia, serif";
-    g.textAlign = "center";
-    g.fillText("EST. 1978  •  TREASURE STATE", 2, -21);
-    g.fillStyle = "#ecd6a8";
-    g.font = "900 21px Georgia, serif";
-    g.fillText("MONTANA", 2, 3);
-    g.fillStyle = "#d48a46";
-    g.font = "700 10.5px 'Trebuchet MS', sans-serif";
-    g.fillText("BIG SKY HUNT & FISH 3D", 2, 21);
-    g.restore();
-
-    // 6. Sculpted Bronze Whitetail & Bull Elk Medallions
-    const drawMedallion = (x, y, label, isElk) => {
       g.save();
-      g.translate(x, y);
-      const grad = g.createRadialGradient(-8, -8, 4, 0, 0, 31);
-      grad.addColorStop(0, isElk ? "#3b281c" : "#22382b");
-      grad.addColorStop(1, "#0d1216");
-      g.fillStyle = grad;
-      g.beginPath(); g.arc(0, 0, 30, 0, Math.PI * 2); g.fill();
-      g.lineWidth = 2.4; g.strokeStyle = "#d4a853"; g.stroke();
-      g.strokeStyle = "#e8d29c"; g.lineWidth = 2.1; g.lineCap = "round";
+      g.lineCap = "round";
+      g.lineJoin = "round";
       g.beginPath();
-      if (isElk) {
-        g.moveTo(-3, -8); g.bezierCurveTo(-16, -12, -24, -18, -20, -25);
-        g.moveTo(-10, -12); g.lineTo(-9, -20); g.moveTo(-16, -15); g.lineTo(-14, -23);
-        g.moveTo(3, -8); g.bezierCurveTo(16, -12, 24, -18, 20, -25);
-        g.moveTo(10, -12); g.lineTo(9, -20); g.moveTo(16, -15); g.lineTo(14, -23);
-      } else {
-        g.moveTo(-4, -8); g.bezierCurveTo(-17, -11, -21, -19, -13, -24);
-        g.moveTo(-11, -13); g.lineTo(-10, -21);
-        g.moveTo(4, -8); g.bezierCurveTo(17, -11, 21, -19, 13, -24);
-        g.moveTo(11, -13); g.lineTo(10, -21);
-      }
+      g.moveTo(254, 425);
+      g.bezierCurveTo(180, 470, 340, 520, 254, 600);
+      g.bezierCurveTo(195, 650, 280, 700, 254, 755);
+      g.lineWidth = 48;
+      g.strokeStyle = "rgba(3, 8, 9, 0.88)";
       g.stroke();
-      const br = g.createLinearGradient(-12, -10, 12, 18);
-      br.addColorStop(0, "#dbb97b"); br.addColorStop(0.6, "#8c6533"); br.addColorStop(1, "#4a3015");
-      g.fillStyle = br;
-      g.beginPath();
-      g.moveTo(-12, 18); g.quadraticCurveTo(-10, 5, -7, -2);
-      g.lineTo(-12, -6); g.lineTo(-6, -8); g.quadraticCurveTo(0, -11, 6, -8);
-      g.lineTo(12, -6); g.lineTo(7, -2); g.quadraticCurveTo(10, 5, 12, 18);
-      g.closePath(); g.fill();
-      g.fillStyle = "#10151b"; g.fillRect(-26, 17, 52, 12);
-      g.strokeStyle = "#d4a853"; g.lineWidth = 1.2; g.strokeRect(-26, 17, 52, 12);
-      g.fillStyle = "#ecd6a8"; g.font = "700 7.5px Georgia, serif"; g.textAlign = "center";
-      g.fillText(label, 0, 25.5);
+      g.lineWidth = 40;
+      g.strokeStyle = photos.river && photos.river.complete && photos.river.naturalWidth
+        ? g.createPattern(photos.river, "repeat")
+        : "#235369";
+      g.stroke();
+      g.lineWidth = 1.5;
+      g.strokeStyle = "rgba(228, 232, 220, 0.22)";
+      g.stroke();
       g.restore();
-    };
-    drawMedallion(134, 468, "WHITETAIL", false);
-    drawMedallion(376, 468, "BULL ELK", true);
 
-    // 7. Illuminated Shot Chevrons (Loop, Spiral, Cabin Lock, Grizzly)
-    const drawChevrons = (x, y, ang, color) => {
       g.save();
-      g.translate(x, y);
-      g.rotate(ang);
-      for (let i = 0; i < 3; i++) {
-        g.strokeStyle = color;
-        g.lineWidth = 2.6;
+      g.shadowColor = "rgba(0, 0, 0, 0.62)";
+      g.shadowBlur = 8;
+      traceRoundedRect(g, 178, 500, 152, 68, 12);
+      g.fillStyle = "rgba(21, 25, 21, 0.88)";
+      g.fill();
+      g.strokeStyle = "rgba(195, 164, 108, 0.9)";
+      g.lineWidth = 2;
+      g.stroke();
+      g.restore();
+      g.fillStyle = "#c5a876";
+      g.font = "700 8px Georgia, serif";
+      g.textAlign = "center";
+      g.fillText("THE TREASURE STATE", 254, 520);
+      g.fillStyle = "#f1e4c7";
+      g.font = "700 20px Georgia, serif";
+      g.fillText("MONTANA", 254, 545);
+      g.fillStyle = "#d7c6a6";
+      g.font = "600 8px Arial, sans-serif";
+      g.fillText("BIG SKY HUNT  •  EST. 1978", 254, 559);
+
+      const drawShotInsert = (x, y, angle, color, label) => {
+        g.save();
+        g.translate(x, y);
+        g.rotate(angle);
+        const arrow = g.createLinearGradient(-28, 0, 28, 0);
+        arrow.addColorStop(0, `${color}00`);
+        arrow.addColorStop(0.5, `${color}4d`);
+        arrow.addColorStop(1, `${color}00`);
+        g.shadowColor = color;
+        g.shadowBlur = 12;
+        g.fillStyle = arrow;
         g.beginPath();
-        g.moveTo(-11, i * 11); g.lineTo(0, i * 11 - 9); g.lineTo(11, i * 11);
+        g.moveTo(-25, 4); g.lineTo(-7, -12); g.lineTo(-7, -4); g.lineTo(19, -4);
+        g.lineTo(19, 4); g.lineTo(-7, 4); g.lineTo(-7, 12);
+        g.closePath();
+        g.fill();
+        g.shadowBlur = 0;
+        g.strokeStyle = color;
+        g.lineWidth = 1.3;
+        g.stroke();
+        g.fillStyle = "#f1e8d6";
+        g.font = "700 6px Arial, sans-serif";
+        g.textAlign = "center";
+        g.fillText(label, 0, 23);
+        g.restore();
+      };
+      drawShotInsert(108, 350, -0.18, "#8fc5a3", "LEFT LOOP");
+      drawShotInsert(404, 350, 0.18, "#d7b16d", "RIGHT SPIRAL");
+      drawShotInsert(254, 438, Math.PI / 2, "#dcae68", "TROPHY CABIN");
+
+      for (const rollover of rollovers) {
+        g.save();
+        g.shadowColor = "rgba(234, 197, 128, 0.72)";
+        g.shadowBlur = rollover.lit ? 12 : 4;
+        g.beginPath();
+        g.arc(rollover.x, rollover.y, 15, 0, Math.PI * 2);
+        g.fillStyle = rollover.lit ? "rgba(236, 193, 112, 0.9)" : "rgba(22, 27, 22, 0.88)";
+        g.fill();
+        g.strokeStyle = rollover.lit ? "#fff0c7" : "rgba(199, 166, 111, 0.9)";
+        g.lineWidth = 1.4;
+        g.stroke();
+        g.fillStyle = rollover.lit ? "#292017" : "#efe2c5";
+        g.font = "700 12px Georgia, serif";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(rollover.label, rollover.x, rollover.y + 0.5);
+        g.restore();
+      }
+
+      drawPhotoInsert(g, photos.grizzly, grizzlyBoss.x, grizzlyBoss.y, 74, 52, "GRIZZLY");
+      drawPhotoInsert(g, photos.moose, 254, 298, 68, 48, "MOOSE COUNTRY");
+      drawPhotoInsert(g, photos.whitetail, 132, 468, 66, 46, "WHITETAIL");
+      drawPhotoInsert(g, photos.elk, 378, 468, 66, 46, "BULL ELK");
+      drawPhotoInsert(g, photos.pike, 202, 622, 60, 44, "NORTHERN PIKE");
+      drawPhotoInsert(g, photos.cutthroat, 306, 622, 60, 44, "CUTTHROAT");
+
+      const apron = g.createLinearGradient(0, 690, 0, H);
+      apron.addColorStop(0, "rgba(41, 35, 24, 0.48)");
+      apron.addColorStop(1, "rgba(9, 11, 9, 0.92)");
+      g.fillStyle = apron;
+      g.beginPath();
+      g.moveTo(0, 680); g.lineTo(156, 796); g.lineTo(156, H); g.lineTo(0, H);
+      g.moveTo(490, 680); g.lineTo(352, 796); g.lineTo(352, H); g.lineTo(490, H);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = "rgba(198, 168, 109, 0.7)";
+      g.lineWidth = 1.4;
+      g.stroke();
+      g.fillStyle = "#e4d2aa";
+      g.font = "700 10px Georgia, serif";
+      g.textAlign = "left";
+      g.fillText("BIG SKY HUNT", 14, 795);
+      g.fillStyle = "#c3b493";
+      g.font = "600 7px Arial, sans-serif";
+      g.fillText("BOZEMAN, MONTANA", 14, 810);
+      g.textAlign = "right";
+      g.fillStyle = "#e4d2aa";
+      g.font = "700 9px Georgia, serif";
+      g.fillText("RIVER  •  RIDGE  •  WILD", 476, 795);
+
+      const lane = g.createLinearGradient(490, 0, 524, 0);
+      lane.addColorStop(0, "#111511");
+      lane.addColorStop(0.45, "#393a30");
+      lane.addColorStop(1, "#111511");
+      g.fillStyle = lane;
+      g.fillRect(490, 178, 34, 652);
+      g.strokeStyle = "rgba(218, 207, 178, 0.35)";
+      g.lineWidth = 1;
+      for (let y = 225; y < 775; y += 30) {
+        g.beginPath();
+        g.moveTo(495, y);
+        g.lineTo(519, y);
         g.stroke();
       }
-      g.restore();
+      g.fillStyle = "rgba(224, 207, 169, 0.66)";
+      g.font = "600 6px Arial, sans-serif";
+      g.textAlign = "center";
+      g.fillText("SHOOTER", 507, 196);
     };
-    drawChevrons(108, 342, -0.05, "#38d9ff");
-    drawChevrons(404, 342, 0.05, "#ffae2b");
-    drawChevrons(254, 428, 0, "#ff4d3b");
 
-    // 8. Brushed Crimson & Brass Apron Decals
-    const apronGrad = g.createLinearGradient(0, 690, 0, H);
-    apronGrad.addColorStop(0, "#631914");
-    apronGrad.addColorStop(0.5, "#3c0f0c");
-    apronGrad.addColorStop(1, "#1a0706");
-    g.fillStyle = apronGrad;
-    g.beginPath(); g.moveTo(0, 680); g.lineTo(156, 796); g.lineTo(156, H); g.lineTo(0, H); g.closePath(); g.fill();
-    g.strokeStyle = "#d4a853"; g.lineWidth = 2.5; g.stroke();
-    g.beginPath(); g.moveTo(490, 680); g.lineTo(352, 796); g.lineTo(352, H); g.lineTo(490, H); g.closePath(); g.fill();
-    g.stroke();
-
-    g.fillStyle = "#ebd4a2"; g.font = "700 11px Georgia, serif"; g.textAlign = "left";
-    g.fillText("BIG SKY 3D", 14, 795);
-    g.fillStyle = "#91acc2"; g.font = "700 8.5px 'Trebuchet MS', sans-serif";
-    g.fillText("BOZEMAN, MONTANA", 14, 810);
-
-    g.fillStyle = "#ebd4a2"; g.font = "700 11px Georgia, serif"; g.textAlign = "right";
-    g.fillText("SPIRAL + LOCK", 476, 795);
-    g.fillStyle = "#d9924c"; g.font = "700 8.5px 'Trebuchet MS', sans-serif";
-    g.fillText("MULTIBALL EDITION", 476, 810);
-
-    // Shooter lane track
-    const laneGrad = g.createLinearGradient(490, 0, 524, 0);
-    laneGrad.addColorStop(0, "#0f141c"); laneGrad.addColorStop(0.5, "#222c3b"); laneGrad.addColorStop(1, "#0d1218");
-    g.fillStyle = laneGrad;
-    g.fillRect(490, 178, 34, 652);
-    g.strokeStyle = "rgba(190, 210, 230, 0.28)";
-    g.lineWidth = 1;
-    for (let y = 225; y < 775; y += 30) {
-      g.beginPath(); g.moveTo(495, y); g.lineTo(519, y); g.stroke();
-    }
-
+    draw();
     const tex = new THREE.CanvasTexture(texCanvas);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    photosReady.then(() => {
+      draw();
+      tex.needsUpdate = true;
+    });
     return tex;
   }
 
@@ -649,19 +730,19 @@
     const c = document.createElement("canvas");
     c.width = 256; c.height = 256;
     const g = c.getContext("2d");
-    const rad = g.createRadialGradient(100, 90, 18, 128, 128, 126);
-    rad.addColorStop(0, "#ffffff");
-    rad.addColorStop(0.28, bgHex);
-    rad.addColorStop(1, "#090d14");
-    g.fillStyle = rad;
+    g.fillStyle = "#171b18";
     g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = "rgba(233, 220, 188, 0.45)";
+    g.lineWidth = 4;
+    g.beginPath(); g.arc(128, 128, 119, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = bgHex;
+    g.lineWidth = 8;
+    g.beginPath(); g.arc(128, 128, 104, 0, Math.PI * 2); g.stroke();
     g.strokeStyle = rimHex;
-    g.lineWidth = 14;
-    g.beginPath(); g.arc(128, 128, 114, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = "rgba(6, 10, 16, 0.72)";
-    g.beginPath(); g.arc(128, 128, 86, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "#fff6e0";
-    g.font = "900 44px 'Trebuchet MS', Impact, sans-serif";
+    g.lineWidth = 2;
+    g.beginPath(); g.arc(128, 128, 91, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = "#eee4ce";
+    g.font = "700 34px Arial, sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillText(text, 128, 130);
@@ -675,15 +756,18 @@
   // =========================================================================
   const tableGroup = new THREE.Group();
   scene.add(tableGroup);
+  const actionGlow = makeGlowSprite(0xffd4a0, 8, 0);
+  actionGlow.sprite.position.copy(actionFlashLight.position);
+  tableGroup.add(actionGlow.sprite);
 
   // 1. Lacquered 3D Playfield Board
   const pfGeo = new THREE.BoxGeometry(W * SCALE, 0.5, H * SCALE);
   const pfMat = new THREE.MeshPhysicalMaterial({
     map: createPlayfieldTexture(),
-    roughness: 0.16,
-    metalness: 0.08,
-    clearcoat: 0.92,
-    clearcoatRoughness: 0.1,
+    roughness: 0.2,
+    metalness: 0.04,
+    clearcoat: 1,
+    clearcoatRoughness: 0.08,
   });
   const playfieldMesh = new THREE.Mesh(pfGeo, pfMat);
   playfieldMesh.position.set(0, -0.25, 0);
@@ -705,60 +789,110 @@
 
   // Chrome side armor trim strips on top of cabinet walls
   const trimGeo = new THREE.BoxGeometry(1.06, 0.22, H * SCALE + 1.6);
-  const lTrim = new THREE.Mesh(trimGeo, chromeMat);
+  const lTrim = new THREE.Mesh(trimGeo, metalMat);
   lTrim.position.set(-W * SCALE / 2 - 0.48, wallH - 0.72, 0);
   tableGroup.add(lTrim);
-  const rTrim = new THREE.Mesh(trimGeo, chromeMat);
+  const rTrim = new THREE.Mesh(trimGeo, metalMat);
   rTrim.position.set(W * SCALE / 2 + 0.48, wallH - 0.72, 0);
   tableGroup.add(rTrim);
 
-  // Front Lockbar (Brushed Gunmetal & Brass)
-  const lockbar = new THREE.Mesh(new THREE.BoxGeometry(W * SCALE + 2.0, 2.2, 1.3), darkSteelMat);
-  lockbar.position.set(0, 0.55, H * SCALE / 2 + 0.65);
-  tableGroup.add(lockbar);
-  const lockbarTop = new THREE.Mesh(new THREE.BoxGeometry(W * SCALE + 2.0, 0.24, 1.36), brassMat);
-  lockbarTop.position.set(0, 1.7, H * SCALE / 2 + 0.65);
-  tableGroup.add(lockbarTop);
+  const frontApron = new THREE.Mesh(new THREE.BoxGeometry(W * SCALE + 1.1, 1.7, 0.72), walnutMat);
+  frontApron.position.set(0, -1.05, H * SCALE / 2 + 0.72);
+  frontApron.castShadow = true;
+  tableGroup.add(frontApron);
 
-  // 3. Illuminated 3D Pinball Backbox / Translite (rises majestically at the back!)
+  // Brushed lockdown bar and four adjustable cabinet legs
+  const lockbar = new THREE.Mesh(new THREE.BoxGeometry(W * SCALE + 2.0, 1.55, 1.3), metalMat);
+  lockbar.position.set(0, 0.15, H * SCALE / 2 + 0.65);
+  tableGroup.add(lockbar);
+  const lockbarLip = new THREE.Mesh(new THREE.BoxGeometry(W * SCALE + 1.7, 0.16, 0.12), chromeMat);
+  lockbarLip.position.set(0, 0.94, H * SCALE / 2 + 1.28);
+  tableGroup.add(lockbarLip);
+  const legPositions = [
+    [-W * SCALE / 2 - 0.55, -H * SCALE / 2 - 0.35],
+    [W * SCALE / 2 + 0.55, -H * SCALE / 2 - 0.35],
+    [-W * SCALE / 2 - 0.55, H * SCALE / 2 + 0.35],
+    [W * SCALE / 2 + 0.55, H * SCALE / 2 + 0.35],
+  ];
+  for (const [x, z] of legPositions) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 4.6, 16), metalMat);
+    leg.position.set(x, -3.25, z);
+    leg.castShadow = true;
+    tableGroup.add(leg);
+    const leveler = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.42, 0.32, 16), darkSteelMat);
+    leveler.position.set(x, -5.68, z);
+    tableGroup.add(leveler);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.24, 16), chromeMat);
+    foot.position.set(x, -5.95, z);
+    tableGroup.add(foot);
+  }
+
+  // 3. Walnut backbox and photo-backed translite
   function createBackglassTexture() {
     const c = document.createElement("canvas");
-    c.width = 1024; c.height = 420;
+    c.width = 1024;
+    c.height = 420;
     const g = c.getContext("2d");
-    const bg = g.createLinearGradient(0, 0, 0, 420);
-    bg.addColorStop(0, "#0b1526");
-    bg.addColorStop(0.55, "#23364f");
-    bg.addColorStop(0.85, "#8a4b26");
-    bg.addColorStop(1, "#18120e");
-    g.fillStyle = bg;
-    g.fillRect(0, 0, 1024, 420);
-    // Mountain skyline silhouette
-    g.fillStyle = "#121b26";
-    g.beginPath();
-    g.moveTo(0, 420); g.lineTo(140, 240); g.lineTo(290, 310); g.lineTo(480, 185);
-    g.lineTo(660, 290); g.lineTo(840, 210); g.lineTo(1024, 340); g.lineTo(1024, 420);
-    g.closePath(); g.fill();
-    // Glowing brass frame
-    g.strokeStyle = "#e6b85c"; g.lineWidth = 10;
-    g.strokeRect(18, 18, 988, 384);
-    // Bold illuminated title
-    g.fillStyle = "#ffe5a3";
-    g.shadowColor = "#ff8c2b";
-    g.shadowBlur = 24;
-    g.font = "900 84px Georgia, serif";
-    g.textAlign = "center";
-    g.fillText("BIG SKY HUNT", 512, 175);
-    g.shadowBlur = 12;
-    g.fillStyle = "#62e6ff";
-    g.font = "900 34px 'Trebuchet MS', sans-serif";
-    g.fillText("MONTANA 3D  •  SPIRAL RAMP & MULTIBALL", 512, 248);
-    g.shadowBlur = 0;
-    g.fillStyle = "#e6b85c";
-    g.font = "700 22px Georgia, serif";
-    g.fillText("GRIZZLY BOSS  ★  TROPHY CABIN LOCK  ★  YELLOWSTONE FLY FISHING", 512, 326);
-    const t = new THREE.CanvasTexture(c);
-    t.encoding = THREE.sRGBEncoding;
-    return t;
+    const drawFramedPhoto = (image, x, y, width, height) => {
+      g.save();
+      traceRoundedRect(g, x - 5, y - 5, width + 10, height + 10, 12);
+      g.fillStyle = "#1c1914";
+      g.fill();
+      g.strokeStyle = "#d8bd83";
+      g.lineWidth = 3;
+      g.stroke();
+      g.save();
+      traceRoundedRect(g, x, y, width, height, 8);
+      g.clip();
+      drawCover(g, image, x, y, width, height);
+      g.fillStyle = "rgba(8, 10, 9, 0.12)";
+      g.fillRect(x, y, width, height);
+      g.restore();
+      g.restore();
+    };
+    const draw = () => {
+      drawCover(g, photos.stmary, 0, 0, c.width, c.height);
+      const shade = g.createLinearGradient(0, 0, 0, c.height);
+      shade.addColorStop(0, "rgba(12, 15, 16, 0.28)");
+      shade.addColorStop(0.48, "rgba(12, 15, 16, 0.54)");
+      shade.addColorStop(1, "rgba(10, 12, 10, 0.82)");
+      g.fillStyle = shade;
+      g.fillRect(0, 0, c.width, c.height);
+      g.strokeStyle = "rgba(221, 187, 123, 0.95)";
+      g.lineWidth = 5;
+      g.strokeRect(12, 12, c.width - 24, c.height - 24);
+      drawFramedPhoto(photos.elk, 58, 220, 186, 142);
+      drawFramedPhoto(photos.grizzly, 780, 220, 186, 142);
+      g.save();
+      g.textAlign = "center";
+      g.shadowColor = "rgba(0, 0, 0, 0.9)";
+      g.shadowBlur = 12;
+      g.shadowOffsetY = 5;
+      const title = g.createLinearGradient(0, 78, 0, 183);
+      title.addColorStop(0, "#fff0c6");
+      title.addColorStop(0.52, "#dfbd79");
+      title.addColorStop(1, "#9c7540");
+      g.fillStyle = title;
+      g.strokeStyle = "#24190f";
+      g.lineWidth = 4;
+      g.font = "700 79px Georgia, serif";
+      g.strokeText("BIG SKY HUNT", 512, 164);
+      g.fillText("BIG SKY HUNT", 512, 164);
+      g.shadowBlur = 4;
+      g.shadowOffsetY = 2;
+      g.fillStyle = "#fff0d1";
+      g.font = "700 26px Georgia, serif";
+      g.fillText("MONTANA", 512, 205);
+      g.restore();
+    };
+    draw();
+    const texture = new THREE.CanvasTexture(c);
+    texture.encoding = THREE.sRGBEncoding;
+    photosReady.then(() => {
+      draw();
+      texture.needsUpdate = true;
+    });
+    return texture;
   }
   const backboxBody = new THREE.Mesh(new THREE.BoxGeometry(W * SCALE + 2.0, 11.2, 2.6), walnutMat);
   backboxBody.position.set(0, 5.2, -H * SCALE / 2 - 1.3);
@@ -769,6 +903,9 @@
   );
   backglassMesh.position.set(0, 5.4, -H * SCALE / 2 + 0.04);
   tableGroup.add(backglassMesh);
+  const backboxTrim = new THREE.Mesh(new THREE.BoxGeometry(W * SCALE + 1.65, 0.2, 0.2), metalMat);
+  backboxTrim.position.set(0, 10.72, -H * SCALE / 2 - 0.05);
+  tableGroup.add(backboxTrim);
 
   // 4. Extruded 3D Chrome Playfield Walls & Guides
   function add3DWallSegment(x1, y1, x2, y2, height = 1.05, mat = chromeMat, thick = 0.22) {
@@ -801,28 +938,38 @@
     shape.closePath();
     const geom = new THREE.ExtrudeGeometry(shape, { depth: 1.05, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.08, bevelSegments: 2 });
     const mat = new THREE.MeshPhysicalMaterial({
-      color: 0xb82218,
-      emissive: 0x330804,
-      roughness: 0.25,
-      metalness: 0.2,
-      clearcoat: 0.8,
+      color: 0x9b1420,
+      emissive: 0x270509,
+      emissiveIntensity: 0.28,
+      transparent: true,
+      opacity: 0.8,
+      roughness: 0.18,
+      metalness: 0.08,
+      clearcoat: 1,
     });
     const m = new THREE.Mesh(geom, mat);
     m.rotation.x = -Math.PI / 2;
     m.position.y = 0.05;
     m.castShadow = true;
     tableGroup.add(m);
-    slingMeshes.push(m);
+    const slingGlow = makeGlowSprite(idx === 0 ? 0xe24d3a : 0xe2a44d, 3.6, 0.08);
+    slingGlow.sprite.position.set(toWX((tri[0][0] + tri[2][0]) / 2), 1.2, toWZ((tri[0][1] + tri[2][1]) / 2));
+    tableGroup.add(slingGlow.sprite);
+    slingMeshes.push({ mesh: m, glow: slingGlow });
 
     // Chrome corner posts
     for (const p of tri) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.3, 14), brassMat);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.3, 14), chromeMat);
       post.position.set(toWX(p[0]), 0.65, toWZ(p[1]));
       tableGroup.add(post);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.07, 8, 20), whiteRubberMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(toWX(p[0]), 0.2, toWZ(p[1]));
+      tableGroup.add(ring);
     }
     // Rubber face bar
     const s = slingshots[idx];
-    add3DWallSegment(s.x1, s.y1, s.x2, s.y2, 0.72, rubberMat, 0.26);
+    add3DWallSegment(s.x1, s.y1, s.x2, s.y2, 0.72, whiteRubberMat, 0.26);
   });
 
   // 6. Elevated 3D Chrome Twin-Rail Wireform Ramps (Vertical 360° Loop + Spinning Corkscrew Spiral!)
@@ -988,30 +1135,29 @@
     g.position.set(toWX(b.x), 0, toWZ(b.y));
     const r = b.r * SCALE;
 
-    // Chrome base skirt
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r * 1.06, 0.25, 24), chromeMat);
+    // White skirt, chrome ring, and translucent labeled cap
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r * 1.06, 0.25, 24), whitePlasticMat);
     skirt.position.y = 0.125;
     g.add(skirt);
 
-    // Translucent glowing LED body
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: b.color,
+    const bodyMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf0ece1,
       emissive: b.color,
-      emissiveIntensity: 0.55,
-      roughness: 0.22,
-      metalness: 0.18,
+      emissiveIntensity: 0.1,
+      roughness: 0.25,
+      clearcoat: 0.95,
     });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r * 0.94, 0.68, 24), bodyMat);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r * 0.94, 0.52, 24), bodyMat);
     body.position.y = 0.55;
     body.castShadow = true;
     g.add(body);
 
-    // Glowing rim torus
     const rimMat = new THREE.MeshStandardMaterial({
-      color: b.rim,
+      color: 0xd8d4cb,
       emissive: b.rim,
-      emissiveIntensity: 0.7,
-      roughness: 0.2,
+      emissiveIntensity: 0.18,
+      metalness: 0.96,
+      roughness: 0.14,
     });
     const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.9, 0.08, 10, 28), rimMat);
     rim.rotation.x = Math.PI / 2;
@@ -1021,62 +1167,68 @@
     // Crisp labeled top cap (oriented right-side-up toward the player!)
     const capMat = new THREE.MeshPhysicalMaterial({
       map: makeCapTexture(b.label, b.hex),
-      roughness: 0.15,
-      clearcoat: 0.9,
+      color: b.color,
+      emissive: b.color,
+      emissiveIntensity: 0.18,
+      transparent: true,
+      opacity: 0.78,
+      roughness: 0.16,
+      clearcoat: 1,
     });
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r * 0.92, 0.12, 24), capMat);
     cap.position.y = 0.94;
     cap.rotation.y = Math.PI / 2;
     g.add(cap);
+    const glow = makeGlowSprite(b.color, r * 4.8, 0.18);
+    glow.sprite.position.set(0, 1.02, 0.12);
+    g.add(glow.sprite);
 
     tableGroup.add(g);
-    bumperMeshes.push({ group: g, bodyMat, rimMat });
+    bumperMeshes.push({ group: g, bodyMat, rimMat, capMat, glow });
   }
 
-  // 10. Sculpted 3D Cast-Bronze Grizzly Boss Bash Toy
+  // 10. Backlit grizzly photo standee and illuminated hit ring
   const grizzlyGroup = new THREE.Group();
   grizzlyGroup.position.set(toWX(grizzlyBoss.x), 0, toWZ(grizzlyBoss.y));
   const gR = grizzlyBoss.r * SCALE;
-
   const bossBase = new THREE.Mesh(new THREE.CylinderGeometry(gR, gR * 1.06, 0.45, 32), darkSteelMat);
   bossBase.position.y = 0.22;
   bossBase.castShadow = true;
   grizzlyGroup.add(bossBase);
-
-  const bossBronzeMat = new THREE.MeshStandardMaterial({
-    color: 0x6b3e1d,
-    emissive: 0x1a0803,
-    metalness: 0.58,
-    roughness: 0.36,
+  const bossPlate = new THREE.Mesh(new THREE.BoxGeometry(3.58, 2.62, 0.18), metalMat);
+  bossPlate.position.set(0, 1.68, 0.08);
+  grizzlyGroup.add(bossPlate);
+  const bossPhotoCanvas = document.createElement("canvas");
+  bossPhotoCanvas.width = 768;
+  bossPhotoCanvas.height = 512;
+  const bossPhotoContext = bossPhotoCanvas.getContext("2d");
+  const drawBossPhoto = () => {
+    bossPhotoContext.fillStyle = "#171a16";
+    bossPhotoContext.fillRect(0, 0, bossPhotoCanvas.width, bossPhotoCanvas.height);
+    bossPhotoContext.save();
+    traceRoundedRect(bossPhotoContext, 8, 8, 752, 496, 22);
+    bossPhotoContext.clip();
+    drawCover(bossPhotoContext, photos.grizzly, 8, 8, 752, 496);
+    const shade = bossPhotoContext.createLinearGradient(0, 310, 0, 512);
+    shade.addColorStop(0, "rgba(0, 0, 0, 0)");
+    shade.addColorStop(1, "rgba(0, 0, 0, 0.24)");
+    bossPhotoContext.fillStyle = shade;
+    bossPhotoContext.fillRect(0, 0, 768, 512);
+    bossPhotoContext.restore();
+  };
+  drawBossPhoto();
+  const bossPhotoTexture = new THREE.CanvasTexture(bossPhotoCanvas);
+  bossPhotoTexture.encoding = THREE.sRGBEncoding;
+  photosReady.then(() => {
+    drawBossPhoto();
+    bossPhotoTexture.needsUpdate = true;
   });
-  // Sculpted angular 3D Grizzly head, snout, ears, fierce brows & glowing eyes!
-  const gCranium = new THREE.Mesh(new THREE.DodecahedronGeometry(gR * 0.76, 1), bossBronzeMat);
-  gCranium.scale.set(1.06, 0.82, 0.95);
-  gCranium.position.set(0, 1.35, -0.05);
-  gCranium.castShadow = true;
-  grizzlyGroup.add(gCranium);
-
-  const gSnout = new THREE.Mesh(new THREE.BoxGeometry(gR * 0.62, gR * 0.48, gR * 0.68), brassMat);
-  gSnout.position.set(0, 1.24, gR * 0.52);
-  gSnout.castShadow = true;
-  grizzlyGroup.add(gSnout);
-
-  const gNose = new THREE.Mesh(new THREE.BoxGeometry(gR * 0.34, gR * 0.22, gR * 0.24), darkSteelMat);
-  gNose.position.set(0, 1.44, gR * 0.82);
-  grizzlyGroup.add(gNose);
-
-  const earGeo = new THREE.SphereGeometry(gR * 0.27, 14, 14);
-  const gEarL = new THREE.Mesh(earGeo, bossBronzeMat); gEarL.position.set(-gR * 0.64, 1.92, -0.22);
-  const gEarR = new THREE.Mesh(earGeo, bossBronzeMat); gEarR.position.set(gR * 0.64, 1.92, -0.22);
-  grizzlyGroup.add(gEarL, gEarR);
-
-  const gEyeMat = new THREE.MeshStandardMaterial({ color: 0xffd15c, emissive: 0xff4526, emissiveIntensity: 3.0 });
-  const gEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), gEyeMat); gEyeL.position.set(-0.52, 1.72, 0.82);
-  const gEyeR = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), gEyeMat); gEyeR.position.set(0.52, 1.72, 0.82);
-  const browGeo = new THREE.BoxGeometry(0.55, 0.14, 0.18);
-  const gBrowL = new THREE.Mesh(browGeo, darkSteelMat); gBrowL.position.set(-0.5, 1.94, 0.82); gBrowL.rotation.z = -0.28;
-  const gBrowR = new THREE.Mesh(browGeo, darkSteelMat); gBrowR.position.set(0.5, 1.94, 0.82); gBrowR.rotation.z = 0.28;
-  grizzlyGroup.add(gEyeL, gEyeR, gBrowL, gBrowR);
+  const bossPhoto = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.34, 2.38),
+    new THREE.MeshBasicMaterial({ map: bossPhotoTexture })
+  );
+  bossPhoto.position.set(0, 1.68, 0.19);
+  grizzlyGroup.add(bossPhoto);
 
   // 5-segment glowing LED boss health ring around base
   const bossSegMats = [];
@@ -1088,28 +1240,65 @@
     grizzlyGroup.add(seg);
     bossSegMats.push(segMat);
   }
+  const bossRingMat = new THREE.MeshStandardMaterial({
+    color: 0xd9b36f,
+    emissive: 0xf1a84e,
+    emissiveIntensity: 0.55,
+    metalness: 0.9,
+    roughness: 0.22,
+  });
+  const bossRing = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.075, 12, 48), bossRingMat);
+  bossRing.scale.set(1.5, 1.08, 1);
+  bossRing.position.set(0, 1.68, 0.28);
+  grizzlyGroup.add(bossRing);
   tableGroup.add(grizzlyGroup);
 
   // 11. 3D Standup Targets (W-T-M & R-A-M) + M-O-N-T Rollover Inserts
   const targetMeshes = [];
+  const makeTargetTexture = (label) => {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 512;
+    const g = c.getContext("2d");
+    g.fillStyle = "#20221e";
+    g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = "#c6a66a";
+    g.lineWidth = 12;
+    g.strokeRect(12, 12, c.width - 24, c.height - 24);
+    g.fillStyle = "#efe5cc";
+    g.font = "700 190px Georgia, serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(label, 128, 252);
+    const texture = new THREE.CanvasTexture(c);
+    texture.encoding = THREE.sRGBEncoding;
+    return texture;
+  };
   const buildTargets = (arr, color) => {
     for (const t of arr) {
-      const mat = new THREE.MeshStandardMaterial({
-        color,
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: 0xd8d0bd,
         emissive: color,
-        emissiveIntensity: 0.45,
-        metalness: 0.3,
-        roughness: 0.25,
+        emissiveIntensity: 0.08,
+        metalness: 0.42,
+        roughness: 0.28,
+        clearcoat: 0.72,
       });
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 0.85), mat);
       mesh.position.set(toWX(t.x), 0.48, toWZ(t.y));
       mesh.castShadow = true;
       tableGroup.add(mesh);
+      const decal = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.24, 0.67),
+        new THREE.MeshBasicMaterial({ map: makeTargetTexture(t.label) })
+      );
+      decal.position.set(toWX(t.x), 0.48, toWZ(t.y) + 0.428);
+      tableGroup.add(decal);
       targetMeshes.push({ target: t, mesh, mat, baseColor: color });
     }
   };
-  buildTargets(deerTargets, 0x38d970);
-  buildTargets(rightTargets, 0xffaa2b);
+  buildTargets(deerTargets, 0xb18b56);
+  buildTargets(rightTargets, 0x9d8356);
 
   const rolloverMeshes = [];
   for (const r of rollovers) {
@@ -1122,7 +1311,10 @@
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r.r * SCALE, r.r * SCALE, 0.08, 20), mat);
     m.position.set(toWX(r.x), 0.04, toWZ(r.y));
     tableGroup.add(m);
-    rolloverMeshes.push({ r, mat });
+    const glow = makeGlowSprite(0xffbe5e, 0.72, 0.08);
+    glow.sprite.position.set(toWX(r.x), 0.18, toWZ(r.y));
+    tableGroup.add(glow.sprite);
+    rolloverMeshes.push({ r, mat, glow });
   }
 
   // 12. 3D Yellowstone River Fly-Fishing Hole (Bobbing Float + Leaping 3D Cutthroat Trout!)
@@ -1169,20 +1361,23 @@
     const radW = f.radius * SCALE;
 
     const batMat = new THREE.MeshPhysicalMaterial({
-      color: f.upper ? 0x38d9ff : 0xff6b26,
-      emissive: f.upper ? 0x0b4c66 : 0x661a08,
-      roughness: 0.2,
-      metalness: 0.25,
-      clearcoat: 0.85,
+      color: 0xf0ece1,
+      roughness: 0.22,
+      metalness: 0.04,
+      clearcoat: 1,
+      clearcoatRoughness: 0.08,
     });
     const bat = new THREE.Mesh(new THREE.BoxGeometry(lenW, 0.62, radW * 1.65), batMat);
     bat.position.set(lenW / 2, 0, 0);
     bat.castShadow = true;
     pivot.add(bat);
+    const batRubber = new THREE.Mesh(new THREE.BoxGeometry(lenW * 0.94, 0.16, radW * 1.72), rubberMat);
+    batRubber.position.set(lenW / 2, 0.31, 0);
+    pivot.add(batRubber);
 
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(radW * 1.05, radW * 1.05, 0.72, 16), chromeMat);
     pivot.add(hub);
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(radW * 0.78, radW * 0.78, 0.65, 16), brassMat);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(radW * 0.78, radW * 0.78, 0.65, 16), chromeMat);
     tip.position.set(lenW, 0, 0);
     pivot.add(tip);
 
@@ -1275,6 +1470,28 @@
   // =========================================================================
   function setCallout(msg) {
     if (calloutEl) calloutEl.textContent = msg;
+  }
+
+  function showDrainBanner(message) {
+    if (!drainBannerEl) return;
+    window.clearTimeout(drainBannerTimeout);
+    drainBannerEl.textContent = message;
+    drainBannerEl.classList.remove("hidden");
+    drainBannerEl.classList.add("visible");
+    drainBannerTimeout = window.setTimeout(() => {
+      drainBannerEl.classList.remove("visible");
+      drainBannerEl.classList.add("hidden");
+      drainBannerTimeout = 0;
+    }, 2200);
+  }
+
+  function hideDrainBanner() {
+    window.clearTimeout(drainBannerTimeout);
+    drainBannerTimeout = 0;
+    if (drainBannerEl) {
+      drainBannerEl.classList.remove("visible");
+      drainBannerEl.classList.add("hidden");
+    }
   }
 
   function addScore(pts, msg = null) {
@@ -1859,9 +2076,18 @@
           if (ballSaveTimer > 0 && !tilted) {
             sound.fanfare();
             ballSaveTimer = 0;
-            spawnBall();
-            autoLaunchTimer = 50;
+            const savedBall = spawnBall(
+              cabinLock.x,
+              cabinLock.y,
+              -6.2 - Math.random() * 2,
+              5.4 + Math.random() * 1.5,
+              false,
+            );
+            savedBall.leftLane = true;
+            cabinLock.cooldown = 55;
+            spawnSparks(cabinLock.x, cabinLock.y, 0xffd15c, 16, 16);
             setCallout("★ BALL SAVED! ★");
+            showDrainBanner("BALL SAVED!");
           } else {
             sound.drain();
             tilted = false;
@@ -1883,6 +2109,7 @@
             } else {
               spawnBall();
               setCallout(`BALL ${ballNum} READY — HOLD TO LAUNCH!`);
+              showDrainBanner(`BALL LOST — BALL ${ballNum} OF ${TOTAL_BALLS}`);
             }
             updateHUD();
           }
@@ -1897,30 +2124,27 @@
   function updateCamera() {
     const aspect = window.innerWidth / window.innerHeight;
     const isPortrait = aspect < 0.85;
-    const isTablet = aspect >= 0.85 && aspect < 1.35;
 
-    // Subtle dynamic ball tracking in 3D Dynamic mode
+    // Player-standing view; fit the backbox and playfield across portrait and landscape.
     let trackX = 0, trackZ = 0;
     if (cameraMode === 0 && balls.length > 0) {
       const b = balls[0];
-      trackX = (toWX(b.x)) * 0.08;
-      trackZ = (toWZ(b.y)) * 0.05;
+      trackX = toWX(b.x) * 0.035;
+      trackZ = toWZ(b.y) * 0.02;
     }
 
     let targetPos, lookTarget;
     if (cameraMode === 0) {
-      // 3D Dynamic Modern Pinball View — frames full table from glowing Backglass down to Flippers!
-      if (isPortrait) {
-        targetPos = new THREE.Vector3(trackX, 46.5, 39.5 + trackZ);
-        lookTarget = new THREE.Vector3(trackX * 0.35, -0.5, 1.8);
-      } else if (isTablet) {
-        targetPos = new THREE.Vector3(trackX, 39.0, 35.5 + trackZ);
-        lookTarget = new THREE.Vector3(trackX * 0.35, 0.2, 1.2);
-      } else {
-        // Modern Laptop Widescreen (dramatic Stern / Pinball FX angle showing Backglass + Full Table + Flippers!)
-        targetPos = new THREE.Vector3(trackX, 35.5, 33.5 + trackZ);
-        lookTarget = new THREE.Vector3(trackX * 0.35, 0.6, 1.0);
-      }
+      const halfVertical = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const halfHorizontal = halfVertical * aspect;
+      const fitDistance = Math.max(44 / (2 * halfVertical), 24.5 / (2 * halfHorizontal)) * 1.08;
+      lookTarget = new THREE.Vector3(trackX * 0.35, 2.5, -1.5 + trackZ);
+      const viewAngle = isPortrait ? 0.34 : 0.38;
+      targetPos = lookTarget.clone().add(new THREE.Vector3(
+        trackX,
+        Math.sin(viewAngle) * fitDistance,
+        Math.cos(viewAngle) * fitDistance
+      ));
     } else if (cameraMode === 1) {
       // 3D Low Action Angle (closer, steeper perspective!)
       const distBoost = isPortrait ? 1.35 : 1.05;
@@ -1969,12 +2193,15 @@
       bm.group.position.y = hit ? -0.18 * (b.flash / 15) : 0;
       bm.bodyMat.emissiveIntensity = hit ? 2.6 : 0.55 + Math.sin(frameCount * 0.05 + i) * 0.12;
       bm.rimMat.emissiveIntensity = hit ? 3.0 : 0.7;
+      bm.capMat.emissiveIntensity = hit ? 1.1 : 0.18;
+      bm.glow.material.opacity = hit ? 0.92 : bm.glow.baseOpacity + Math.sin(frameCount * 0.07 + i) * 0.035;
     });
 
     // Sync 3D Grizzly Boss
     const gShake = grizzlyBoss.shake > 0 ? (Math.random() - 0.5) * 0.32 : 0;
     grizzlyGroup.position.set(toWX(grizzlyBoss.x) + gShake, 0, toWZ(grizzlyBoss.y));
-    gEyeMat.emissiveIntensity = grizzlyBoss.flash > 0 ? 5.0 : 1.8 + Math.sin(frameCount * 0.08) * 0.4;
+    bossRingMat.emissiveIntensity = grizzlyBoss.flash > 0 ? 4.8 : 0.55 + Math.sin(frameCount * 0.08) * 0.18;
+    bossRing.scale.set(1.5 + (grizzlyBoss.flash > 0 ? 0.08 : 0), 1.08 + (grizzlyBoss.flash > 0 ? 0.04 : 0), 1);
     bossLight.intensity = grizzlyBoss.flash > 0 ? 4.5 : 1.4;
     bossSegMats.forEach((m, i) => {
       const lit = i < puzzles.bearHits || puzzles.bearBeaten;
@@ -2002,13 +2229,15 @@
 
     // Sync Slingshots, Targets, Rollovers
     slingshots.forEach((s, i) => {
-      slingMeshes[i].material.emissiveIntensity = s.flash > 0 ? 2.2 : 0.35;
+      slingMeshes[i].mesh.material.emissiveIntensity = s.flash > 0 ? 2.2 : 0.35;
+      slingMeshes[i].glow.material.opacity = s.flash > 0 ? 0.8 : 0.08;
     });
     for (const tm of targetMeshes) {
       tm.mat.emissiveIntensity = tm.target.flash > 0 ? 2.8 : (tm.target.hit ? 1.5 : 0.45);
     }
     for (const rm of rolloverMeshes) {
       rm.mat.emissiveIntensity = rm.r.lit ? 2.2 : 0.22;
+      rm.glow.material.opacity = rm.r.lit ? 0.8 : 0.08;
     }
 
     // Sync 3D Yellowstone Fly Fishing (bobbing float & leaping 3D trout!)
@@ -2044,6 +2273,8 @@
     // Dynamic Action Flash & Multiball Strobe
     if (actionFlashLight.intensity > 0.05) actionFlashLight.intensity *= 0.86;
     else actionFlashLight.intensity = 0;
+    actionGlow.sprite.position.copy(actionFlashLight.position);
+    actionGlow.material.opacity = Math.min(0.88, actionFlashLight.intensity * 0.22);
 
     if (strobeTimer > 0) {
       spiralLight.intensity = 2.6 + Math.sin(frameCount * 0.45) * 1.4;
@@ -2138,6 +2369,7 @@
     rollovers.forEach((r) => (r.lit = false));
     gameoverOverlay.classList.add("hidden");
     tiltOverlay.classList.add("hidden");
+    hideDrainBanner();
     spawnBall();
     setCallout("HOLD LAUNCH — TAP LEFT / RIGHT HALF FOR FLIPPERS (C = CAMERA)");
     updateHUD();
@@ -2154,9 +2386,18 @@
   function handleResize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Math.min(w, h) < 600 ? 1.5 : 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    const shadowSize = Math.min(w, h) < 600 ? 1024 : 2048;
+    if (mainSpot.shadow.mapSize.width !== shadowSize) {
+      mainSpot.shadow.mapSize.set(shadowSize, shadowSize);
+      if (mainSpot.shadow.map) {
+        mainSpot.shadow.map.dispose();
+        mainSpot.shadow.map = null;
+      }
+    }
   }
   window.addEventListener("resize", handleResize);
   handleResize();

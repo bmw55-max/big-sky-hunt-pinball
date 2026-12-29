@@ -189,6 +189,44 @@ html, body {
   transform: translateX(-50%) translateY(16px);
 }
 
+.drain-banner {
+  position: fixed;
+  z-index: 24;
+  top: 50%;
+  left: 50%;
+  width: max-content;
+  max-width: min(92vw, 760px);
+  padding: clamp(14px, 3vw, 24px) clamp(20px, 5vw, 48px);
+  border: 2px solid rgba(248, 215, 151, 0.95);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(32, 24, 18, 0.96), rgba(7, 10, 13, 0.94));
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.72), 0 0 30px rgba(219, 163, 82, 0.34);
+  color: #fff0c7;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(21px, 6vw, 52px);
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  line-height: 1.15;
+  text-align: center;
+  text-shadow: 0 2px 3px #000, 0 0 18px rgba(244, 194, 108, 0.42);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -46%) scale(0.96);
+  transition: opacity 160ms ease, transform 160ms ease, visibility 160ms;
+}
+
+.drain-banner.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.drain-banner.hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
 /* Overlays */
 .overlay {
   position: fixed;

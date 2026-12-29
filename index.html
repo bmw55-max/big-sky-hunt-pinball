@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>BIG SKY HUNT 3D — Modern Montana Pinball</title>
-  <link rel="stylesheet" href="style.css?v=16" />
+  <link rel="stylesheet" href="style.css?v=17" />
 </head>
 <body>
   <div class="arcade-room">
@@ -42,6 +43,7 @@
 
         <!-- Floating Launch Button (auto-visible when ball is in shooter lane) -->
         <button id="m-plunger" class="floating-launch" type="button">HOLD TO LAUNCH</button>
+        <div id="drain-banner" class="drain-banner hidden" aria-live="polite"></div>
 
         <div id="tilt-overlay" class="overlay hidden">
           <div class="overlay-card tilt-card">
@@ -153,7 +155,7 @@
   </div>
 
   <script src="lib/three.min.js"></script>
-  <script src="sound.js?v=16"></script>
-  <script src="game.js?v=16"></script>
+  <script src="sound.js?v=17"></script>
+  <script src="game.js?v=17"></script>
 </body>
 </html>

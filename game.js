@@ -95,6 +95,8 @@
   const keys = { left: false, right: false, plunger: false };
   let plungerCharge = 0;
   let plungerCharging = false;
+  const FIXED_STEP_MS = 1000 / 60;
+  const MAX_FRAME_STEPS = 4;
 
   // =========================================================================
   // PLAYFIELD GEOMETRY & MECHANISMS (Clean Clearances, Zero Stuck-Ball Traps)
@@ -286,9 +288,9 @@
     {
       side: "right",
       upper: true,
-      x: 454, y: 506, len: 52, radius: 7.5,
-      restAngle: Math.PI - 0.52, activeAngle: Math.PI + 0.55,
-      angle: Math.PI - 0.52, prevAngle: Math.PI - 0.52, angVel: 0,
+      x: 444, y: 520, len: 46, radius: 7.5,
+      restAngle: Math.PI - 0.5, activeAngle: Math.PI + 0.5,
+      angle: Math.PI - 0.5, prevAngle: Math.PI - 0.5, angVel: 0,
     },
   ];
 
@@ -1201,6 +1203,8 @@
   const sparkGeo = new THREE.SphereGeometry(0.11, 6, 6);
 
   function spawnBall(x = 506, y = 768, vx = 0, vy = 0, inShooter = true) {
+    plungerCharging = false;
+    plungerCharge = 0;
     const mesh = new THREE.Mesh(ballGeo, ballMat);
     mesh.castShadow = true;
     mesh.position.set(toWX(x), BALL_R * SCALE, toWZ(y));
@@ -1215,6 +1219,23 @@
     };
     balls.push(b);
     return b;
+  }
+
+  function reseatShooterBall(ball) {
+    if (cabinLock.holdBall === ball) {
+      cabinLock.holdBall = null;
+      cabinLock.holdTimer = 0;
+    }
+    ball.inShooter = true;
+    ball.rampMode = null;
+    ball.rampT = 0;
+    ball.x = 506;
+    ball.y = 768;
+    ball.vx = 0;
+    ball.vy = 0;
+    ball.z = BALL_R;
+    ball.stallFrames = 0;
+    setCallout("RE-LAUNCH!");
   }
 
   function removeBallAt(idx) {
@@ -1519,6 +1540,13 @@
     // Step each ball
     for (let bi = balls.length - 1; bi >= 0; bi--) {
       const ball = balls[bi];
+      if (
+        !Number.isFinite(ball.x) || !Number.isFinite(ball.y) ||
+        !Number.isFinite(ball.vx) || !Number.isFinite(ball.vy) ||
+        ball.x < -30 || ball.x > W + 30 || ball.y < -60
+      ) {
+        reseatShooterBall(ball);
+      }
       if (ball === cabinLock.holdBall) continue;
 
       // 3D Elevated Ramp Riding (Vertical 360° Loop OR Spinning Corkscrew Spiral!)
@@ -1555,6 +1583,11 @@
         ball.vx = 0;
         ball.vy = 0;
         ball.z = BALL_R;
+        continue;
+      }
+
+      if (Math.hypot(ball.vx, ball.vy) < 1 && ball.x > 490 && ball.y > 700) {
+        reseatShooterBall(ball);
         continue;
       }
 
@@ -1780,7 +1813,14 @@
 
       // 7. Automatic Ball Search (zero stuck-ball guarantee!)
       const spdNow = Math.hypot(ball.vx, ball.vy);
-      if (spdNow < 0.35 && ball.y < 760) {
+      const cradledOnHeldFlipper = (keys.left || keys.right) && ball.y > 680;
+      if (
+        spdNow < 0.35 &&
+        !ball.inShooter &&
+        !ball.rampMode &&
+        ball !== cabinLock.holdBall &&
+        !cradledOnHeldFlipper
+      ) {
         ball.stallFrames++;
         if (ball.stallFrames > 130) {
           ball.stallFrames = 0;
@@ -2012,10 +2052,10 @@
     const power = Math.max(0.32, plungerCharge);
     sb.inShooter = false;
     // Tuned launch velocity so ball clears top arch cleanly and drops right into center M-O-N-T, PIKE/BASS, & Grizzly!
-    sb.vy = -(13.8 + power * 4.4);
+    sb.vy = -(19.6 + power * 1.9);
     sb.vx = -0.35 - Math.random() * 0.3;
     ballSaveTimer = 60 * 10;
-    sound.launch(power);
+    sound.plunger(power);
     plungerCharge = 0;
     setCallout("BALL IN PLAY — AIM FOR SPIRAL RAMP, SPINNERS & CABIN LOCK!");
   }
@@ -2045,6 +2085,8 @@
 
   function resetGame() {
     while (balls.length > 0) removeBallAt(0);
+    plungerCharging = false;
+    plungerCharge = 0;
     score = 0;
     ballNum = 1;
     multiplier = 1;
@@ -2163,6 +2205,7 @@
     };
     launchBtn.addEventListener("pointerup", endLaunch);
     launchBtn.addEventListener("pointercancel", endLaunch);
+    launchBtn.addEventListener("pointerleave", endLaunch);
   }
 
   // HUD Buttons
@@ -2199,11 +2242,35 @@
   // =========================================================================
   // MAIN 60FPS ANIMATION LOOP
   // =========================================================================
+  window.__bigSky = {
+    get balls() { return balls; },
+    stepPhysics,
+    releasePlunger,
+    setCharge(v) { plungerCharge = v; },
+    flippers,
+  };
+
   resetGame();
+
+  let lastFrameTime = performance.now();
+  let accumulator = 0;
 
   function animate() {
     requestAnimationFrame(animate);
-    stepPhysics();
+    const now = performance.now();
+    const elapsed = Math.min(
+      Math.max(now - lastFrameTime, 0),
+      FIXED_STEP_MS * MAX_FRAME_STEPS,
+    );
+    lastFrameTime = now;
+    accumulator += elapsed;
+    let steps = 0;
+    while (accumulator >= FIXED_STEP_MS && steps < MAX_FRAME_STEPS) {
+      stepPhysics();
+      accumulator -= FIXED_STEP_MS;
+      steps++;
+    }
+    if (steps === MAX_FRAME_STEPS && accumulator >= FIXED_STEP_MS) accumulator = 0;
     sync3DScene();
     renderer.render(scene, camera);
   }

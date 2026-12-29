@@ -164,6 +164,29 @@ class PinballSound {
     osc.stop(now + 0.32);
   }
 
+  elkBugle() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(250, now);
+    osc.frequency.exponentialRampToValueAtTime(820, now + 0.34);
+    osc.frequency.exponentialRampToValueAtTime(460, now + 0.82);
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(900, now);
+    filter.Q.value = 2.2;
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.84);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.86);
+  }
+
   // Yellowstone River water splash when casting or trout leaps
   splash() {
     const ctx = this.ensure();
@@ -226,6 +249,24 @@ class PinballSound {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.16);
+  }
+
+  kickout() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(170, now);
+    osc.frequency.exponentialRampToValueAtTime(620, now + 0.09);
+    osc.frequency.exponentialRampToValueAtTime(280, now + 0.24);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.28);
   }
 
   fanfare() {

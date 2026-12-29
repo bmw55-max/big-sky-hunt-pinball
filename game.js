@@ -220,11 +220,15 @@
     shake: 0,
   };
 
-  // 3 Glossy Neon Pop Bumpers
+  // 7 High-Energy Montana Pop Bumpers (generous 40px+ clearance, zero stuck-ball risk)
   const bumpers = [
-    { x: 155, y: 318, r: 24, points: 250, label: "BUCK", color: "#ff6b1a", rim: "#ffe17d", flash: 0, pitch: 0 },
-    { x: 353, y: 318, r: 24, points: 250, label: "ELK",  color: "#1aa8ff", rim: "#b5f4ff", flash: 0, pitch: 1 },
-    { x: 254, y: 365, r: 26, points: 350, label: "CAMP", color: "#e62e3d", rim: "#ffd27d", flash: 0, pitch: 2 },
+    { x: 196, y: 152, r: 20, points: 300, label: "WOLF",  color: "#4a6fa5", rim: "#d4e6ff", flash: 0, pitch: 0 },
+    { x: 312, y: 152, r: 20, points: 300, label: "LION",  color: "#b87a28", rim: "#ffe3a8", flash: 0, pitch: 1 },
+    { x: 155, y: 318, r: 23, points: 250, label: "BUCK",  color: "#c95a1a", rim: "#ffe17d", flash: 0, pitch: 2 },
+    { x: 353, y: 318, r: 23, points: 250, label: "ELK",   color: "#1f7db8", rim: "#b5f4ff", flash: 0, pitch: 3 },
+    { x: 254, y: 365, r: 25, points: 350, label: "CAMP",  color: "#b82834", rim: "#ffd27d", flash: 0, pitch: 4 },
+    { x: 156, y: 406, r: 20, points: 300, label: "MOOSE", color: "#2d7d46", rim: "#c4f5d2", flash: 0, pitch: 5 },
+    { x: 352, y: 406, r: 20, points: 300, label: "TROUT", color: "#1c808c", rim: "#bff4fa", flash: 0, pitch: 6 },
   ];
 
   // Puzzle 1: Left Whitetail Deer Sequence Targets (W -> T -> M) — 30px clear gaps between targets!

@@ -369,8 +369,8 @@
   scene.add(ambientLight);
 
   const mainSpot = new THREE.SpotLight(0xffe7c7, 1.45, 100, Math.PI / 4.6, 0.68, 1.5);
-  mainSpot.position.set(-5, 34, -24);
-  mainSpot.target.position.set(0, 0, 2);
+  mainSpot.position.set(-3, 30, 20);
+  mainSpot.target.position.set(0, 0, -3);
   mainSpot.castShadow = true;
   mainSpot.shadow.mapSize.width = isPhoneViewport() ? 1024 : 2048;
   mainSpot.shadow.mapSize.height = isPhoneViewport() ? 1024 : 2048;
@@ -560,12 +560,17 @@
 
       const fade = g.createLinearGradient(0, H * 0.32, 0, H * 0.67);
       fade.addColorStop(0, "rgba(13, 19, 17, 0)");
-      fade.addColorStop(0.55, "rgba(13, 19, 17, 0.76)");
-      fade.addColorStop(1, "#111610");
+      fade.addColorStop(0.55, "rgba(13, 19, 17, 0.5)");
+      fade.addColorStop(1, "rgba(13, 19, 17, 0.72)");
       g.fillStyle = fade;
-      g.fillRect(0, H * 0.25, W, H * 0.5);
-      g.fillStyle = "#111610";
-      g.fillRect(0, H * 0.67, W, H * 0.33);
+      g.fillRect(0, H * 0.32, W, H * 0.35);
+      drawCover(g, photos.moose, 0, H * 0.67, W, H * 0.33);
+      const lowerShade = g.createLinearGradient(0, H * 0.62, 0, H);
+      lowerShade.addColorStop(0, "rgba(13, 19, 17, 0.72)");
+      lowerShade.addColorStop(0.18, "rgba(13, 19, 17, 0.5)");
+      lowerShade.addColorStop(1, "rgba(8, 10, 9, 0.62)");
+      g.fillStyle = lowerShade;
+      g.fillRect(0, H * 0.62, W, H * 0.38);
 
       const vignette = g.createRadialGradient(W * 0.5, H * 0.38, 90, W * 0.5, H * 0.48, 420);
       vignette.addColorStop(0, "rgba(10, 14, 12, 0)");
@@ -587,6 +592,9 @@
       g.strokeStyle = photos.river && photos.river.complete && photos.river.naturalWidth
         ? g.createPattern(photos.river, "repeat")
         : "#235369";
+      g.stroke();
+      g.lineWidth = 40;
+      g.strokeStyle = "rgba(18, 62, 74, 0.45)";
       g.stroke();
       g.lineWidth = 1.5;
       g.strokeStyle = "rgba(228, 232, 220, 0.22)";
@@ -756,7 +764,7 @@
   // =========================================================================
   const tableGroup = new THREE.Group();
   scene.add(tableGroup);
-  const actionGlow = makeGlowSprite(0xffd4a0, 8, 0);
+  const actionGlow = makeGlowSprite(0xffd4a0, 4.5, 0);
   actionGlow.sprite.position.copy(actionFlashLight.position);
   tableGroup.add(actionGlow.sprite);
 
@@ -764,10 +772,10 @@
   const pfGeo = new THREE.BoxGeometry(W * SCALE, 0.5, H * SCALE);
   const pfMat = new THREE.MeshPhysicalMaterial({
     map: createPlayfieldTexture(),
-    roughness: 0.2,
-    metalness: 0.04,
-    clearcoat: 1,
-    clearcoatRoughness: 0.08,
+    roughness: 0.55,
+    metalness: 0.02,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.12,
   });
   const playfieldMesh = new THREE.Mesh(pfGeo, pfMat);
   playfieldMesh.position.set(0, -0.25, 0);
@@ -920,8 +928,14 @@
     mesh.receiveShadow = true;
     tableGroup.add(mesh);
   }
+  const guideMat = new THREE.MeshStandardMaterial({
+    color: 0x1b1d21,
+    metalness: 0.7,
+    roughness: 0.38,
+    envMapIntensity: 0.55,
+  });
   for (const w of walls) {
-    add3DWallSegment(w.x1, w.y1, w.x2, w.y2, 1.05, chromeMat, 0.24);
+    add3DWallSegment(w.x1, w.y1, w.x2, w.y2, 1.05, guideMat, 0.24);
   }
 
   // 5. 3D Slingshot Triangular Assemblies (with glowing rubber bumpers!)
@@ -2121,6 +2135,60 @@
   // =========================================================================
   // 3D VISUAL SYNC, ANIMATIONS & RESPONSIVE CAMERA (LAPTOP + IPAD + MOBILE)
   // =========================================================================
+  let playerFitCache = null;
+  function getPlayerViewFit() {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const key = vw + "x" + vh;
+    if (playerFitCache && playerFitCache.key === key) return playerFitCache;
+    const aspect = vw / vh;
+    const elev = aspect < 0.85 ? 0.86 : 0.7;
+    const hx = W * SCALE / 2 + 1.0;
+    const pts = [
+      [-hx, 0.9, H * SCALE / 2 + 1.3], [hx, 0.9, H * SCALE / 2 + 1.3],
+      [-hx, 0.4, -H * SCALE / 2], [hx, 0.4, -H * SCALE / 2],
+      [-hx, 10.8, -H * SCALE / 2 - 0.1], [hx, 10.8, -H * SCALE / 2 - 0.1],
+    ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    const topLimit = 0.9;
+    const bottomLimit = aspect < 0.85 ? -0.84 : -0.86;
+    const sideLimit = 0.97;
+    const look = new THREE.Vector3(0, 2.0, 0);
+    const probe = camera.clone();
+    probe.aspect = aspect;
+    probe.clearViewOffset();
+    probe.updateProjectionMatrix();
+    const measure = (dist, lookZ) => {
+      look.z = lookZ;
+      probe.position.set(0, look.y + Math.sin(elev) * dist, look.z + Math.cos(elev) * dist);
+      probe.lookAt(look);
+      probe.updateMatrixWorld(true);
+      let xMax = 0, yMin = Infinity, yMax = -Infinity;
+      for (const p of pts) {
+        const v = p.clone().project(probe);
+        xMax = Math.max(xMax, Math.abs(v.x));
+        yMin = Math.min(yMin, v.y);
+        yMax = Math.max(yMax, v.y);
+      }
+      return { xMax, yMin, yMax };
+    };
+    let lookZ = 0, dist = 40;
+    for (let pass = 0; pass < 4; pass++) {
+      let lo = 8, hi = 160;
+      for (let i = 0; i < 40; i++) {
+        const mid = (lo + hi) / 2;
+        const m = measure(mid, lookZ);
+        const fits = m.xMax <= sideLimit && (m.yMax - m.yMin) <= (topLimit - bottomLimit);
+        if (fits) hi = mid; else lo = mid;
+      }
+      dist = hi;
+      const m = measure(dist, lookZ);
+      const centerErr = (m.yMax + m.yMin) / 2 - (topLimit + bottomLimit) / 2;
+      lookZ -= centerErr * 14;
+    }
+    measure(dist, lookZ);
+    playerFitCache = { key, pos: probe.position.clone(), look: look.clone() };
+    return playerFitCache;
+  }
+
   function updateCamera() {
     const aspect = window.innerWidth / window.innerHeight;
     const isPortrait = aspect < 0.85;
@@ -2135,16 +2203,9 @@
 
     let targetPos, lookTarget;
     if (cameraMode === 0) {
-      const halfVertical = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-      const halfHorizontal = halfVertical * aspect;
-      const fitDistance = Math.max(44 / (2 * halfVertical), 24.5 / (2 * halfHorizontal)) * 1.08;
-      lookTarget = new THREE.Vector3(trackX * 0.35, 2.5, -1.5 + trackZ);
-      const viewAngle = isPortrait ? 0.34 : 0.38;
-      targetPos = lookTarget.clone().add(new THREE.Vector3(
-        trackX,
-        Math.sin(viewAngle) * fitDistance,
-        Math.cos(viewAngle) * fitDistance
-      ));
+      const fit = getPlayerViewFit();
+      lookTarget = fit.look.clone();
+      targetPos = fit.pos.clone();
     } else if (cameraMode === 1) {
       // 3D Low Action Angle (closer, steeper perspective!)
       const distBoost = isPortrait ? 1.35 : 1.05;
@@ -2274,7 +2335,7 @@
     if (actionFlashLight.intensity > 0.05) actionFlashLight.intensity *= 0.86;
     else actionFlashLight.intensity = 0;
     actionGlow.sprite.position.copy(actionFlashLight.position);
-    actionGlow.material.opacity = Math.min(0.88, actionFlashLight.intensity * 0.22);
+    actionGlow.material.opacity = Math.min(0.35, actionFlashLight.intensity * 0.09);
 
     if (strobeTimer > 0) {
       spiralLight.intensity = 2.6 + Math.sin(frameCount * 0.45) * 1.4;

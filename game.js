@@ -16,6 +16,7 @@
   const gameOverOverlay = document.getElementById("gameover-overlay");
   const finalScoreEl = document.getElementById("final-score");
   const finalTrophiesEl = document.getElementById("final-trophies");
+  const finalFishEl = document.getElementById("final-fish");
   const finalLoopsEl = document.getElementById("final-loops");
   const finalBestEl = document.getElementById("final-best");
   const playAgainBtn = document.getElementById("play-again-btn");
@@ -36,6 +37,7 @@
     deer: { card: document.getElementById("puzzle-deer"), status: document.getElementById("status-deer"), fill: document.getElementById("fill-deer") },
     elk:  { card: document.getElementById("puzzle-elk"),  status: document.getElementById("status-elk"),  fill: document.getElementById("fill-elk") },
     bear: { card: document.getElementById("puzzle-bear"), status: document.getElementById("status-bear"), fill: document.getElementById("fill-bear") },
+    fish: { card: document.getElementById("puzzle-fish"), status: document.getElementById("status-fish"), fill: document.getElementById("fill-fish") },
     grand:{ card: document.getElementById("puzzle-grand"),status: document.getElementById("status-grand"),fill: document.getElementById("fill-grand") },
   };
 
@@ -56,6 +58,7 @@
   let extraBallAwarded = false;
   let multiplier = 1;
   let loopsRidden = 0;
+  let fishCaught = 0;
   let gameOver = false;
   let tilted = false;
   let tiltWarnings = 0;
@@ -67,7 +70,7 @@
   let calloutTimer = 0;
   let frameCount = 0;
 
-  // 4 Interactive Hunting Puzzles State
+  // 5 Interactive Hunting & Fishing Puzzles State
   const puzzles = {
     deerStep: 0,       // 0 -> W, 1 -> T, 2 -> M, 3 -> beaten!
     deerBeaten: false,
@@ -75,9 +78,21 @@
     elkBeaten: false,
     bearHits: 0,       // 0..5 hits on center Grizzly Boss
     bearBeaten: false,
+    fishStep: 0,       // 0 -> Cast, 1 -> Fish On!, 2 -> Landed Trout!
+    fishBeaten: false,
     grandActive: false,
     grandTimer: 0,
     grandBeaten: false,
+  };
+
+  // Yellowstone River Fly Fishing Hole (rollover zone right on the river!)
+  const fishingSpot = {
+    x: 254,
+    y: 472,
+    r: 26,
+    cooldown: 0,
+    splashTimer: 0,
+    jumpTimer: 0,
   };
 
   const input = { left: false, right: false, plunger: false };
@@ -943,7 +958,7 @@
 
   function checkGrandSlam() {
     if (puzzles.grandBeaten) return;
-    if (puzzles.deerBeaten && puzzles.elkBeaten && puzzles.bearBeaten) {
+    if (puzzles.deerBeaten && puzzles.elkBeaten && puzzles.bearBeaten && puzzles.fishBeaten) {
       puzzles.grandBeaten = true;
       puzzles.grandActive = true;
       puzzles.grandTimer = 1500; // 25 seconds of 2X Wizard Mode!
@@ -970,7 +985,7 @@
   }
 
   function countPuzzlesBeaten() {
-    return [puzzles.deerBeaten, puzzles.elkBeaten, puzzles.bearBeaten, puzzles.grandBeaten].filter(Boolean).length;
+    return [puzzles.deerBeaten, puzzles.elkBeaten, puzzles.bearBeaten, puzzles.fishBeaten, puzzles.grandBeaten].filter(Boolean).length;
   }
 
   function updateHUD() {
@@ -1006,8 +1021,17 @@
     puzzleEls.bear.status.textContent = puzzles.bearBeaten ? "BEATEN!" : `${puzzles.bearHits}/5 HITS`;
     puzzleEls.bear.fill.style.width = `${(puzzles.bearHits / 5) * 100}%`;
 
-    // Puzzle 4: Big Sky Grand Slam
-    const preDone = [puzzles.deerBeaten, puzzles.elkBeaten, puzzles.bearBeaten].filter(Boolean).length;
+    // Puzzle 4: Yellowstone Fly Fishing
+    if (puzzleEls.fish && puzzleEls.fish.card) {
+      puzzleEls.fish.card.classList.toggle("beaten", puzzles.fishBeaten);
+      puzzleEls.fish.card.classList.toggle("active", !puzzles.fishBeaten && puzzles.fishStep > 0);
+      const fishLabels = ["CAST!", "FISH ON! 1/3", "REEL IT! 2/3"];
+      puzzleEls.fish.status.textContent = puzzles.fishBeaten ? `CAUGHT (${fishCaught})` : fishLabels[puzzles.fishStep];
+      puzzleEls.fish.fill.style.width = puzzles.fishBeaten ? "100%" : `${(puzzles.fishStep / 3) * 100}%`;
+    }
+
+    // Puzzle 5: Big Sky Grand Slam
+    const preDone = [puzzles.deerBeaten, puzzles.elkBeaten, puzzles.bearBeaten, puzzles.fishBeaten].filter(Boolean).length;
     puzzleEls.grand.card.classList.toggle("beaten", puzzles.grandBeaten);
     puzzleEls.grand.card.classList.toggle("active", puzzles.grandActive);
     if (puzzles.grandActive) {
@@ -1017,8 +1041,8 @@
       puzzleEls.grand.status.textContent = "BEATEN!";
       puzzleEls.grand.fill.style.width = "100%";
     } else {
-      puzzleEls.grand.status.textContent = `${preDone}/3`;
-      puzzleEls.grand.fill.style.width = `${(preDone / 3) * 100}%`;
+      puzzleEls.grand.status.textContent = `${preDone}/4`;
+      puzzleEls.grand.fill.style.width = `${(preDone / 4) * 100}%`;
     }
   }
 
@@ -1049,6 +1073,7 @@
     extraBallAwarded = false;
     multiplier = 1;
     loopsRidden = 0;
+    fishCaught = 0;
     gameOver = false;
     tilted = false;
     tiltWarnings = 0;
@@ -1062,6 +1087,11 @@
     puzzles.elkBeaten = false;
     puzzles.bearHits = 0;
     puzzles.bearBeaten = false;
+    puzzles.fishStep = 0;
+    puzzles.fishBeaten = false;
+    fishingSpot.cooldown = 0;
+    fishingSpot.splashTimer = 0;
+    fishingSpot.jumpTimer = 0;
     puzzles.grandActive = false;
     puzzles.grandTimer = 0;
     puzzles.grandBeaten = false;
@@ -1247,6 +1277,9 @@
     bumpers.forEach((b) => { if (b.flash > 0) b.flash -= 1; });
     walls.forEach((w) => { if (w.flash > 0) w.flash -= 1; });
     rollovers.forEach((r) => { if (r.cooldown > 0) r.cooldown -= 1; });
+    if (fishingSpot.cooldown > 0) fishingSpot.cooldown -= 1;
+    if (fishingSpot.splashTimer > 0) fishingSpot.splashTimer -= 1;
+    if (fishingSpot.jumpTimer > 0) fishingSpot.jumpTimer -= 1;
     deerTargets.forEach((t) => { if (t.flash > 0) t.flash -= 1; });
     rightTargets.forEach((t) => { if (t.flash > 0) t.flash -= 1; });
 
@@ -1552,6 +1585,42 @@
           }
         });
 
+        // Yellowstone River Fly Fishing Hole rollover sensor (zero stuck-ball risk!)
+        if (fishingSpot.cooldown === 0 && !ball.inShooter) {
+          const fd = Math.hypot(ball.x - fishingSpot.x, ball.y - fishingSpot.y);
+          if (fd < fishingSpot.r + BALL_R) {
+            fishingSpot.cooldown = 36;
+            fishingSpot.splashTimer = 34;
+            fishingSpot.jumpTimer = 58;
+            spawnSparks(fishingSpot.x, fishingSpot.y, "#2ae8ff", 16);
+            spawnSparks(fishingSpot.x, fishingSpot.y, "#ffffff", 10);
+            if (puzzles.fishStep === 0) {
+              puzzles.fishStep = 1;
+              sound.splash();
+              addScore(800, fishingSpot.x, fishingSpot.y - 16, "#2ae8ff");
+              spawnPopup(fishingSpot.x, fishingSpot.y - 30, "CAST OUT!", "#2ae8ff");
+              setCallout("LINE CAST IN YELLOWSTONE RIVER! HIT BOBBER TO HOOK A TROUT!", 200);
+            } else if (puzzles.fishStep === 1) {
+              puzzles.fishStep = 2;
+              sound.fishReel();
+              addScore(1500, fishingSpot.x, fishingSpot.y - 16, "#ffe45e");
+              spawnPopup(fishingSpot.x, fishingSpot.y - 30, "FISH ON!", "#ffe45e");
+              setCallout("FISH ON! CUTTHROAT TROUT HOOKED — HIT RIVER AGAIN TO LAND IT!", 220);
+            } else {
+              puzzles.fishStep = 0;
+              puzzles.fishBeaten = true;
+              fishCaught += 1;
+              sound.splash();
+              sound.fanfare();
+              addScore(7500, fishingSpot.x, fishingSpot.y - 18, "#3df57a");
+              spawnPopup(fishingSpot.x, fishingSpot.y - 36, "TROPHY TROUT! +7,500", "#3df57a");
+              setCallout(`★ TROPHY CUTTHROAT TROUT LANDED (#${fishCaught})! +7,500 BONUS! ★`, 260);
+              checkGrandSlam();
+            }
+            updateHUD();
+          }
+        }
+
         // Ball-to-ball collision during Multiball
         for (let bj = bi + 1; bj < balls.length; bj++) {
           const b2 = balls[bj];
@@ -1620,7 +1689,8 @@
             } else {
               gameOver = true;
               finalScoreEl.textContent = score.toLocaleString();
-              finalTrophiesEl.textContent = `${countPuzzlesBeaten()} / 4`;
+              finalTrophiesEl.textContent = `${countPuzzlesBeaten()} / 5`;
+              if (finalFishEl) finalFishEl.textContent = String(fishCaught);
               finalLoopsEl.textContent = String(loopsRidden);
               finalBestEl.textContent = highScore.toLocaleString();
               gameOverOverlay.classList.remove("hidden");
@@ -1728,6 +1798,120 @@
       ctx.fillText(r.label, r.x, r.y + 1);
       ctx.restore();
     });
+
+    // 4b. Yellowstone River Fly Fishing Hole (Bobber + Leaping Cutthroat Trout!)
+    {
+      const fx = fishingSpot.x;
+      const fy = fishingSpot.y;
+      ctx.save();
+
+      // Animated turquoise river ripples
+      const ripplePhase = (frameCount % 60) / 60;
+      for (let i = 0; i < 2; i++) {
+        const p = (ripplePhase + i * 0.5) % 1;
+        ctx.beginPath();
+        ctx.ellipse(fx, fy, 12 + p * 22, 7 + p * 12, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(180, 250, 255, ${(1 - p) * 0.55})`;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+
+      // Extra splash ring when hit
+      if (fishingSpot.splashTimer > 0) {
+        const sp = 1 - fishingSpot.splashTimer / 34;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 14 + sp * 32, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - sp) * 0.9})`;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      // Classic red-and-white fishing bobber (dunks fast when FISH ON!)
+      const bobSpeed = puzzles.fishStep === 2 ? 0.45 : 0.1;
+      const bobAmp = puzzles.fishStep === 2 ? 4.5 : 2;
+      const by = fy - 2 + Math.sin(frameCount * bobSpeed) * bobAmp;
+      ctx.beginPath();
+      ctx.arc(fx - 12, by, 7, Math.PI, 0);
+      ctx.fillStyle = "#ff3b30";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(fx - 12, by, 7, 0, Math.PI);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(fx - 12, by, 7, 0, Math.PI * 2);
+      ctx.strokeStyle = "#111b2b";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Animated Montana Cutthroat Trout (swims calmly, leaps out of the river when hooked/caught!)
+      let tx = fx + 10 + Math.sin(frameCount * 0.06) * 6;
+      let ty = fy + Math.cos(frameCount * 0.08) * 3;
+      let trot = Math.sin(frameCount * 0.08) * 0.18;
+      if (fishingSpot.jumpTimer > 0) {
+        const jp = 1 - fishingSpot.jumpTimer / 58;
+        tx = fx - 14 + jp * 36;
+        ty = fy - Math.sin(jp * Math.PI) * 34;
+        trot = (jp - 0.5) * 1.6;
+      }
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate(trot);
+      // Tail fin
+      ctx.beginPath();
+      ctx.moveTo(-12, 0);
+      ctx.lineTo(-19, -6);
+      ctx.lineTo(-19, 6);
+      ctx.closePath();
+      ctx.fillStyle = "#6e9e4a";
+      ctx.fill();
+      // Trout body (olive-gold back, silver belly)
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 6.2, 0, 0, Math.PI * 2);
+      const tGrad = ctx.createLinearGradient(0, -6, 0, 6);
+      tGrad.addColorStop(0, "#4c7d3b");
+      tGrad.addColorStop(0.55, "#b7d979");
+      tGrad.addColorStop(1, "#e8f6ff");
+      ctx.fillStyle = tGrad;
+      ctx.fill();
+      ctx.strokeStyle = "#1a331d";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      // Signature Montana Cutthroat red throat slash!
+      ctx.beginPath();
+      ctx.moveTo(4, 3);
+      ctx.lineTo(9, 4.2);
+      ctx.strokeStyle = "#ff3b30";
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // Spots & eye
+      ctx.fillStyle = "#1a2618";
+      ctx.beginPath(); ctx.arc(-4, -1.5, 1.1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-8, 0.5, 1.0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(1, -2.0, 1.0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(8.5, -1.2, 1.9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#080c12";
+      ctx.beginPath(); ctx.arc(9, -1.2, 1.0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Glowing status tag under the fishing hole
+      const tagText = puzzles.fishStep === 2 ? "FISH ON!" : (puzzles.fishStep === 1 ? "REEL 1/3" : "CAST HERE");
+      ctx.fillStyle = "rgba(5, 18, 30, 0.85)";
+      ctx.strokeStyle = puzzles.fishStep === 2 ? "#ffe45e" : "#2ae8ff";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(fx - 31, fy + 16, 62, 14, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = puzzles.fishStep === 2 ? "#ffe45e" : "#9af4ff";
+      ctx.font = "900 8.5px 'Courier New', monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(tagText, fx, fy + 23);
+
+      ctx.restore();
+    }
 
     // 5. Left Deer Sequence Targets (W -> T -> M)
     deerTargets.forEach((t, idx) => {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>BIG SKY HUNT '78 — Montana Arcade Pinball</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
   <div class="arcade-room">
@@ -52,7 +52,8 @@
             <h2>GAME OVER</h2>
             <div class="final-stats">
               <div><span>FINAL SCORE</span><strong id="final-score">0</strong></div>
-              <div><span>PUZZLES BEATEN</span><strong id="final-trophies">0 / 4</strong></div>
+              <div><span>PUZZLES BEATEN</span><strong id="final-trophies">0 / 5</strong></div>
+              <div><span>TROUT CAUGHT</span><strong id="final-fish">0</strong></div>
               <div><span>LOOPS RIDDEN</span><strong id="final-loops">0</strong></div>
               <div><span>BEST SCORE</span><strong id="final-best">0</strong></div>
             </div>
@@ -100,13 +101,23 @@
               <div class="p-bar"><div class="p-fill" id="fill-bear"></div></div>
             </div>
 
+            <div class="puzzle-item" id="puzzle-fish">
+              <div class="p-head">
+                <span class="lamp"></span>
+                <span class="p-title">4. YELLOWSTONE FLY FISHING</span>
+                <span class="p-status" id="status-fish">CAST!</span>
+              </div>
+              <div class="p-desc">Hit the river bobber 3x to cast, hook &amp; land a Trophy Cutthroat Trout!</div>
+              <div class="p-bar"><div class="p-fill" id="fill-fish"></div></div>
+            </div>
+
             <div class="puzzle-item" id="puzzle-grand">
               <div class="p-head">
                 <span class="lamp"></span>
-                <span class="p-title">4. BIG SKY GRAND SLAM</span>
+                <span class="p-title">5. BIG SKY GRAND SLAM</span>
                 <span class="p-status" id="status-grand">LOCKED</span>
               </div>
-              <div class="p-desc">Beat all 3 puzzles for 2X Wizard Mode frenzy!</div>
+              <div class="p-desc">Beat all 4 puzzles for 2X Wizard Mode frenzy!</div>
               <div class="p-bar"><div class="p-fill" id="fill-grand"></div></div>
             </div>
           </div>
@@ -138,7 +149,7 @@
     </div>
   </div>
 
-  <script src="sound.js?v=6"></script>
-  <script src="game.js?v=6"></script>
+  <script src="sound.js?v=7"></script>
+  <script src="game.js?v=7"></script>
 </body>
 </html>

@@ -222,7 +222,7 @@
 
   // 7 High-Energy Montana Pop Bumpers (generous 40px+ clearance, zero stuck-ball risk)
   const bumpers = [
-    { x: 196, y: 152, r: 20, points: 300, label: "FISH",  color: "#1a6f8a", rim: "#bcefff", flash: 0, pitch: 0 },
+    { x: 196, y: 152, r: 20, points: 300, label: "PIKE",  color: "#1a6f8a", rim: "#bcefff", flash: 0, pitch: 0 },
     { x: 312, y: 152, r: 20, points: 300, label: "BASS",  color: "#227866", rim: "#bff5e6", flash: 0, pitch: 1 },
     { x: 155, y: 318, r: 23, points: 250, label: "BUCK",  color: "#c95a1a", rim: "#ffe17d", flash: 0, pitch: 2 },
     { x: 353, y: 318, r: 23, points: 250, label: "ELK",   color: "#1f7db8", rim: "#b5f4ff", flash: 0, pitch: 3 },

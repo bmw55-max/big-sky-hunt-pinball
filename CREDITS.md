@@ -13,3 +13,7 @@
 | `assets/env_bar.jpg`, `assets/env_bar_bg.jpg` | [Warm Bar](https://polyhaven.com/a/warm_bar) | CC0; the background copy is blurred and dimmed |
 | `assets/walnut_diff.jpg`, `assets/walnut_nor.jpg`, `assets/walnut_rough.jpg` | [Black Walnut Veneer 01](https://polyhaven.com/a/black_walnut_veneer_01) | CC0; resized and recompressed |
 | `assets/metal_diff.jpg`, `assets/metal_nor.jpg`, `assets/metal_rough.jpg` | [Metal Plate](https://polyhaven.com/a/metal_plate) | CC0; resized and recompressed |
+| `assets/space_nebula.jpg` | [File:NASA’s Webb Reveals Cosmic Cliffs, Glittering Landscape of Star Birth.jpg](https://commons.wikimedia.org/wiki/File:NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs,_Glittering_Landscape_of_Star_Birth.jpg) | Public domain (NASA); resized and recompressed |
+| `assets/space_planet.jpg` | [File:Saturn during Equinox.jpg](https://commons.wikimedia.org/wiki/File:Saturn_during_Equinox.jpg) | Public domain (NASA); resized and recompressed |
+| `assets/creature_meadow.jpg` | [File:Alpine wildflowers flower meadow hurricane ridge summer c bubar june 27 2014 (17297573076).jpg](https://commons.wikimedia.org/wiki/File:Alpine_wildflowers_flower_meadow_hurricane_ridge_summer_c_bubar_june_27_2014_(17297573076).jpg) | Public domain; resized and recompressed |
+| `assets/wizard_castle.jpg` | [File:Prague Castle at Night viewed from Charles Bridge.jpg](https://commons.wikimedia.org/wiki/File:Prague_Castle_at_Night_viewed_from_Charles_Bridge.jpg) | CC0; resized and recompressed |

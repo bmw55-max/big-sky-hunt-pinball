@@ -332,6 +332,253 @@ html, body {
   display: flex;
 }
 
+.mission-panel,
+.challenge-hud {
+  position: fixed;
+  left: 50%;
+  z-index: 19;
+  transform: translateX(-50%);
+  max-width: min(88vw, 460px);
+  border: 1px solid rgba(222, 188, 118, 0.72);
+  border-radius: 9px;
+  background: rgba(7, 12, 15, 0.88);
+  color: #fff0c7;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  text-align: center;
+}
+
+.mission-panel {
+  top: calc(max(6px, env(safe-area-inset-top)) + 58px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 9px;
+  font-family: "Courier New", monospace;
+  font-size: clamp(9px, 2.5vw, 12px);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.mission-panel.hidden,
+.challenge-hud.hidden {
+  display: none;
+}
+
+#mission-name {
+  color: #ffd784;
+  white-space: nowrap;
+}
+
+#mission-stage {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mission-timer {
+  color: #8ee5dc;
+  white-space: nowrap;
+}
+
+.challenge-hud {
+  top: calc(max(6px, env(safe-area-inset-top)) + 87px);
+  padding: 4px 10px;
+  color: #8ee5dc;
+  font: 800 10px "Courier New", monospace;
+}
+
+.mission-banner {
+  position: fixed;
+  z-index: 25;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: min(88vw, 520px);
+  padding: 12px 18px 12px 12px;
+  border: 2px solid rgba(248, 215, 151, 0.95);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(32, 24, 18, 0.96), rgba(7, 10, 13, 0.94));
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.72), 0 0 30px rgba(219, 163, 82, 0.34);
+  color: #fff0c7;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.mission-banner.hidden {
+  display: none;
+}
+
+.mission-banner img {
+  width: clamp(54px, 16vw, 82px);
+  height: clamp(54px, 16vw, 82px);
+  border: 2px solid #c7a96a;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.mission-banner strong {
+  max-width: 58vw;
+  font: 700 clamp(16px, 4.3vw, 24px) Georgia, serif;
+}
+
+.levels-row {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border: 1px solid rgba(245, 185, 66, 0.35);
+  border-radius: 6px;
+  background: rgba(5, 9, 15, 0.72);
+  color: #8ee5dc;
+  font: 800 10px "Courier New", monospace;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.theme-picker {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(18px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 50% 10%, rgba(82, 58, 29, 0.94), rgba(4, 7, 10, 0.98) 70%);
+  overflow-y: auto;
+}
+
+.theme-picker.hidden {
+  display: none;
+}
+
+.theme-picker-card {
+  width: min(100%, 760px);
+  text-align: center;
+}
+
+.theme-picker-card h1 {
+  margin: 0 0 6px;
+  color: #ffe5ad;
+  font: 700 clamp(24px, 7vw, 42px) Georgia, serif;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
+}
+
+.theme-picker-card > p {
+  margin: 0 0 16px;
+  color: #d9c9aa;
+  font: 12px "Trebuchet MS", sans-serif;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.theme-choice {
+  min-width: 0;
+  padding: 0 0 9px;
+  overflow: hidden;
+  border: 2px solid rgba(209, 175, 112, 0.72);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(30, 35, 31, 0.98), rgba(8, 12, 14, 0.98));
+  color: #fff0c7;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.theme-choice:active {
+  border-color: #fff0c7;
+  transform: scale(0.98);
+}
+
+.theme-choice img {
+  display: block;
+  width: 100%;
+  height: clamp(88px, 20vh, 150px);
+  margin-bottom: 7px;
+  object-fit: cover;
+}
+
+.theme-choice strong,
+.theme-choice small {
+  display: block;
+  padding: 0 5px;
+}
+
+.theme-choice strong {
+  font: 700 clamp(11px, 3vw, 15px) Georgia, serif;
+  letter-spacing: 0.035em;
+}
+
+.theme-choice small {
+  margin-top: 3px;
+  color: #c7b896;
+  font-size: 10px;
+}
+
+.challenge-result {
+  margin: 0 0 12px;
+  color: #8ee5dc;
+  font: 700 11px "Courier New", monospace;
+}
+
+.challenge-btn {
+  width: 100%;
+  margin: 0 0 8px;
+  background: linear-gradient(180deg, #31857c, #15514d);
+  border-color: #a0e6d5;
+}
+
+.challenge-link-box {
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 8px;
+  border: 1px solid #a0e6d5;
+  border-radius: 6px;
+  background: #f3f0e6;
+  color: #15221e;
+  font: 11px "Courier New", monospace;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.challenge-link-box.hidden,
+.challenge-result.hidden {
+  display: none;
+}
+
+@media (max-width: 420px) {
+  .floating-hud {
+    gap: 2px;
+  }
+
+  .hud-pill {
+    gap: 2px;
+    padding: 2px 4px;
+    font-size: 8px;
+    letter-spacing: 0.2px;
+  }
+
+  .hud-actions {
+    gap: 1px;
+  }
+
+  .hud-btn {
+    padding: 3px 4px;
+    font-size: 7.5px;
+    letter-spacing: 0.2px;
+  }
+
+  .mission-panel {
+    gap: 5px;
+    padding: 4px 7px;
+  }
+}
+
 .drawer-header,
 .arcade-card {
   width: 100%;

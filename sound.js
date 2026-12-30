@@ -3,6 +3,11 @@ class PinballSound {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.theme = "hunting";
+  }
+
+  setTheme(theme) {
+    this.theme = theme;
   }
 
   ensure() {
@@ -43,12 +48,19 @@ class PinballSound {
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const freqs = [587.33, 698.46, 880.0];
+    const flavors = {
+      hunting: { freqs: [587.33, 698.46, 880.0], wave: "sine", thump: "square" },
+      space: { freqs: [440, 622.25, 830.61], wave: "triangle", thump: "sawtooth" },
+      creatures: { freqs: [523.25, 659.25, 783.99], wave: "sine", thump: "triangle" },
+      wizard: { freqs: [392, 587.33, 783.99], wave: "triangle", thump: "square" },
+    };
+    const flavor = flavors[this.theme] || flavors.hunting;
+    const freqs = flavor.freqs;
     const base = freqs[pitchIndex % freqs.length];
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = "sine";
+    osc.type = flavor.wave;
     osc.frequency.setValueAtTime(base, now);
     osc.frequency.exponentialRampToValueAtTime(base * 1.03, now + 0.14);
     gain.gain.setValueAtTime(0.24, now);
@@ -60,7 +72,7 @@ class PinballSound {
 
     const thump = ctx.createOscillator();
     const tGain = ctx.createGain();
-    thump.type = "square";
+    thump.type = flavor.thump;
     thump.frequency.setValueAtTime(140, now);
     thump.frequency.exponentialRampToValueAtTime(48, now + 0.05);
     tGain.gain.setValueAtTime(0.14, now);

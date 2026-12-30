@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>BIG SKY HUNT 3D — Modern Montana Pinball</title>
-  <link rel="stylesheet" href="style.css?v=17" />
+  <title>BIG SKY HUNT — Modern Pinball</title>
+  <link rel="stylesheet" href="style.css?v=18" />
 </head>
 <body>
   <div class="arcade-room">
@@ -26,6 +26,7 @@
         <div class="hud-actions">
           <button id="m-cam" class="hud-btn" type="button">3D CAM</button>
           <button id="btn-puzzles" class="hud-btn" type="button">PUZZLES</button>
+          <button id="btn-theme" class="hud-btn" type="button">THEME</button>
           <button id="m-nudge" class="hud-btn" type="button">NUDGE</button>
           <button id="m-mute" class="hud-btn" type="button">SFX</button>
           <button id="m-new" class="hud-btn" type="button">RESET</button>
@@ -36,6 +37,12 @@
       <div class="floating-callout">
         <span id="callout-text">HOLD LAUNCH — TAP LEFT / RIGHT HALF FOR FLIPPERS (C = CAMERA)</span>
       </div>
+      <div id="mission-panel" class="mission-panel hidden">
+        <strong id="mission-name"></strong>
+        <span id="mission-stage"></span>
+        <span id="mission-timer" class="mission-timer"></span>
+      </div>
+      <div id="challenge-hud" class="challenge-hud hidden"></div>
 
       <!-- Full-screen 3D WebGL Playfield -->
       <div class="playfield-frame">
@@ -44,6 +51,10 @@
         <!-- Floating Launch Button (auto-visible when ball is in shooter lane) -->
         <button id="m-plunger" class="floating-launch" type="button">HOLD TO LAUNCH</button>
         <div id="drain-banner" class="drain-banner hidden" aria-live="polite"></div>
+        <div id="mission-banner" class="mission-banner hidden" aria-live="polite">
+          <img id="mission-banner-image" alt="" />
+          <strong id="mission-banner-title"></strong>
+        </div>
 
         <div id="tilt-overlay" class="overlay hidden">
           <div class="overlay-card tilt-card">
@@ -53,8 +64,9 @@
         </div>
         <div id="gameover-overlay" class="overlay hidden">
           <div class="overlay-card">
-            <div class="trophy-badge">★ MONTANA HUNT COMPLETE ★</div>
-            <h2>GAME OVER</h2>
+            <div class="trophy-badge" id="gameover-badge">★ BIG SKY HUNT ★</div>
+            <h2 id="gameover-title">GAME OVER</h2>
+            <p id="challenge-result" class="challenge-result hidden"></p>
             <div class="final-stats">
               <div><span>FINAL SCORE</span><strong id="final-score">0</strong></div>
               <div><span>PUZZLES BEATEN</span><strong id="final-trophies">0 / 5</strong></div>
@@ -62,6 +74,8 @@
               <div><span>LOOPS RIDDEN</span><strong id="final-loops">0</strong></div>
               <div><span>BEST SCORE</span><strong id="final-best">0</strong></div>
             </div>
+            <button id="challenge-btn" class="arcade-btn challenge-btn" type="button">CHALLENGE A FRIEND</button>
+            <input id="challenge-link-box" class="challenge-link-box hidden" type="text" readonly aria-label="Challenge link" />
             <button id="play-again-btn" class="arcade-btn">PLAY AGAIN</button>
           </div>
         </div>
@@ -70,11 +84,12 @@
       <!-- Hidden/drawer side panel for Puzzles & Controls -->
       <aside class="side-panel" id="side-panel">
         <div class="drawer-header">
-          <span>HUNTING PUZZLES &amp; GUIDE</span>
+          <span id="drawer-title">HUNTING PUZZLES &amp; GUIDE</span>
           <button id="btn-close-puzzles" class="hud-btn" type="button">✕ CLOSE</button>
         </div>
         <div class="arcade-card">
-          <h3>HUNTING PUZZLES TO BEAT</h3>
+          <h3 id="puzzle-heading">HUNTING PUZZLES TO BEAT</h3>
+          <div id="level-display" class="levels-row"></div>
           <div class="puzzle-list">
             <div class="puzzle-item" id="puzzle-deer">
               <div class="p-head">
@@ -154,8 +169,29 @@
     </div>
   </div>
 
-  <script src="lib/three.min.js"></script>
-  <script src="sound.js?v=17"></script>
-  <script src="game.js?v=17"></script>
+  <div id="theme-picker" class="theme-picker hidden">
+    <div class="theme-picker-card">
+      <h1>CHOOSE YOUR TABLE</h1>
+      <p>Four original worlds. One high score for each.</p>
+      <div class="theme-grid">
+        <button class="theme-choice" type="button" data-theme-select="hunting">
+          <img src="assets/stmary.jpg" alt="" /><strong>BIG SKY HUNT</strong><small>Montana pinball</small>
+        </button>
+        <button class="theme-choice" type="button" data-theme-select="space">
+          <img src="assets/space_nebula.jpg" alt="" /><strong>STAR RAIDERS</strong><small>Galactic pinball</small>
+        </button>
+        <button class="theme-choice" type="button" data-theme-select="creatures">
+          <img src="assets/creature_meadow.jpg" alt="" /><strong>CRITTER QUEST</strong><small>Catch 'em in the wild</small>
+        </button>
+        <button class="theme-choice" type="button" data-theme-select="wizard">
+          <img src="assets/wizard_castle.jpg" alt="" /><strong>WIZARD ACADEMY</strong><small>Spellbound pinball</small>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="lib/three.min.js?v=18"></script>
+  <script src="sound.js?v=18"></script>
+  <script src="game.js?v=18"></script>
 </body>
 </html>

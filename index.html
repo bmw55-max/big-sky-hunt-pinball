@@ -6,7 +6,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>BIG SKY HUNT — Modern Pinball</title>
-  <link rel="stylesheet" href="style.css?v=18" />
+  <link rel="stylesheet" href="style.css?v=19" />
 </head>
 <body>
   <div class="arcade-room">
@@ -25,7 +25,7 @@
         </div>
         <div class="hud-actions">
           <button id="m-cam" class="hud-btn" type="button">3D CAM</button>
-          <button id="btn-puzzles" class="hud-btn" type="button">PUZZLES</button>
+          <button id="btn-puzzles" class="hud-btn" type="button">HOW TO</button>
           <button id="btn-theme" class="hud-btn" type="button">THEME</button>
           <button id="m-nudge" class="hud-btn" type="button">NUDGE</button>
           <button id="m-mute" class="hud-btn" type="button">SFX</button>
@@ -37,12 +37,12 @@
       <div class="floating-callout">
         <span id="callout-text">HOLD LAUNCH — TAP LEFT / RIGHT HALF FOR FLIPPERS (C = CAMERA)</span>
       </div>
-      <div id="mission-panel" class="mission-panel hidden">
-        <strong id="mission-name"></strong>
-        <span id="mission-stage"></span>
-        <span id="mission-timer" class="mission-timer"></span>
+      <div id="goal-strip" class="goal-strip" aria-live="polite">
+        <strong id="goal-primary"></strong>
+        <span id="goal-secondary"></span>
       </div>
       <div id="challenge-hud" class="challenge-hud hidden"></div>
+      <div id="award-stack" class="award-stack" aria-live="polite" aria-atomic="false"></div>
 
       <!-- Full-screen 3D WebGL Playfield -->
       <div class="playfield-frame">
@@ -51,10 +51,6 @@
         <!-- Floating Launch Button (auto-visible when ball is in shooter lane) -->
         <button id="m-plunger" class="floating-launch" type="button">HOLD TO LAUNCH</button>
         <div id="drain-banner" class="drain-banner hidden" aria-live="polite"></div>
-        <div id="mission-banner" class="mission-banner hidden" aria-live="polite">
-          <img id="mission-banner-image" alt="" />
-          <strong id="mission-banner-title"></strong>
-        </div>
 
         <div id="tilt-overlay" class="overlay hidden">
           <div class="overlay-card tilt-card">
@@ -81,11 +77,16 @@
         </div>
       </div>
 
-      <!-- Hidden/drawer side panel for Puzzles & Controls -->
+      <!-- Challenge progress and controls drawer -->
       <aside class="side-panel" id="side-panel">
         <div class="drawer-header">
-          <span id="drawer-title">HUNTING PUZZLES &amp; GUIDE</span>
+          <span id="drawer-title">CHALLENGES</span>
           <button id="btn-close-puzzles" class="hud-btn" type="button">✕ CLOSE</button>
+        </div>
+        <div class="arcade-card challenge-card">
+          <h3 id="challenge-heading">CHALLENGES</h3>
+          <div id="bank-progress" class="bank-progress"></div>
+          <div id="mission-progress-list" class="mission-progress-list"></div>
         </div>
         <div class="arcade-card">
           <h3 id="puzzle-heading">HUNTING PUZZLES TO BEAT</h3>
@@ -97,7 +98,7 @@
                 <span class="p-title">1. TRACK THE WHITETAIL</span>
                 <span class="p-status" id="status-deer">0/3</span>
               </div>
-              <div class="p-desc">Hit glowing W → T → M Deer targets in order!</div>
+              <div class="p-desc">Hit all 3 left pads (any order).</div>
               <div class="p-bar"><div class="p-fill" id="fill-deer"></div></div>
             </div>
 
@@ -190,8 +191,32 @@
     </div>
   </div>
 
-  <script src="lib/three.min.js?v=18"></script>
-  <script src="sound.js?v=18"></script>
-  <script src="game.js?v=18"></script>
+  <div id="howto-overlay" class="howto-overlay hidden">
+    <section class="howto-card" aria-labelledby="howto-title">
+      <div id="howto-theme" class="howto-theme"></div>
+      <h2 id="howto-title">HOW TO PLAY</h2>
+      <section class="howto-section">
+        <h3>1. PADS</h3>
+        <p id="howto-pads"></p>
+      </section>
+      <section class="howto-section">
+        <h3>2. MISSIONS</h3>
+        <p id="howto-missions-intro"></p>
+        <ul id="howto-mission-list" class="howto-mission-list"></ul>
+      </section>
+      <section class="howto-section">
+        <h3>3. EXTRAS</h3>
+        <p id="howto-extras"></p>
+      </section>
+      <div class="howto-actions">
+        <button id="howto-progress" class="mini-btn" type="button">PROGRESS &amp; PUZZLES</button>
+        <button id="howto-play" class="arcade-btn" type="button">GOT IT — PLAY</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="lib/three.min.js?v=19"></script>
+  <script src="sound.js?v=19"></script>
+  <script src="game.js?v=19"></script>
 </body>
 </html>

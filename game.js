@@ -20,14 +20,19 @@
   const lockEl = document.getElementById("lock-display");
   const calloutEl = document.getElementById("callout-text");
   const drainBannerEl = document.getElementById("drain-banner");
-  const missionPanelEl = document.getElementById("mission-panel");
-  const missionNameEl = document.getElementById("mission-name");
-  const missionStageEl = document.getElementById("mission-stage");
-  const missionTimerEl = document.getElementById("mission-timer");
+  const awardStackEl = document.getElementById("award-stack");
+  const goalStripEl = document.getElementById("goal-strip");
+  const goalPrimaryEl = document.getElementById("goal-primary");
+  const goalSecondaryEl = document.getElementById("goal-secondary");
   const challengeHudEl = document.getElementById("challenge-hud");
-  const missionBannerEl = document.getElementById("mission-banner");
-  const missionBannerImageEl = document.getElementById("mission-banner-image");
-  const missionBannerTitleEl = document.getElementById("mission-banner-title");
+  const bankProgressEl = document.getElementById("bank-progress");
+  const missionProgressListEl = document.getElementById("mission-progress-list");
+  const howToOverlayEl = document.getElementById("howto-overlay");
+  const howToThemeEl = document.getElementById("howto-theme");
+  const howToPadsEl = document.getElementById("howto-pads");
+  const howToMissionsIntroEl = document.getElementById("howto-missions-intro");
+  const howToMissionListEl = document.getElementById("howto-mission-list");
+  const howToExtrasEl = document.getElementById("howto-extras");
   const themePickerEl = document.getElementById("theme-picker");
   const tiltOverlay = document.getElementById("tilt-overlay");
   const gameoverOverlay = document.getElementById("gameover-overlay");
@@ -102,10 +107,10 @@
         ["5. GRAND SLAM", "Complete all four hunting puzzles for multiball."],
       ],
       missions: [
-        { id: "whitetail", title: "Whitetail Hunt", track: "leftTarget", required: 3, trackText: "Hit left targets {n}/3", shot: "leftLoop", shotText: "Shoot the LEFT LOOP!", banner: "BUCK BAGGED!", bonus: 50000 },
-        { id: "elk", title: "Bull Elk Bugle", track: "spin", required: 20, trackText: "Spin the spinners {n}/20", shot: "rightSpiral", shotText: "Shoot the RIGHT SPIRAL!", banner: "BULL ELK BAGGED!", bonus: 75000 },
-        { id: "grizzly", title: "Grizzly Encounter", track: "boss", required: 4, trackText: "Hit the Grizzly {n}/4", shot: "cabin", shotText: "Shoot the TROPHY CABIN!", banner: "GRIZZLY TAMED!", bonus: 100000 },
-        { id: "trout", title: "Trophy Trout", track: "bobber", required: 2, trackText: "Hit the bobber {n}/2", shot: "leftLoop", shotText: "Shoot the LEFT LOOP!", banner: "TROPHY TROUT LANDED!", bonus: 60000 },
+        { id: "whitetail", title: "Whitetail Hunt", track: "leftTarget", required: 3, trackText: "Hit left targets {n}/3", guideTrack: "3 left pads", shot: "leftLoop", shotText: "Shoot the LEFT LOOP!", banner: "BUCK BAGGED!", bonus: 50000 },
+        { id: "elk", title: "Bull Elk Bugle", track: "spin", required: 20, trackText: "Spin the spinners {n}/20", guideTrack: "20 spins", shot: "rightSpiral", shotText: "Shoot the RIGHT SPIRAL!", banner: "BULL ELK BAGGED!", bonus: 75000 },
+        { id: "grizzly", title: "Grizzly Encounter", track: "boss", required: 4, trackText: "Hit the Grizzly {n}/4", guideTrack: "4 Grizzly hits", shot: "cabin", shotText: "Shoot the TROPHY CABIN!", banner: "GRIZZLY TAMED!", bonus: 100000 },
+        { id: "trout", title: "Trophy Trout", track: "bobber", required: 2, trackText: "Hit the bobber {n}/2", guideTrack: "2 bobber hits", shot: "leftLoop", shotText: "Shoot the LEFT LOOP!", banner: "TROPHY TROUT LANDED!", bonus: 60000 },
       ],
     },
     space: {
@@ -138,10 +143,10 @@
         ["5. GALACTIC GRAND SLAM", "Complete all four flight objectives."],
       ],
       missions: [
-        { id: "dreadnought", title: "Destroy the Dreadnought", track: "leftTarget", required: 3, trackText: "Tag star targets {n}/3", shot: "leftLoop", shotText: "Shoot the WARP LOOP!", banner: "DREADNOUGHT DISABLED!", bonus: 80000 },
-        { id: "asteroid", title: "Asteroid Run", track: "spin", required: 20, trackText: "Spin the relays {n}/20", shot: "rightSpiral", shotText: "Shoot the ION SPIRAL!", banner: "ASTEROID RUN CLEARED!", bonus: 65000 },
-        { id: "pilot", title: "Rescue the Pilot", track: "boss", required: 4, trackText: "Hit the core {n}/4", shot: "cabin", shotText: "Shoot the RESCUE BAY!", banner: "PILOT RESCUED!", bonus: 90000 },
-        { id: "canyon", title: "Canyon Run", track: "bobber", required: 2, trackText: "Tag the beacon {n}/2", shot: "leftLoop", shotText: "Shoot the WARP LOOP!", banner: "CANYON RUN CLEARED!", bonus: 60000 },
+        { id: "dreadnought", title: "Destroy the Dreadnought", track: "leftTarget", required: 3, trackText: "Tag star targets {n}/3", guideTrack: "3 star targets", shot: "leftLoop", shotText: "Shoot the WARP LOOP!", banner: "DREADNOUGHT DISABLED!", bonus: 80000 },
+        { id: "asteroid", title: "Asteroid Run", track: "spin", required: 20, trackText: "Spin the relays {n}/20", guideTrack: "20 spins", shot: "rightSpiral", shotText: "Shoot the ION SPIRAL!", banner: "ASTEROID RUN CLEARED!", bonus: 65000 },
+        { id: "pilot", title: "Rescue the Pilot", track: "boss", required: 4, trackText: "Hit the core {n}/4", guideTrack: "4 core hits", shot: "cabin", shotText: "Shoot the RESCUE BAY!", banner: "PILOT RESCUED!", bonus: 90000 },
+        { id: "canyon", title: "Canyon Run", track: "bobber", required: 2, trackText: "Tag the beacon {n}/2", guideTrack: "2 beacon hits", shot: "leftLoop", shotText: "Shoot the WARP LOOP!", banner: "CANYON RUN CLEARED!", bonus: 60000 },
       ],
     },
     creatures: {
@@ -174,10 +179,10 @@
         ["5. WILD GRAND SLAM", "Complete all four field challenges."],
       ],
       missions: [
-        { id: "emberFox", title: "Catch the Ember Fox", track: "leftTarget", required: 3, trackText: "Track meadow signs {n}/3", shot: "leftLoop", shotText: "Shoot the FOREST LOOP!", banner: "EMBER FOX FOUND!", bonus: 60000 },
-        { id: "stormOwl", title: "Catch the Storm Owl", track: "spin", required: 20, trackText: "Whirl the trail markers {n}/20", shot: "rightSpiral", shotText: "Shoot the RIDGE SPIRAL!", banner: "STORM OWL FOUND!", bonus: 80000 },
-        { id: "boulderGolem", title: "Catch the Boulder Golem", track: "boss", required: 4, trackText: "Tag the stone guardian {n}/4", shot: "cabin", shotText: "Shoot the FIELD CAMP!", banner: "BOULDER GOLEM FOUND!", bonus: 90000 },
-        { id: "championBattle", title: "Champion Battle", track: "bobber", required: 2, trackText: "Find creek signs {n}/2", shot: "leftLoop", shotText: "Shoot the FOREST LOOP!", banner: "CHAMPION DEFEATED!", bonus: 70000 },
+        { id: "emberFox", title: "Catch the Ember Fox", track: "leftTarget", required: 3, trackText: "Track meadow signs {n}/3", guideTrack: "3 meadow markers", shot: "leftLoop", shotText: "Shoot the FOREST LOOP!", banner: "EMBER FOX FOUND!", bonus: 60000 },
+        { id: "stormOwl", title: "Catch the Storm Owl", track: "spin", required: 20, trackText: "Whirl the trail markers {n}/20", guideTrack: "20 trail spins", shot: "rightSpiral", shotText: "Shoot the RIDGE SPIRAL!", banner: "STORM OWL FOUND!", bonus: 80000 },
+        { id: "boulderGolem", title: "Catch the Boulder Golem", track: "boss", required: 4, trackText: "Tag the stone guardian {n}/4", guideTrack: "4 guardian hits", shot: "cabin", shotText: "Shoot the FIELD CAMP!", banner: "BOULDER GOLEM FOUND!", bonus: 90000 },
+        { id: "championBattle", title: "Champion Battle", track: "bobber", required: 2, trackText: "Find creek signs {n}/2", guideTrack: "2 creek signs", shot: "leftLoop", shotText: "Shoot the FOREST LOOP!", banner: "CHAMPION DEFEATED!", bonus: 70000 },
       ],
     },
     wizard: {
@@ -210,10 +215,10 @@
         ["5. SPELLBOUND GRAND SLAM", "Complete all four academy lessons."],
       ],
       missions: [
-        { id: "potion", title: "Brew the Potion", track: "leftTarget", required: 3, trackText: "Light the runes {n}/3", shot: "leftLoop", shotText: "Shoot the SPELL LOOP!", banner: "POTION BREWED!", bonus: 70000 },
-        { id: "dragon", title: "Dragon Duel", track: "spin", required: 20, trackText: "Turn the runes {n}/20", shot: "rightSpiral", shotText: "Shoot the ORRERY SPIRAL!", banner: "DUEL WON!", bonus: 90000 },
-        { id: "broom", title: "Broom Race", track: "boss", required: 4, trackText: "Strike the guardian {n}/4", shot: "cabin", shotText: "Shoot the TOWER CHAMBER!", banner: "RACE WON!", bonus: 110000 },
-        { id: "tournament", title: "Spell Tournament", track: "bobber", required: 2, trackText: "Hit potion markers {n}/2", shot: "leftLoop", shotText: "Shoot the SPELL LOOP!", banner: "TOURNAMENT WON!", bonus: 80000 },
+        { id: "potion", title: "Brew the Potion", track: "leftTarget", required: 3, trackText: "Light the runes {n}/3", guideTrack: "3 rune targets", shot: "leftLoop", shotText: "Shoot the SPELL LOOP!", banner: "POTION BREWED!", bonus: 70000 },
+        { id: "dragon", title: "Dragon Duel", track: "spin", required: 20, trackText: "Turn the runes {n}/20", guideTrack: "20 rune spins", shot: "rightSpiral", shotText: "Shoot the ORRERY SPIRAL!", banner: "DUEL WON!", bonus: 90000 },
+        { id: "broom", title: "Broom Race", track: "boss", required: 4, trackText: "Strike the guardian {n}/4", guideTrack: "4 guardian hits", shot: "cabin", shotText: "Shoot the TOWER CHAMBER!", banner: "RACE WON!", bonus: 110000 },
+        { id: "tournament", title: "Spell Tournament", track: "bobber", required: 2, trackText: "Hit potion markers {n}/2", guideTrack: "2 potion markers", shot: "leftLoop", shotText: "Shoot the SPELL LOOP!", banner: "TOURNAMENT WON!", bonus: 80000 },
       ],
     },
   };
@@ -254,6 +259,9 @@
   let ballSaveArmed = true;
   let autoLaunchTimer = 0;
   let drainBannerTimeout = 0;
+  const awardQueue = [];
+  const activeAwardToasts = new Set();
+  const awardToastTimers = new Set();
   let frameCount = 0;
   let strobeTimer = 0;
   let shakeTimer = 0;
@@ -267,7 +275,8 @@
   let missionCursor = 0;
   let activeMission = null;
   let missionRemaining = 0;
-  let missionBannerTimeout = 0;
+  let lastGoalState = "";
+  let goalPulseTimeout = 0;
   const completedMissions = new Set();
 
   // Interactive Puzzles
@@ -1794,6 +1803,70 @@
     if (calloutEl) calloutEl.textContent = msg;
   }
 
+  function pumpAwardQueue() {
+    if (!awardStackEl) return;
+    while (activeAwardToasts.size < 2 && awardQueue.length) {
+      const award = awardQueue.shift();
+      const toast = document.createElement("div");
+      toast.className = "award-toast";
+      toast.setAttribute("role", "status");
+      if (award.imageSrc) {
+        const image = document.createElement("img");
+        image.className = "award-image";
+        image.src = award.imageSrc;
+        image.alt = "";
+        toast.appendChild(image);
+      }
+      const content = document.createElement("div");
+      content.className = "award-content";
+      const title = document.createElement("strong");
+      title.className = "award-title";
+      title.textContent = award.title;
+      content.appendChild(title);
+      if (award.points !== null) {
+        const points = document.createElement("span");
+        points.className = "award-points";
+        points.textContent = `+${award.points.toLocaleString()}`;
+        content.appendChild(points);
+      }
+      toast.appendChild(content);
+      awardStackEl.appendChild(toast);
+      activeAwardToasts.add(toast);
+
+      const hideTimer = window.setTimeout(() => {
+        awardToastTimers.delete(hideTimer);
+        toast.classList.remove("visible");
+        toast.classList.add("leaving");
+        const removeTimer = window.setTimeout(() => {
+          awardToastTimers.delete(removeTimer);
+          toast.remove();
+          activeAwardToasts.delete(toast);
+          pumpAwardQueue();
+        }, 220);
+        awardToastTimers.add(removeTimer);
+      }, 2600);
+      awardToastTimers.add(hideTimer);
+    }
+  }
+
+  function showAward(title, points = null, imageSrc = null) {
+    if (!awardStackEl) return;
+    awardQueue.push({
+      title: String(title),
+      points: Number.isFinite(points) ? Math.round(points) : null,
+      imageSrc,
+    });
+    pumpAwardQueue();
+  }
+
+  function clearAwardQueue() {
+    awardQueue.length = 0;
+    awardToastTimers.forEach((timer) => window.clearTimeout(timer));
+    awardToastTimers.clear();
+    activeAwardToasts.forEach((toast) => toast.remove());
+    activeAwardToasts.clear();
+  }
+
   function showDrainBanner(message) {
     if (!drainBannerEl) return;
     window.clearTimeout(drainBannerTimeout);
@@ -1903,14 +1976,13 @@
   }
 
   function showMissionBanner(mission) {
-    if (!missionBannerEl || !missionBannerImageEl || !missionBannerTitleEl) return;
     const huntingMissionArt = ["whitetail", "elk", "grizzly", "cutthroat"];
     const imageKey = activeThemeId === "hunting"
       ? huntingMissionArt[mission.index]
       : activeThemeId === "space"
         ? (mission.index % 2 === 0 ? "spaceNebula" : "spacePlanet")
         : activeTheme.art.left;
-    missionBannerImageEl.src = `assets/${photoSources[imageKey] || activeTheme.art.preview}`;
+    let imageSrc = `assets/${photoSources[imageKey] || activeTheme.art.preview}`;
     if (activeThemeId === "creatures") {
       const badgeCanvas = document.createElement("canvas");
       badgeCanvas.width = 180;
@@ -1920,12 +1992,9 @@
         : mission.id.toLowerCase().includes("golem") ? "golem"
           : mission.id.toLowerCase().includes("champion") ? "champion" : "fox";
       drawCreatureBadge(badgeContext, 90, 90, 78, badgeKind, mission.title.toUpperCase().slice(0, 12));
-      missionBannerImageEl.src = badgeCanvas.toDataURL("image/png");
+      imageSrc = badgeCanvas.toDataURL("image/png");
     }
-    missionBannerTitleEl.textContent = mission.title;
-    missionBannerEl.classList.remove("hidden");
-    window.clearTimeout(missionBannerTimeout);
-    missionBannerTimeout = window.setTimeout(() => missionBannerEl.classList.add("hidden"), 2200);
+    showAward(mission.title, null, imageSrc);
   }
 
   function startNextMission() {
@@ -1953,8 +2022,9 @@
   function completeMission() {
     if (!activeMission) return;
     const mission = activeMission;
+    const scoreBeforeAward = score;
     addScore(mission.bonus, `${mission.banner} +${mission.bonus.toLocaleString()}!`);
-    showDrainBanner(`${mission.banner} +${mission.bonus.toLocaleString()}`);
+    showAward(mission.banner, score - scoreBeforeAward);
     sound.fanfare();
     completedMissions.add(mission.id);
     missionCursor = (mission.index + 1) % activeTheme.missions.length;
@@ -1963,8 +2033,9 @@
     missionReady = false;
     refreshPlayfieldTexture();
     if (completedMissions.size === activeTheme.missions.length) {
+      const scoreBeforeGrandSlam = score;
       addScore(250000, "GRAND SLAM! +250,000");
-      showDrainBanner("GRAND SLAM! +250,000");
+      showAward("GRAND SLAM", score - scoreBeforeGrandSlam);
       sound.fanfare();
     }
     updateHUD();
@@ -2035,8 +2106,9 @@
     }
     const label = activeTheme.bankNames[side];
     const message = `${label} BANK COMPLETE — +${bonus.toLocaleString()}!`;
+    const scoreBeforeAward = score;
     addScore(bonus, message);
-    showDrainBanner(`${label} BANK COMPLETE! +${bonus.toLocaleString()}`);
+    showAward(`${label} BANK COMPLETE`, score - scoreBeforeAward);
     sound.fanfare();
     if (missionReady) setCallout(`MISSION READY — SHOOT THE ${activeTheme.shotLabels.cabin}!`);
     refreshPlayfieldTexture();
@@ -2085,7 +2157,7 @@
       bumperLevel++;
       updateBumperPalette();
       setCallout(`BUMPERS LEVEL ${bumperLevel}`);
-      showDrainBanner(`BUMPERS LEVEL ${bumperLevel}`);
+      showAward(`BUMPERS LEVEL ${bumperLevel}`);
     }
     sound.bumper(bumper.pitch);
     const bumperAward = bumper.points + bumperLevel * 50;
@@ -2099,7 +2171,7 @@
     if (spinnerTotal % 40 === 0) {
       spinnerLevel++;
       setCallout(`SPINNER LEVEL ${spinnerLevel}`);
-      showDrainBanner(`SPINNER LEVEL ${spinnerLevel}`);
+      showAward(`SPINNER LEVEL ${spinnerLevel}`);
     }
     sound.spinnerClick();
     addScore(150 * (1 + spinnerLevel));
@@ -2123,10 +2195,129 @@
       puzzles.grandBeaten = true;
       puzzles.grandActive = true;
       puzzles.grandTimer = 60 * 25;
+      const scoreBeforeGrandSlam = score;
       addScore(25000, `★ ${activeTheme.title} GRAND SLAM! 2X FRENZY! ★`);
+      showAward(`${activeTheme.title} GRAND SLAM`, score - scoreBeforeGrandSlam);
       triggerMultiball("★ GRAND SLAM 3D MULTIBALL! ★");
     }
     updateHUD();
+  }
+
+  function updateGoalStrip() {
+    if (!goalStripEl || !goalPrimaryEl || !goalSecondaryEl) return;
+    let primary;
+    let secondary;
+    let state;
+    if (activeMission) {
+      const trackText = activeMission.trackText.replace("{n}", activeMission.progress);
+      const stepOne = `Step 1: ${trackText}`;
+      const stepTwo = `Step 2: ${activeMission.shotText}`;
+      const currentStep = activeMission.stage === 1 ? stepOne : stepTwo;
+      primary = `${activeMission.title} ${Math.ceil(missionRemaining / 60)}s · ${currentStep}`;
+      secondary = activeMission.stage === 1 ? stepTwo : `Step 1 complete: ${trackText}`;
+      state = `mission:${activeMission.id}:${activeMission.stage}:${activeMission.progress}`;
+    } else if (missionReady) {
+      primary = "MISSION READY";
+      secondary = `Shoot the ${activeTheme.shotLabels.cabin}`;
+      state = `ready:${missionCursor}`;
+    } else {
+      const leftDots = deerTargets.map((target) => target.hit ? "●" : "○").join("");
+      const rightDots = rightTargets.map((target) => target.hit ? "●" : "○").join("");
+      const leftBonus = (5000 * bankLevels.left).toLocaleString();
+      const rightBonus = (5000 * bankLevels.right).toLocaleString();
+      primary = `Hit all 3 ${activeTheme.bankNames.left} or ${activeTheme.bankNames.right} pads`;
+      secondary = `L ${leftDots}  R ${rightDots} · BANK +${leftBonus}/+${rightBonus} → ${completedMissions.size < activeTheme.missions.length ? "MISSION" : "BONUS"}`;
+      state = `banks:${leftDots}:${rightDots}:${completedMissions.size}`;
+    }
+    goalPrimaryEl.textContent = primary;
+    goalSecondaryEl.textContent = secondary;
+    if (state !== lastGoalState) {
+      if (lastGoalState) {
+        goalStripEl.classList.remove("step-changed");
+        void goalStripEl.offsetWidth;
+        goalStripEl.classList.add("step-changed");
+        window.clearTimeout(goalPulseTimeout);
+        goalPulseTimeout = window.setTimeout(() => goalStripEl.classList.remove("step-changed"), 800);
+      }
+      lastGoalState = state;
+    }
+  }
+
+  function renderHowTo() {
+    if (!howToThemeEl || !howToPadsEl || !howToMissionsIntroEl || !howToMissionListEl || !howToExtrasEl) return;
+    howToThemeEl.textContent = `${activeTheme.title} · ${activeTheme.subtitle}`;
+    howToPadsEl.textContent = `Hit all 3 ${activeTheme.bankNames.left} or all 3 ${activeTheme.bankNames.right} pads. A complete bank scores 5,000 × its level; pads change color and the bonus grows.`;
+    howToMissionsIntroEl.textContent = `Clear either bank to light MISSION READY, then shoot the ${activeTheme.shotLabels.cabin}. Finish Step 1 and Step 2 within 45 seconds.`;
+    howToExtrasEl.textContent = "Bumpers level up every 25 hits; spinners level up every 40 spins. Complete all 4 missions on one ball for GRAND SLAM +250,000.";
+    howToMissionListEl.replaceChildren();
+    activeTheme.missions.forEach((mission) => {
+      const row = document.createElement("li");
+      const shot = mission.shotText.replace(/^Shoot the\s+/i, "").replace(/[!?]+$/, "");
+      row.className = "howto-mission-line";
+      row.textContent = `${mission.title}: ${mission.guideTrack}, then ${shot} — ${mission.bonus.toLocaleString()}`;
+      howToMissionListEl.appendChild(row);
+    });
+  }
+
+  function updateProgressDrawer() {
+    if (bankProgressEl) {
+      const rows = [
+        { side: "left", name: activeTheme.bankNames.left, targets: deerTargets },
+        { side: "right", name: activeTheme.bankNames.right, targets: rightTargets },
+      ].map(({ side, name, targets }) => {
+        const row = document.createElement("div");
+        row.className = "bank-progress-row";
+        const label = document.createElement("strong");
+        label.textContent = `${name} BANK`;
+        const progress = document.createElement("span");
+        progress.textContent = `LEVEL ${bankLevels[side]} · ${targets.map((target) => target.hit ? "●" : "○").join("")}`;
+        row.append(label, progress);
+        return row;
+      });
+      bankProgressEl.replaceChildren(...rows);
+    }
+    if (missionProgressListEl) {
+      const rows = activeTheme.missions.map((mission) => {
+        const isDone = completedMissions.has(mission.id);
+        const isActive = activeMission?.id === mission.id;
+        const progress = isDone || (isActive && activeMission.stage === 2)
+          ? mission.required
+          : isActive ? activeMission.progress : 0;
+        const row = document.createElement("div");
+        row.className = `mission-progress-row${isDone ? " done" : isActive ? " active" : ""}`;
+        const heading = document.createElement("div");
+        heading.className = "mission-progress-heading";
+        const title = document.createElement("strong");
+        title.textContent = mission.title;
+        const status = document.createElement("span");
+        status.className = "mission-progress-status";
+        status.textContent = isDone ? "Done this ball" : isActive ? "Active" : "Available";
+        heading.append(title, status);
+        const detail = document.createElement("div");
+        detail.className = "mission-progress-detail";
+        detail.textContent = `Step 1: ${mission.trackText.replace("{n}", progress)} · Step 2: ${mission.shotText} · +${mission.bonus.toLocaleString()}`;
+        row.append(heading, detail);
+        return row;
+      });
+      missionProgressListEl.replaceChildren(...rows);
+    }
+  }
+
+  function showHowTo() {
+    if (!howToOverlayEl) return;
+    renderHowTo();
+    howToOverlayEl.classList.remove("hidden");
+  }
+
+  function dismissHowTo() {
+    localStorage.setItem(`bsh-howto-${activeThemeId}`, "1");
+    if (howToOverlayEl) howToOverlayEl.classList.add("hidden");
+  }
+
+  function showHowToIfFirstVisit() {
+    if (!showThemePickerOnLoad && localStorage.getItem(`bsh-howto-${activeThemeId}`) !== "1") {
+      showHowTo();
+    }
   }
 
   function updateHUD() {
@@ -2138,33 +2329,20 @@
     if (lockEl) lockEl.textContent = `LOCK ${cabinLocks}/3`;
     const levelsEl = document.getElementById("level-display");
     if (levelsEl) {
-      levelsEl.textContent = `${activeTheme.bankNames.left} L${bankLevels.left} • ${activeTheme.bankNames.right} L${bankLevels.right} • B${bumperLevel} • S${spinnerLevel}`;
+      levelsEl.textContent = `BUMPERS LEVEL ${bumperLevel} • SPINNERS LEVEL ${spinnerLevel}`;
     }
-    if (missionPanelEl) {
-      missionPanelEl.classList.toggle("hidden", !activeMission && !missionReady);
-    }
-    if (activeMission) {
-      if (missionNameEl) missionNameEl.textContent = activeMission.title;
-      if (missionStageEl) {
-        missionStageEl.textContent = activeMission.stage === 1
-          ? activeMission.trackText.replace("{n}", activeMission.progress)
-          : activeMission.shotText;
-      }
-      if (missionTimerEl) missionTimerEl.textContent = `${Math.ceil(missionRemaining / 60)}s`;
-    } else if (missionReady) {
-      if (missionNameEl) missionNameEl.textContent = "MISSION READY";
-      if (missionStageEl) missionStageEl.textContent = `Shoot the ${activeTheme.shotLabels.cabin} to begin`;
-      if (missionTimerEl) missionTimerEl.textContent = "";
-    }
+    updateGoalStrip();
     if (challengeHudEl) {
       challengeHudEl.classList.toggle("hidden", incomingChallenge === null);
       challengeHudEl.textContent = incomingChallenge === null ? "" : `TO BEAT: ${incomingChallenge.toLocaleString()}`;
     }
+    if (awardStackEl) awardStackEl.classList.toggle("challenge-layout", incomingChallenge !== null);
     const puzzleHeading = document.getElementById("puzzle-heading");
     const drawerTitle = document.getElementById("drawer-title");
     if (gameoverBadgeEl) gameoverBadgeEl.textContent = `★ ${activeTheme.title} ★`;
     if (puzzleHeading) puzzleHeading.textContent = activeTheme.puzzleHeading;
-    if (drawerTitle) drawerTitle.textContent = activeTheme.puzzleHeading;
+    if (drawerTitle) drawerTitle.textContent = `${activeTheme.title} CHALLENGES`;
+    updateProgressDrawer();
     document.querySelectorAll(".puzzle-item").forEach((item, index) => {
       const puzzle = activeTheme.puzzles[index];
       if (!puzzle) return;
@@ -2318,8 +2496,10 @@
         activeMission = null;
         missionReady = false;
         refreshPlayfieldTexture();
-        showDrainBanner("MISSION FAILED");
+        showAward("MISSION FAILED");
         setCallout(`${failedMission.title.toUpperCase()} — MISSION FAILED`);
+        updateHUD();
+      } else if (missionRemaining % 60 === 0) {
         updateHUD();
       }
     }
@@ -2710,7 +2890,7 @@
             cabinLock.cooldown = 55;
             spawnSparks(cabinLock.x, cabinLock.y, 0xffd15c, 16, 16);
             setCallout("★ BALL SAVED! ★");
-            showDrainBanner("BALL SAVED!");
+            showAward("BALL SAVED!");
           } else {
             sound.drain();
             tilted = false;
@@ -2840,6 +3020,9 @@
 
   function sync3DScene() {
     frameCount++;
+    const missionTrackHint = activeMission?.stage === 1 ? activeMission.track : null;
+    const missionShotHint = activeMission?.stage === 2 ? activeMission.shot : null;
+    const hintPulse = Math.sin(frameCount * 0.15) > 0;
 
     // Sync Balls
     for (const b of balls) {
@@ -2871,9 +3054,10 @@
     // Sync 3D Grizzly Boss
     const gShake = grizzlyBoss.shake > 0 ? (Math.random() - 0.5) * 0.32 : 0;
     grizzlyGroup.position.set(toWX(grizzlyBoss.x) + gShake, 0, toWZ(grizzlyBoss.y));
-    bossRingMat.emissiveIntensity = grizzlyBoss.flash > 0 ? 4.8 : 0.55 + Math.sin(frameCount * 0.08) * 0.18;
+    const bossMissionHint = missionTrackHint === "boss";
+    bossRingMat.emissiveIntensity = grizzlyBoss.flash > 0 ? 4.8 : bossMissionHint ? (hintPulse ? 3.8 : 0.35) : 0.55 + Math.sin(frameCount * 0.08) * 0.18;
     bossRing.scale.set(1.5 + (grizzlyBoss.flash > 0 ? 0.08 : 0), 1.08 + (grizzlyBoss.flash > 0 ? 0.04 : 0), 1);
-    bossLight.intensity = grizzlyBoss.flash > 0 ? 4.5 : 1.4;
+    bossLight.intensity = grizzlyBoss.flash > 0 ? 4.5 : bossMissionHint && hintPulse ? 3.2 : 1.4;
     bossSegMats.forEach((m, i) => {
       const lit = i < puzzles.bearHits || puzzles.bearBeaten;
       m.emissive.setHex(puzzles.bearBeaten ? 0x3df57a : 0xff3b30);
@@ -2881,23 +3065,31 @@
     });
 
     // Sync Mechanical Spinners
+    const spinnerMissionHint = missionTrackHint === "spin";
     spinners.forEach((sp, i) => {
       spinnerMeshes[i].pivot.rotation.x = sp.angle;
-      spinnerMeshes[i].mat.emissiveIntensity = Math.abs(sp.angVel) > 0.08 ? 1.8 : 0.32;
+      spinnerMeshes[i].mat.emissiveIntensity = Math.abs(sp.angVel) > 0.08
+        ? 1.8
+        : spinnerMissionHint ? (hintPulse ? 2.8 : 0.25) : 0.32;
     });
 
     // Rotate the 3D Corkscrew Spiral Tower Vanes!
     spiralTopVane.rotation.y += 0.035 + (rightRampGate.flash > 0 ? 0.18 : 0);
     spiralTopVane2.rotation.y += 0.035 + (rightRampGate.flash > 0 ? 0.18 : 0);
-    rightSpiralLedMat.emissiveIntensity = rightRampGate.flash > 0 ? 3.5 : 1.15 + Math.sin(frameCount * 0.07) * 0.35;
-    leftLoopLedMat.emissiveIntensity = leftLoopGate.flash > 0 ? 3.5 : 1.15 + Math.cos(frameCount * 0.07) * 0.35;
+    const leftShotHint = missionShotHint === "leftLoop";
+    const rightShotHint = missionShotHint === "rightSpiral";
+    rightSpiralLedMat.emissiveIntensity = rightRampGate.flash > 0 ? 3.5 : rightShotHint ? (hintPulse ? 3.6 : 0.35) : 1.15 + Math.sin(frameCount * 0.07) * 0.35;
+    leftLoopLedMat.emissiveIntensity = leftLoopGate.flash > 0 ? 3.5 : leftShotHint ? (hintPulse ? 3.6 : 0.35) : 1.15 + Math.cos(frameCount * 0.07) * 0.35;
 
     // Sync Trophy Cabin Lock LEDs
+    const cabinGoalHint = missionReady || missionShotHint === "cabin";
     scoopRimMat.emissive.setHex(activeTheme.palette[(spinnerLevel + 1) % activeTheme.palette.length]);
-    scoopRimMat.emissiveIntensity = missionReady ? 2.8 + Math.sin(frameCount * 0.15) * 0.9 : 0.9;
-    scoopRimMat.color.setHex(missionReady ? activeTheme.palette[(spinnerLevel + 1) % activeTheme.palette.length] : 0xffc857);
+    scoopRimMat.emissiveIntensity = cabinGoalHint
+      ? missionReady ? 2.8 + Math.sin(frameCount * 0.15) * 0.9 : (hintPulse ? 3.6 : 0.35)
+      : 0.9;
+    scoopRimMat.color.setHex(cabinGoalHint ? activeTheme.palette[(spinnerLevel + 1) % activeTheme.palette.length] : 0xffc857);
     lockLedMeshes.forEach((m, i) => {
-      const lit = i < cabinLocks || strobeTimer > 0 || missionReady;
+      const lit = i < cabinLocks || strobeTimer > 0 || cabinGoalHint;
       m.emissiveIntensity = lit ? (2.5 + Math.sin(frameCount * 0.2 + i) * 0.8) : 0.12;
     });
 
@@ -2912,7 +3104,12 @@
       tm.mat.emissive.setHex(tm.target.hit ? color : tm.baseColor);
       if (tm.target.hit) tm.mat.color.setHex(color);
       else tm.mat.color.setHex(0xd8d0bd);
-      tm.mat.emissiveIntensity = tm.target.flash > 0 ? 2.8 : (tm.target.hit ? 1.5 : 0.45);
+      const defaultPadHint = !activeMission && !missionReady && !tm.target.hit;
+      const missionPadHint = missionTrackHint === "leftTarget" && side === "left" && !tm.target.hit;
+      const padHint = defaultPadHint || missionPadHint;
+      tm.mat.emissiveIntensity = tm.target.flash > 0
+        ? 2.8
+        : tm.target.hit ? 1.5 : padHint ? (hintPulse ? 1.7 : 0.2) : 0.45;
     }
     for (const rm of rolloverMeshes) {
       rm.mat.emissiveIntensity = rm.r.lit ? 2.2 : 0.22;
@@ -2922,6 +3119,12 @@
     // Sync 3D Yellowstone Fly Fishing (bobbing float & leaping 3D trout!)
     const bobSpeed = puzzles.fishStep === 2 ? 0.38 : 0.09;
     bobberGroup.position.y = 0.22 + Math.sin(frameCount * bobSpeed) * (puzzles.fishStep === 2 ? 0.16 : 0.06);
+    const bobberMissionHint = missionTrackHint === "bobber";
+    const bobberHintIntensity = bobberMissionHint && hintPulse ? 2.5 : 0;
+    bobTop.material.emissive.setHex(activeTheme.palette[(spinnerLevel + 1) % activeTheme.palette.length]);
+    bobTop.material.emissiveIntensity = bobberHintIntensity;
+    bobBot.material.emissive.setHex(activeTheme.palette[(spinnerLevel + 1) % activeTheme.palette.length]);
+    bobBot.material.emissiveIntensity = bobberHintIntensity * 0.45;
     const rippleScale = 1 + ((frameCount % 60) / 60) * 0.5;
     waterRing.scale.set(rippleScale, rippleScale, 1);
     waterRingMat.opacity = (1 - (frameCount % 60) / 60) * 0.5;
@@ -3067,8 +3270,7 @@
     gameoverOverlay.classList.add("hidden");
     tiltOverlay.classList.add("hidden");
     hideDrainBanner();
-    window.clearTimeout(missionBannerTimeout);
-    if (missionBannerEl) missionBannerEl.classList.add("hidden");
+    clearAwardQueue();
     if (challengeLinkBox) challengeLinkBox.classList.add("hidden");
     refreshPlayfieldTexture();
     spawnBall();
@@ -3210,7 +3412,16 @@
   const sidePanel = document.getElementById("side-panel");
   const pBtn = document.getElementById("btn-puzzles");
   const closePBtn = document.getElementById("btn-close-puzzles");
-  if (pBtn && sidePanel) pBtn.addEventListener("click", () => sidePanel.classList.toggle("drawer-open"));
+  const howToPlayBtn = document.getElementById("howto-play");
+  const howToProgressBtn = document.getElementById("howto-progress");
+  if (pBtn) pBtn.addEventListener("click", showHowTo);
+  if (howToPlayBtn) howToPlayBtn.addEventListener("click", dismissHowTo);
+  if (howToProgressBtn && sidePanel) {
+    howToProgressBtn.addEventListener("click", () => {
+      dismissHowTo();
+      sidePanel.classList.add("drawer-open");
+    });
+  }
   if (closePBtn && sidePanel) closePBtn.addEventListener("click", () => sidePanel.classList.remove("drawer-open"));
 
   function selectTheme(themeId) {
@@ -3340,6 +3551,7 @@
   };
 
   resetGame();
+  showHowToIfFirstVisit();
 
   let lastFrameTime = performance.now();
   let accumulator = 0;

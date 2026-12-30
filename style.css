@@ -227,6 +227,84 @@ html, body {
   visibility: hidden;
 }
 
+.award-stack {
+  position: fixed;
+  z-index: 23;
+  top: calc(max(6px, env(safe-area-inset-top)) + 102px);
+  left: 50%;
+  display: flex;
+  width: min(90vw, 480px);
+  flex-direction: column;
+  gap: 7px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.award-stack.challenge-layout {
+  top: calc(max(6px, env(safe-area-inset-top)) + 126px);
+}
+
+.award-toast {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 7px 12px;
+  border: 1px solid rgba(248, 215, 151, 0.94);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(32, 24, 18, 0.96), rgba(7, 10, 13, 0.95));
+  box-shadow: 0 7px 22px rgba(0, 0, 0, 0.66), 0 0 22px rgba(219, 163, 82, 0.32);
+  color: #fff0c7;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 180ms ease, transform 180ms ease;
+  animation: award-toast-enter 180ms ease-out;
+}
+
+@keyframes award-toast-enter {
+  from { transform: translateY(-10px) scale(0.98); }
+  to { transform: translateY(0) scale(1); }
+}
+
+.award-toast.leaving {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+}
+
+.award-image {
+  width: 43px;
+  height: 43px;
+  flex: 0 0 43px;
+  border: 2px solid #d7b66d;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 12px rgba(242, 194, 93, 0.5);
+}
+
+.award-content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.award-title {
+  font: 700 clamp(16px, 4.5vw, 26px)/1.1 Georgia, "Times New Roman", serif;
+  letter-spacing: 0.025em;
+  text-align: center;
+  text-shadow: 0 2px 3px #000, 0 0 14px rgba(244, 194, 108, 0.42);
+}
+
+.award-points {
+  color: #ffd45d;
+  font: 900 clamp(21px, 5.5vw, 30px)/1 "Courier New", monospace;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 3px #000, 0 0 14px rgba(255, 199, 64, 0.56);
+}
+
 /* Overlays */
 .overlay {
   position: fixed;
@@ -314,7 +392,103 @@ html, body {
   cursor: pointer;
 }
 
-/* Puzzles / Guide Drawer (hidden until PUZZLES button tapped) */
+.howto-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  touch-action: pan-y;
+  background: rgba(3, 6, 9, 0.92);
+}
+
+.howto-overlay.hidden {
+  display: none;
+}
+
+.howto-card {
+  width: min(100%, 560px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: clamp(12px, 3.5vw, 20px);
+  border: 2px solid #d7b66d;
+  border-radius: 14px;
+  background: linear-gradient(155deg, #1a252d 0%, #0a1017 78%);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.82), 0 0 28px rgba(219, 163, 82, 0.2);
+}
+
+.howto-theme {
+  color: #9dd9cf;
+  font: 800 10px "Courier New", monospace;
+  letter-spacing: 1.5px;
+  text-align: center;
+}
+
+.howto-card > h2 {
+  margin: 3px 0 11px;
+  color: #ffe5ad;
+  font: 700 clamp(25px, 7vw, 36px) Georgia, serif;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.82);
+}
+
+.howto-section {
+  margin: 7px 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(245, 185, 66, 0.3);
+  border-radius: 8px;
+  background: rgba(4, 9, 14, 0.72);
+}
+
+.howto-section h3 {
+  margin: 0 0 4px;
+  color: #ffd16b;
+  font-size: 12px;
+  letter-spacing: 1.5px;
+}
+
+.howto-section p {
+  margin: 0;
+  color: #f0e6d1;
+  font-size: clamp(12px, 3vw, 14px);
+  line-height: 1.3;
+}
+
+.howto-mission-list {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.howto-mission-line {
+  overflow-x: auto;
+  color: #cfdbd6;
+  font: 700 clamp(9px, 2.55vw, 11px)/1.25 "Trebuchet MS", sans-serif;
+  white-space: nowrap;
+}
+
+.howto-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 11px;
+}
+
+.howto-actions button {
+  flex: 1 1 145px;
+  min-height: 40px;
+}
+
+/* Challenge progress and puzzle drawer */
 .side-panel {
   display: none;
   position: fixed;
@@ -323,6 +497,7 @@ html, body {
   background: rgba(6, 10, 18, 0.96);
   padding: max(14px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
   overflow-y: auto;
+  touch-action: pan-y;
   flex-direction: column;
   gap: 10px;
   align-items: center;
@@ -332,13 +507,13 @@ html, body {
   display: flex;
 }
 
-.mission-panel,
+.goal-strip,
 .challenge-hud {
   position: fixed;
   left: 50%;
   z-index: 19;
   transform: translateX(-50%);
-  max-width: min(88vw, 460px);
+  max-width: min(94vw, 560px);
   border: 1px solid rgba(222, 188, 118, 0.72);
   border-radius: 9px;
   background: rgba(7, 12, 15, 0.88);
@@ -348,81 +523,61 @@ html, body {
   text-align: center;
 }
 
-.mission-panel {
-  top: calc(max(6px, env(safe-area-inset-top)) + 58px);
+.goal-strip {
+  top: calc(max(6px, env(safe-area-inset-top)) + 56px);
   display: flex;
-  align-items: center;
+  width: min(94vw, 560px);
+  flex-direction: column;
+  align-items: stretch;
   justify-content: center;
-  gap: 8px;
-  padding: 5px 9px;
+  gap: 2px;
+  padding: 4px 7px;
   font-family: "Courier New", monospace;
-  font-size: clamp(9px, 2.5vw, 12px);
+  font-size: clamp(9px, 2.55vw, 13px);
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
-.mission-panel.hidden,
+.goal-strip strong,
+.goal-strip span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.goal-strip strong {
+  color: #ffd784;
+}
+
+.goal-strip span {
+  color: #e8dfc9;
+}
+
+.goal-strip.step-changed {
+  animation: goalPulse 760ms ease-out;
+}
+
+@keyframes goalPulse {
+  0%, 100% {
+    border-color: rgba(222, 188, 118, 0.72);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  }
+  45% {
+    border-color: #ffe16b;
+    box-shadow: 0 0 22px rgba(255, 209, 76, 0.82);
+  }
+}
+
 .challenge-hud.hidden {
   display: none;
 }
 
-#mission-name {
-  color: #ffd784;
-  white-space: nowrap;
-}
-
-#mission-stage {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mission-timer {
-  color: #8ee5dc;
-  white-space: nowrap;
-}
-
 .challenge-hud {
-  top: calc(max(6px, env(safe-area-inset-top)) + 87px);
+  top: calc(max(6px, env(safe-area-inset-top)) + 100px);
   padding: 4px 10px;
   color: #8ee5dc;
   font: 800 10px "Courier New", monospace;
-}
-
-.mission-banner {
-  position: fixed;
-  z-index: 25;
-  top: 50%;
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: max-content;
-  max-width: min(88vw, 520px);
-  padding: 12px 18px 12px 12px;
-  border: 2px solid rgba(248, 215, 151, 0.95);
-  border-radius: 14px;
-  background: linear-gradient(145deg, rgba(32, 24, 18, 0.96), rgba(7, 10, 13, 0.94));
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.72), 0 0 30px rgba(219, 163, 82, 0.34);
-  color: #fff0c7;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-.mission-banner.hidden {
-  display: none;
-}
-
-.mission-banner img {
-  width: clamp(54px, 16vw, 82px);
-  height: clamp(54px, 16vw, 82px);
-  border: 2px solid #c7a96a;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.mission-banner strong {
-  max-width: 58vw;
-  font: 700 clamp(16px, 4.3vw, 24px) Georgia, serif;
 }
 
 .levels-row {
@@ -573,10 +728,6 @@ html, body {
     letter-spacing: 0.2px;
   }
 
-  .mission-panel {
-    gap: 5px;
-    padding: 4px 7px;
-  }
 }
 
 .drawer-header,
@@ -611,6 +762,79 @@ html, body {
   color: var(--trim-gold);
   border-bottom: 1px solid rgba(245, 185, 66, 0.3);
   padding-bottom: 4px;
+}
+
+.bank-progress,
+.mission-progress-list {
+  display: grid;
+  gap: 5px;
+}
+
+.bank-progress {
+  margin-bottom: 8px;
+}
+
+.bank-progress-row,
+.mission-progress-row {
+  padding: 6px 8px;
+  border: 1px solid #253650;
+  border-radius: 7px;
+  background: #090e17;
+}
+
+.bank-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #f4e6c4;
+  font-size: 10px;
+}
+
+.bank-progress-row span {
+  color: #ffd16b;
+  font: 800 10px "Courier New", monospace;
+  white-space: nowrap;
+}
+
+.mission-progress-row.active {
+  border-color: var(--cyan);
+}
+
+.mission-progress-row.done {
+  border-color: var(--green);
+  background: #0a1b14;
+}
+
+.mission-progress-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: #f4e6c4;
+  font-size: 11px;
+}
+
+.mission-progress-status {
+  flex-shrink: 0;
+  color: var(--amber);
+  font: 800 9px "Courier New", monospace;
+  text-transform: uppercase;
+}
+
+.mission-progress-row.active .mission-progress-status {
+  color: var(--cyan);
+}
+
+.mission-progress-row.done .mission-progress-status {
+  color: var(--green);
+}
+
+.mission-progress-detail {
+  margin-top: 3px;
+  color: #93abc9;
+  font-size: 10px;
+  line-height: 1.25;
 }
 
 .puzzle-list {

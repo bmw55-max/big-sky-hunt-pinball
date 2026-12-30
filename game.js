@@ -336,10 +336,10 @@
   }
   addPolyWalls(outerArch, 0.52);
 
-  // Left & Right outer walls + shooter lane
-  addPolyWalls([[18, 178], [18, 678], [156, 796]], 0.52);
+  // Outer side walls and shooter lane
+  addPolyWalls([[18, 178], [18, 520]], 0.52);
   addPolyWalls([[522, 178], [522, 830], [490, 830], [490, 198]], 0.5);
-  addPolyWalls([[490, 198], [490, 678], [352, 796]], 0.52);
+  addPolyWalls([[490, 198], [490, 520]], 0.52);
 
   // Upper-left inward deflector + lower outlane seals funneling to the inlanes
   addPolyWalls([[18, 225], [34, 248], [18, 272]], 0.75);
@@ -446,6 +446,12 @@
     splashTimer: 0,
     jumpTimer: 0,
   };
+  const centerAccent = {
+    hunting: 0x38e4ff,
+    space: 0x48a9ee,
+    creatures: 0x6c9f70,
+    wizard: 0xb372c1,
+  }[activeThemeId] || 0x38e4ff;
 
   // 3D Vertical 360° Big Sky Loop-de-Loop Ramp (Left Entrance)
   const leftLoopGate = { x: 108, y: 274, r: 22, flash: 0 };
@@ -1297,20 +1303,36 @@
         g.moveTo(254, 425);
         g.bezierCurveTo(180, 470, 340, 520, 254, 600);
         g.bezierCurveTo(195, 650, 280, 700, 254, 755);
-        g.lineWidth = 48;
-        g.strokeStyle = "rgba(3, 8, 9, 0.88)";
-        g.stroke();
-        g.lineWidth = 40;
-        g.strokeStyle = photos.river && photos.river.complete && photos.river.naturalWidth
-          ? g.createPattern(photos.river, "repeat")
-          : "#235369";
-        g.stroke();
-        g.lineWidth = 40;
-        g.strokeStyle = "rgba(18, 62, 74, 0.45)";
-        g.stroke();
-        g.lineWidth = 1.5;
-        g.strokeStyle = "rgba(228, 232, 220, 0.22)";
-        g.stroke();
+        if (activeThemeId === "hunting") {
+          g.lineWidth = 48;
+          g.strokeStyle = "rgba(3, 8, 9, 0.88)";
+          g.stroke();
+          g.lineWidth = 40;
+          g.strokeStyle = photos.river && photos.river.complete && photos.river.naturalWidth
+            ? g.createPattern(photos.river, "repeat")
+            : "#235369";
+          g.stroke();
+          g.lineWidth = 40;
+          g.strokeStyle = "rgba(18, 62, 74, 0.45)";
+          g.stroke();
+          g.lineWidth = 1.5;
+          g.strokeStyle = "rgba(228, 232, 220, 0.22)";
+          g.stroke();
+        } else {
+          g.lineWidth = 48;
+          g.strokeStyle = "rgba(3, 8, 9, 0.88)";
+          g.stroke();
+          g.lineWidth = 32;
+          g.strokeStyle = activeThemeId === "creatures"
+            ? "rgba(78, 97, 52, 0.82)"
+            : "rgba(65, 43, 93, 0.82)";
+          g.stroke();
+          g.lineWidth = 1.5;
+          g.strokeStyle = activeThemeId === "creatures"
+            ? "rgba(174, 194, 119, 0.42)"
+            : "rgba(190, 151, 247, 0.5)";
+          g.stroke();
+        }
         g.restore();
       }
 
@@ -1392,6 +1414,7 @@
         drawCreatureBadge(g, 378, 468, 30, "champion", "QUEST");
         drawCreatureBadge(g, 202, 622, 27, "golem", "WILD");
         drawCreatureBadge(g, 306, 622, 27, "fox", "CREEK");
+        drawPhotoInsert(g, photos[activeTheme.art.secondary], 254, 472, 56, 38, "EGG");
       } else if (activeThemeId === "space") {
         drawSpaceInsert(g, grizzlyBoss.x, grizzlyBoss.y, 74, 52, "fortress", "FORTRESS");
         drawSpaceInsert(g, 254, 298, 68, 48, "generator", "SHIELD");
@@ -1399,6 +1422,7 @@
         drawSpaceInsert(g, 378, 468, 66, 46, "lumen", "LUMEN");
         drawSpaceInsert(g, 202, 622, 60, 44, "asteroid", "LASER");
         drawSpaceInsert(g, 306, 622, 60, 44, "torpedo", "ENGINE");
+        drawSpaceInsert(g, 254, 472, 56, 38, "beacon", "BEACON");
       } else {
         drawPhotoInsert(g, photos[activeTheme.art.left], grizzlyBoss.x, grizzlyBoss.y, 74, 52, activeTheme.missions[2].title);
         drawPhotoInsert(g, photos[activeTheme.art.secondary], 254, 298, 68, 48, activeTheme.bankNames.right);
@@ -1406,6 +1430,7 @@
         drawPhotoInsert(g, photos[activeTheme.art.right], 378, 468, 66, 46, activeTheme.bankNames.right);
         drawPhotoInsert(g, photos[activeTheme.art.secondary], 202, 622, 60, 44, activeTheme.spinnerNames[0]);
         drawPhotoInsert(g, photos[activeTheme.art.left], 306, 622, 60, 44, activeTheme.spinnerNames[1]);
+        drawPhotoInsert(g, photos[activeTheme.art.secondary], 254, 472, 56, 38, "POTION");
       }
 
       const apron = g.createLinearGradient(0, 690, 0, H);
@@ -2132,40 +2157,211 @@
     rolloverMeshes.push({ r, mat, glow });
   }
 
-  // 12. 3D Yellowstone River Fly-Fishing Hole (Bobbing Float + Leaping 3D Cutthroat Trout!)
-  const fishGroup = new THREE.Group();
-  fishGroup.position.set(toWX(fishingSpot.x), 0, toWZ(fishingSpot.y));
-  const waterRingMat = new THREE.MeshBasicMaterial({ color: 0x6ce8ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+  // 12. Theme-specific center target on the shared fishingSpot sensor
+  const centerRoot = new THREE.Group();
+  centerRoot.position.set(toWX(fishingSpot.x), 0, toWZ(fishingSpot.y));
+  const centerRingColor = activeThemeId === "hunting" ? 0x6ce8ff : centerAccent;
+  const waterRingMat = new THREE.MeshBasicMaterial({
+    color: centerRingColor,
+    transparent: true,
+    opacity: activeThemeId === "hunting" ? 0.45 : 0.42,
+    side: THREE.DoubleSide,
+  });
   const waterRing = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.88, 28), waterRingMat);
   waterRing.rotation.x = -Math.PI / 2;
   waterRing.position.y = 0.05;
-  fishGroup.add(waterRing);
+  centerRoot.add(waterRing);
 
-  // 3D Weathered Cork & Crimson Float
-  const bobberGroup = new THREE.Group();
-  const bobTop = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb83024, roughness: 0.35 }));
-  const bobBot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9c69e, roughness: 0.6 }));
-  bobberGroup.add(bobTop, bobBot);
-  bobberGroup.position.set(-0.48, 0.22, 0);
-  fishGroup.add(bobberGroup);
+  let bobberGroup = null;
+  let bobTop = null;
+  let bobBot = null;
+  let troutGroup = null;
+  let centerModel = null;
+  let beaconCrystal = null;
+  let beaconOrbitRing = null;
+  let potionLiquidMat = null;
+  const centerHintMaterials = [];
+  const addCenterHintMaterial = (material, baseIntensity, hintBoost = 2.4) => {
+    centerHintMaterials.push({ material, baseIntensity, hintBoost });
+  };
 
-  // 3D Cutthroat Trout Sculpture (leaps into the air when hooked/landed!)
-  const troutGroup = new THREE.Group();
-  const troutBody = new THREE.Mesh(
-    new THREE.SphereGeometry(0.32, 16, 12),
-    new THREE.MeshPhysicalMaterial({ color: 0x6c8754, metalness: 0.45, roughness: 0.22, clearcoat: 0.9 })
-  );
-  troutBody.scale.set(1.8, 0.62, 0.55);
-  const troutTail = new THREE.Mesh(
-    new THREE.ConeGeometry(0.22, 0.42, 4),
-    new THREE.MeshStandardMaterial({ color: 0x455936, roughness: 0.4 })
-  );
-  troutTail.rotation.z = -Math.PI / 2;
-  troutTail.position.x = -0.62;
-  troutGroup.add(troutBody, troutTail);
-  troutGroup.position.set(0.38, 0.24, 0);
-  fishGroup.add(troutGroup);
-  tableGroup.add(fishGroup);
+  if (activeThemeId === "hunting") {
+    // Keep the hunting table's original bobber and trout centerpiece.
+    bobberGroup = new THREE.Group();
+    bobTop = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb83024, roughness: 0.35 }));
+    bobBot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9c69e, roughness: 0.6 }));
+    bobberGroup.add(bobTop, bobBot);
+    bobberGroup.position.set(-0.48, 0.22, 0);
+    centerRoot.add(bobberGroup);
+
+    troutGroup = new THREE.Group();
+    const troutBody = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 16, 12),
+      new THREE.MeshPhysicalMaterial({ color: 0x6c8754, metalness: 0.45, roughness: 0.22, clearcoat: 0.9 })
+    );
+    troutBody.scale.set(1.8, 0.62, 0.55);
+    const troutTail = new THREE.Mesh(
+      new THREE.ConeGeometry(0.22, 0.42, 4),
+      new THREE.MeshStandardMaterial({ color: 0x455936, roughness: 0.4 })
+    );
+    troutTail.rotation.z = -Math.PI / 2;
+    troutTail.position.x = -0.62;
+    troutGroup.add(troutBody, troutTail);
+    troutGroup.position.set(0.38, 0.24, 0);
+    centerRoot.add(troutGroup);
+  } else if (activeThemeId === "space") {
+    centerModel = new THREE.Group();
+    centerRoot.add(centerModel);
+
+    const crystalMat = new THREE.MeshPhysicalMaterial({
+      color: 0xef8d22,
+      metalness: 0.28,
+      roughness: 0.2,
+      clearcoat: 0.95,
+      emissive: 0x7d3509,
+      emissiveIntensity: 0.4,
+    });
+    beaconCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), crystalMat);
+    beaconCrystal.position.y = 0.82;
+    beaconCrystal.rotation.z = 0.18;
+    centerModel.add(beaconCrystal);
+    addCenterHintMaterial(crystalMat, 0.4, 2.5);
+
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0xffca58,
+      emissive: 0xff741a,
+      emissiveIntensity: 1.15,
+      roughness: 0.18,
+    });
+    const beaconCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.25, 0), coreMat);
+    beaconCore.position.y = 0.82;
+    beaconCore.rotation.set(0.32, 0.2, 0.5);
+    centerModel.add(beaconCore);
+    addCenterHintMaterial(coreMat, 1.15, 2.8);
+
+    const orbitMat = new THREE.MeshStandardMaterial({
+      color: 0x57b9ff,
+      emissive: 0x258aff,
+      emissiveIntensity: 0.85,
+      metalness: 0.48,
+      roughness: 0.2,
+    });
+    beaconOrbitRing = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.035, 8, 48), orbitMat);
+    beaconOrbitRing.position.y = 0.82;
+    beaconOrbitRing.rotation.set(0.72, 0.18, 0.46);
+    centerModel.add(beaconOrbitRing);
+    addCenterHintMaterial(orbitMat, 0.85, 2.3);
+  } else if (activeThemeId === "creatures") {
+    const mossMat = new THREE.MeshStandardMaterial({
+      color: 0x536a37,
+      roughness: 0.92,
+      emissive: 0x1e3212,
+      emissiveIntensity: 0.08,
+    });
+    const nestRing = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.12, 8, 32), mossMat);
+    nestRing.rotation.x = Math.PI / 2;
+    nestRing.position.y = 0.12;
+    centerRoot.add(nestRing);
+    addCenterHintMaterial(mossMat, 0.08, 1.5);
+
+    const mossColors = [0x647c41, 0x76894b, 0x465f32];
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      const clump = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 8, 6),
+        new THREE.MeshStandardMaterial({ color: mossColors[i % mossColors.length], roughness: 0.95 })
+      );
+      clump.position.set(Math.cos(angle) * 0.62, 0.14, Math.sin(angle) * 0.62);
+      clump.scale.set(1, 0.55, 1);
+      centerRoot.add(clump);
+    }
+
+    centerModel = new THREE.Group();
+    centerModel.position.y = 0.12;
+    centerRoot.add(centerModel);
+    const eggMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe4d8b8,
+      roughness: 0.42,
+      clearcoat: 0.45,
+      emissive: 0x34441c,
+      emissiveIntensity: 0.07,
+    });
+    const egg = new THREE.Mesh(new THREE.SphereGeometry(0.43, 22, 16), eggMat);
+    egg.scale.set(0.78, 1.12, 0.72);
+    egg.position.y = 0.5;
+    centerModel.add(egg);
+    addCenterHintMaterial(eggMat, 0.07, 2.4);
+
+    const spotMaterials = [
+      new THREE.MeshStandardMaterial({ color: 0x596a37, roughness: 0.86 }),
+      new THREE.MeshStandardMaterial({ color: 0x806a49, roughness: 0.88 }),
+    ];
+    const eggSpots = [
+      [0, 0.96, 0, 0],
+      [-0.17, 0.9, 0.1, 1],
+      [0.17, 0.9, 0.1, 0],
+      [-0.22, 0.84, -0.1, 0],
+      [0.22, 0.84, -0.1, 1],
+      [-0.07, 0.87, 0.2, 1],
+      [0.1, 0.87, -0.19, 0],
+    ];
+    for (const [x, y, z, materialIndex] of eggSpots) {
+      const spot = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), spotMaterials[materialIndex]);
+      spot.position.set(x, y, z);
+      spot.scale.set(1, 0.35, 1);
+      centerModel.add(spot);
+    }
+  } else {
+    centerModel = new THREE.Group();
+    centerRoot.add(centerModel);
+
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe4ede7,
+      transparent: true,
+      opacity: 0.38,
+      roughness: 0.12,
+      metalness: 0,
+      clearcoat: 1,
+      emissive: 0x1c3a25,
+      emissiveIntensity: 0.08,
+    });
+    const flaskBody = new THREE.Mesh(new THREE.SphereGeometry(0.43, 24, 18), glassMat);
+    flaskBody.scale.set(0.94, 1.06, 0.8);
+    flaskBody.position.y = 0.52;
+    centerModel.add(flaskBody);
+    addCenterHintMaterial(glassMat, 0.08, 1.5);
+
+    potionLiquidMat = new THREE.MeshPhysicalMaterial({
+      color: 0x30d66f,
+      emissive: 0x0a9f45,
+      emissiveIntensity: 0.85,
+      roughness: 0.2,
+      metalness: 0.05,
+    });
+    const potionLiquid = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 14), potionLiquidMat);
+    potionLiquid.scale.set(1, 0.68, 0.82);
+    potionLiquid.position.y = 0.38;
+    centerModel.add(potionLiquid);
+    addCenterHintMaterial(potionLiquidMat, 0.85, 2.6);
+
+    const flaskNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.32, 14), glassMat);
+    flaskNeck.position.y = 1.1;
+    centerModel.add(flaskNeck);
+    const flaskLip = new THREE.Mesh(
+      new THREE.TorusGeometry(0.18, 0.035, 8, 20),
+      new THREE.MeshPhysicalMaterial({ color: 0xdce8e1, transparent: true, opacity: 0.55, roughness: 0.16, clearcoat: 1 })
+    );
+    flaskLip.rotation.x = Math.PI / 2;
+    flaskLip.position.y = 1.26;
+    centerModel.add(flaskLip);
+    const cork = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.13, 0.15, 0.2, 10),
+      new THREE.MeshStandardMaterial({ color: 0x8b603b, roughness: 0.88 })
+    );
+    cork.position.y = 1.4;
+    centerModel.add(cork);
+  }
+  tableGroup.add(centerRoot);
 
   // 13. 3D Illuminated Flippers (2 Main + 1 Upper 3rd Flipper!)
   const flipperMeshes = [];
@@ -3316,20 +3512,24 @@
         recordMissionProgress("bobber");
         fishingSpot.splashTimer = 34;
         fishingSpot.jumpTimer = 58;
-        spawnSparks(fishingSpot.x, fishingSpot.y, 0x38e4ff, 14, 14);
+        spawnSparks(fishingSpot.x, fishingSpot.y, centerAccent, 14, 14);
         if (puzzles.fishStep === 0) {
           puzzles.fishStep = 1;
-          sound.splash();
+          if (activeThemeId === "hunting") sound.splash();
+          else if (activeThemeId === "space") sound.bumper(1);
+          else sound.targetHit();
           addScore(800, `${fishingMissionName} — HIT THE MARKER AGAIN!`);
         } else if (puzzles.fishStep === 1) {
           puzzles.fishStep = 2;
-          sound.fishReel();
+          if (activeThemeId === "hunting") sound.fishReel();
+          else if (activeThemeId === "space") sound.loopWhoosh();
+          else sound.spinnerClick();
           addScore(1500, `${fishingMissionName} — HIT AGAIN TO COMPLETE!`);
         } else {
           fishCaught++;
           puzzles.fishStep = 0;
           sound.fanfare();
-          sound.splash();
+          if (activeThemeId === "hunting") sound.splash();
           if (!puzzles.fishBeaten) {
             puzzles.fishBeaten = true;
             addScore(7500, `★ ${activeTheme.missions[3].banner} PUZZLE 4 BEATEN! ★`);
@@ -3606,25 +3806,60 @@
       rm.glow.material.opacity = rm.r.lit ? 0.8 : 0.08;
     }
 
-    // Sync 3D Yellowstone Fly Fishing (bobbing float & leaping 3D trout!)
-    const bobSpeed = puzzles.fishStep === 2 ? 0.38 : 0.09;
-    bobberGroup.position.y = 0.22 + Math.sin(frameCount * bobSpeed) * (puzzles.fishStep === 2 ? 0.16 : 0.06);
-    const bobberMissionHint = missionTrackHint === "bobber";
-    const bobberHintIntensity = bobberMissionHint && hintPulse ? 2.5 : 0;
-    bobTop.material.emissive.setHex(activeTheme.palette[(spinnerLevel + 1) % activeTheme.palette.length]);
-    bobTop.material.emissiveIntensity = bobberHintIntensity;
-    bobBot.material.emissive.setHex(activeTheme.palette[(spinnerLevel + 1) % activeTheme.palette.length]);
-    bobBot.material.emissiveIntensity = bobberHintIntensity * 0.45;
-    const rippleScale = 1 + ((frameCount % 60) / 60) * 0.5;
-    waterRing.scale.set(rippleScale, rippleScale, 1);
-    waterRingMat.opacity = (1 - (frameCount % 60) / 60) * 0.5;
-    if (fishingSpot.jumpTimer > 0) {
-      const jp = 1 - fishingSpot.jumpTimer / 58;
-      troutGroup.position.set(-0.6 + jp * 1.4, 0.24 + Math.sin(jp * Math.PI) * 2.1, 0);
-      troutGroup.rotation.z = (0.5 - jp) * 1.5;
+    if (activeThemeId === "hunting") {
+      // Keep the hunting bobber/trout idle, hint, and hit animation unchanged.
+      const bobSpeed = puzzles.fishStep === 2 ? 0.38 : 0.09;
+      bobberGroup.position.y = 0.22 + Math.sin(frameCount * bobSpeed) * (puzzles.fishStep === 2 ? 0.16 : 0.06);
+      const bobberMissionHint = missionTrackHint === "bobber";
+      const bobberHintIntensity = bobberMissionHint && hintPulse ? 2.5 : 0;
+      bobTop.material.emissive.setHex(activeTheme.palette[(spinnerLevel + 1) % activeTheme.palette.length]);
+      bobTop.material.emissiveIntensity = bobberHintIntensity;
+      bobBot.material.emissive.setHex(activeTheme.palette[(spinnerLevel + 1) % activeTheme.palette.length]);
+      bobBot.material.emissiveIntensity = bobberHintIntensity * 0.45;
+      const rippleScale = 1 + ((frameCount % 60) / 60) * 0.5;
+      waterRing.scale.set(rippleScale, rippleScale, 1);
+      waterRingMat.opacity = (1 - (frameCount % 60) / 60) * 0.5;
+      if (fishingSpot.jumpTimer > 0) {
+        const jp = 1 - fishingSpot.jumpTimer / 58;
+        troutGroup.position.set(-0.6 + jp * 1.4, 0.24 + Math.sin(jp * Math.PI) * 2.1, 0);
+        troutGroup.rotation.z = (0.5 - jp) * 1.5;
+      } else {
+        troutGroup.position.set(0.35 + Math.sin(frameCount * 0.05) * 0.2, 0.22, Math.cos(frameCount * 0.05) * 0.12);
+        troutGroup.rotation.z = Math.sin(frameCount * 0.07) * 0.12;
+      }
     } else {
-      troutGroup.position.set(0.35 + Math.sin(frameCount * 0.05) * 0.2, 0.22, Math.cos(frameCount * 0.05) * 0.12);
-      troutGroup.rotation.z = Math.sin(frameCount * 0.07) * 0.12;
+      const centerMissionHint = missionTrackHint === "bobber";
+      const centerJumpActive = fishingSpot.jumpTimer > 0;
+      const centerJumpProgress = centerJumpActive ? 1 - fishingSpot.jumpTimer / 58 : 0;
+      const jumpLift = Math.sin(centerJumpProgress * Math.PI)
+        * (activeThemeId === "space" ? 1.5 : activeThemeId === "wizard" ? 1.05 : 0.82);
+      const idleBob = Math.sin(frameCount * (activeThemeId === "creatures" ? 0.055 : 0.04))
+        * (activeThemeId === "creatures" ? 0.035 : 0.07);
+
+      centerModel.position.y = (activeThemeId === "creatures" ? 0.12 : 0.08) + idleBob + jumpLift;
+      centerModel.rotation.y = frameCount * (centerJumpActive ? 0.12 : 0.012);
+      if (activeThemeId === "creatures") {
+        const wobble = centerJumpActive ? 0.34 : 0.045;
+        centerModel.rotation.x = Math.sin(frameCount * 0.07) * wobble;
+        centerModel.rotation.z = Math.cos(frameCount * 0.055) * wobble
+          + (centerJumpActive ? Math.sin(centerJumpProgress * Math.PI) * 0.2 : 0);
+      } else if (activeThemeId === "space") {
+        beaconCrystal.rotation.x = Math.sin(frameCount * 0.025) * 0.12;
+        beaconCrystal.rotation.y = frameCount * (centerJumpActive ? 0.2 : 0.018);
+        beaconOrbitRing.rotation.z = 0.46 + frameCount * (centerJumpActive ? 0.065 : 0.01);
+      } else if (potionLiquidMat) {
+        potionLiquidMat.emissiveIntensity = 0.85 + (Math.sin(frameCount * 0.09) + 1) * 0.18;
+      }
+
+      const hintGlow = centerMissionHint ? (hintPulse ? 1 : 0.08) : 0;
+      for (const { material, baseIntensity, hintBoost } of centerHintMaterials) {
+        const potionPulse = material === potionLiquidMat ? (Math.sin(frameCount * 0.09) + 1) * 0.18 : 0;
+        const hitFlare = centerJumpActive ? 1.8 : 0;
+        material.emissiveIntensity = baseIntensity + potionPulse + hintGlow * hintBoost + hitFlare;
+      }
+      const ringPulse = centerMissionHint && hintPulse ? 0.82 : centerMissionHint ? 0.2 : 0.38;
+      waterRing.scale.setScalar(centerJumpActive ? 1.12 : 0.92 + ((frameCount % 60) / 60) * 0.16);
+      waterRingMat.opacity = centerJumpActive ? 0.88 : ringPulse;
     }
 
     // Sync 3D Sparks
@@ -4022,6 +4257,13 @@
       },
       missionEvent(event, amount = 1) { recordMissionProgress(event, amount); },
       missionShot(shot) { recordMissionShot(shot); },
+      startCenterHit() {
+        fishingSpot.cooldown = 36;
+        fishingSpot.splashTimer = 34;
+        fishingSpot.jumpTimer = 58;
+        spawnSparks(fishingSpot.x, fishingSpot.y, centerAccent, 14, 14);
+        return true;
+      },
       expireMission() {
         if (!activeMission) return false;
         missionRemaining = 1;

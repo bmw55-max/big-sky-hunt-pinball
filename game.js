@@ -156,40 +156,41 @@
         { id: "fortressCore", title: "Fortress Core Run", track: "bobber", required: 2, trackText: "Hit the beacon {n}/2", guideTrack: "2 beacon hits", shot: "leftLoop", shotText: "Shoot the HYPERSPACE LOOP!", banner: "NOVA TORPEDO AWAY!", bonus: 60000 },
       ],
     },
-    creatures: {
-      title: "CRITTER QUEST",
-      subtitle: "CATCH 'EM IN THE WILD",
-      gameOverTitle: "QUEST COMPLETE",
-      backglassTitle: "CRITTER QUEST",
-      backglassSubtitle: "CATCH 'EM IN THE WILD",
-      palette: [0xd87943, 0x5ab8aa, 0xa47bc8, 0xc5ab58, 0x6c9f70],
-      art: { backdrop: "creatureMeadow", secondary: "creatureMeadow", left: "creatureMeadow", right: "creatureMeadow", preview: "creature_meadow.jpg" },
-      bumperLabels: ["EMBER", "STORM", "BOULDER", "GLIMMER", "CREEK", "MOSS", "SKY"],
-      targetLabels: { left: ["F", "O", "X"], right: ["O", "W", "L"] },
-      bankNames: { left: "MEADOW", right: "WILDS" },
-      bossName: "BOULDER GOLEM",
-      spinnerNames: ["TRAIL SPINNER", "RIDGE SPINNER"],
-      shotLabels: { leftLoop: "FOREST LOOP", rightSpiral: "RIDGE SPIRAL", cabin: "FIELD CAMP" },
-      rolloverLetters: ["W", "I", "L", "D"],
-      puzzleHeading: "CRITTER QUEST FIELD GUIDE",
+    fishing: {
+      title: "TROPHY WATERS",
+      subtitle: "MONTANA FISHING",
+      gameOverTitle: "TIGHT LINES",
+      backglassTitle: "TROPHY WATERS",
+      backglassSubtitle: "MONTANA FISHING",
+      grandSlamText: "TROPHY WATERS CHAMPION!",
+      palette: [0x2f7fa8, 0x3f9b7a, 0xc9a24a, 0x6fb3c9, 0x4a6b3a],
+      art: { backdrop: "angler", secondary: "cutthroat", left: "bass", right: "walleye", preview: "angler.jpg" },
+      bumperLabels: ["TROUT", "BASS", "PIKE", "WALLEYE", "PERCH", "SALMON", "CATFISH"],
+      targetLabels: { left: ["C", "S", "T"], right: ["R", "E", "L"] },
+      bankNames: { left: "CAST", right: "REEL" },
+      bossName: "LEGEND LUNKER",
+      spinnerNames: ["RAPIDS SPINNER", "REEL SPINNER"],
+      shotLabels: { leftLoop: "RIVER LOOP", rightSpiral: "WHIRLPOOL", cabin: "BOAT DOCK" },
+      rolloverLetters: ["F", "I", "S", "H"],
+      puzzleHeading: "TROPHY WATERS TACKLE BOX",
       callouts: {
-        newGame: "QUEST READY — LAUNCH INTO THE WILD",
-        leftLoop: "FOREST LOOP — TAKE THE RIDGE SPIRAL!",
-        rightSpiral: "RIDGE SPIRAL DISCOVERED!",
-        cabin: "FIELD CAMP CHECK-IN",
+        newGame: "TIGHT LINES — LAUNCH TO START FISHING",
+        leftLoop: "RIVER LOOP — HIT THE WHIRLPOOL!",
+        rightSpiral: "WHIRLPOOL RUN!",
+        cabin: "BOAT DOCK",
       },
       puzzles: [
-        ["1. MEADOW TRACKS", "Light all three meadow markers in any order."],
-        ["2. RIDGE TRAIL", "Ride the forest loop, then climb the ridge spiral."],
-        ["3. BOULDER CHALLENGE", "Tag the stone guardian five times."],
-        ["4. CREEK DISCOVERY", "Find the creek marker three times."],
-        ["5. WILD GRAND SLAM", "Complete all four field challenges."],
+        ["1. CAST & REEL", "Hit all 3 CAST or all 3 REEL pads in any order."],
+        ["2. RIVER RUN", "Shoot the RIVER LOOP, then the WHIRLPOOL."],
+        ["3. LEGEND LUNKER", "Hit the lunker five times."],
+        ["4. BOBBER BITE", "Hit the bobber three times."],
+        ["5. TROPHY GRAND SLAM", "Complete all four fishing challenges."],
       ],
       missions: [
-        { id: "emberFox", title: "Catch the Ember Fox", track: "leftTarget", required: 3, trackText: "Track meadow signs {n}/3", guideTrack: "3 meadow markers", shot: "leftLoop", shotText: "Shoot the FOREST LOOP!", banner: "EMBER FOX FOUND!", bonus: 60000 },
-        { id: "stormOwl", title: "Catch the Storm Owl", track: "spin", required: 20, trackText: "Whirl the trail markers {n}/20", guideTrack: "20 trail spins", shot: "rightSpiral", shotText: "Shoot the RIDGE SPIRAL!", banner: "STORM OWL FOUND!", bonus: 80000 },
-        { id: "boulderGolem", title: "Catch the Boulder Golem", track: "boss", required: 4, trackText: "Tag the stone guardian {n}/4", guideTrack: "4 guardian hits", shot: "cabin", shotText: "Shoot the FIELD CAMP!", banner: "BOULDER GOLEM FOUND!", bonus: 90000 },
-        { id: "championBattle", title: "Champion Battle", track: "bobber", required: 2, trackText: "Find creek signs {n}/2", guideTrack: "2 creek signs", shot: "leftLoop", shotText: "Shoot the FOREST LOOP!", banner: "CHAMPION DEFEATED!", bonus: 70000 },
+        { id: "troutStream", title: "Trout Stream", track: "leftTarget", required: 3, trackText: "Hit CAST pads {n}/3", guideTrack: "3 CAST pads", shot: "leftLoop", shotText: "Shoot the RIVER LOOP!", banner: "LIMIT OF TROUT!", bonus: 70000 },
+        { id: "bassTournament", title: "Bass Tournament", track: "spin", required: 20, trackText: "Spin the reels {n}/20", guideTrack: "20 reel spins", shot: "rightSpiral", shotText: "Shoot the WHIRLPOOL!", banner: "TOURNAMENT WINNER!", bonus: 65000 },
+        { id: "legendLunker", title: "Battle the Lunker", track: "boss", required: 4, trackText: "Hook the lunker {n}/4", guideTrack: "4 lunker hits", shot: "cabin", shotText: "Shoot the BOAT DOCK!", banner: "LUNKER LANDED!", bonus: 90000 },
+        { id: "trophyPike", title: "Trophy Pike", track: "bobber", required: 2, trackText: "Hit the bobber {n}/2", guideTrack: "2 bobber hits", shot: "leftLoop", shotText: "Shoot the RIVER LOOP!", banner: "TROPHY PIKE!", bonus: 60000 },
       ],
     },
     wizard: {
@@ -246,6 +247,7 @@
     ? queryThemeId
     : (validThemeId(storedThemeId) ? storedThemeId : "hunting");
   const activeTheme = THEMES[activeThemeId];
+  const isFishingTable = activeThemeId === "hunting" || activeThemeId === "fishing";
   sound.setTheme(activeThemeId);
   const showThemePickerOnLoad = incomingChallenge === null && urlParams.get("play") !== "1";
   if (urlParams.get("play") === "1") {
@@ -449,7 +451,7 @@
   const centerAccent = {
     hunting: 0x38e4ff,
     space: 0x48a9ee,
-    creatures: 0x6c9f70,
+    fishing: 0x2f7fa8,
     wizard: 0xb372c1,
   }[activeThemeId] || 0x38e4ff;
 
@@ -565,7 +567,9 @@
     stmary: "stmary.jpg",
     spaceNebula: "space_nebula.jpg",
     spacePlanet: "space_planet.jpg",
-    creatureMeadow: "creature_meadow.jpg",
+    angler: "angler.jpg",
+    bass: "bass.jpg",
+    walleye: "walleye.jpg",
     wizardCastle: "wizard_castle.jpg",
   };
   const photos = {};
@@ -783,76 +787,6 @@
     context.textBaseline = "middle";
     context.fillText(label, x, y - labelHeight / 2);
     context.textBaseline = "alphabetic";
-  }
-
-  function drawCreatureBadge(g, x, y, radius, kind, label) {
-    const colors = {
-      fox: ["#d87943", "#ffd18a"],
-      owl: ["#5b85b4", "#dce9ef"],
-      golem: ["#8d8978", "#c9bd8f"],
-      champion: ["#77a66d", "#e8d087"],
-    }[kind] || ["#6c9f70", "#e8d087"];
-    g.save();
-    g.translate(x, y);
-    g.shadowColor = "rgba(0, 0, 0, 0.65)";
-    g.shadowBlur = radius * 0.24;
-    g.beginPath();
-    g.arc(0, 0, radius, 0, Math.PI * 2);
-    g.fillStyle = "#17211c";
-    g.fill();
-    g.lineWidth = Math.max(2, radius * 0.065);
-    g.strokeStyle = "#c7a96a";
-    g.stroke();
-    g.shadowBlur = 0;
-    g.beginPath();
-    g.arc(0, 0, radius * 0.82, 0, Math.PI * 2);
-    g.fillStyle = colors[0];
-    g.fill();
-    g.save();
-    g.clip();
-    g.fillStyle = colors[1];
-    if (kind === "owl") {
-      g.beginPath(); g.ellipse(-radius * 0.24, -radius * 0.1, radius * 0.24, radius * 0.3, 0, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.ellipse(radius * 0.24, -radius * 0.1, radius * 0.24, radius * 0.3, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "#18241d";
-      g.beginPath(); g.arc(-radius * 0.24, -radius * 0.08, radius * 0.08, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.arc(radius * 0.24, -radius * 0.08, radius * 0.08, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "#e5b65c";
-      g.beginPath(); g.moveTo(0, radius * 0.08); g.lineTo(-radius * 0.1, radius * 0.22); g.lineTo(radius * 0.1, radius * 0.22); g.closePath(); g.fill();
-    } else if (kind === "golem") {
-      traceRoundedRect(g, -radius * 0.42, -radius * 0.37, radius * 0.84, radius * 0.75, radius * 0.16);
-      g.fill();
-      g.fillStyle = "#d8c777";
-      g.beginPath(); g.arc(-radius * 0.17, -radius * 0.06, radius * 0.07, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.arc(radius * 0.17, -radius * 0.06, radius * 0.07, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = "#4f5647";
-      g.lineWidth = radius * 0.07;
-      g.beginPath(); g.moveTo(-radius * 0.19, radius * 0.22); g.lineTo(radius * 0.19, radius * 0.22); g.stroke();
-    } else {
-      g.beginPath();
-      g.moveTo(0, -radius * 0.5);
-      g.lineTo(radius * 0.2, -radius * 0.12);
-      g.lineTo(radius * 0.48, -radius * 0.1);
-      g.lineTo(radius * 0.27, radius * 0.12);
-      g.lineTo(radius * 0.34, radius * 0.43);
-      g.lineTo(0, radius * 0.25);
-      g.lineTo(-radius * 0.34, radius * 0.43);
-      g.lineTo(-radius * 0.27, radius * 0.12);
-      g.lineTo(-radius * 0.48, -radius * 0.1);
-      g.lineTo(-radius * 0.2, -radius * 0.12);
-      g.closePath();
-      g.fill();
-      g.fillStyle = "#1e261c";
-      g.beginPath(); g.arc(-radius * 0.16, -radius * 0.08, radius * 0.045, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.arc(radius * 0.16, -radius * 0.08, radius * 0.045, 0, Math.PI * 2); g.fill();
-    }
-    g.restore();
-    g.fillStyle = "#fff0ca";
-    g.font = `700 ${Math.max(7, radius * 0.16)}px Georgia, serif`;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(label, 0, radius * 0.62);
-    g.restore();
   }
 
   function drawSpaceStarfield(g, x, y, width, height, count = 90) {
@@ -1303,7 +1237,7 @@
         g.moveTo(254, 425);
         g.bezierCurveTo(180, 470, 340, 520, 254, 600);
         g.bezierCurveTo(195, 650, 280, 700, 254, 755);
-        if (activeThemeId === "hunting") {
+        if (isFishingTable) {
           g.lineWidth = 48;
           g.strokeStyle = "rgba(3, 8, 9, 0.88)";
           g.stroke();
@@ -1323,14 +1257,10 @@
           g.strokeStyle = "rgba(3, 8, 9, 0.88)";
           g.stroke();
           g.lineWidth = 32;
-          g.strokeStyle = activeThemeId === "creatures"
-            ? "rgba(78, 97, 52, 0.82)"
-            : "rgba(65, 43, 93, 0.82)";
+          g.strokeStyle = "rgba(65, 43, 93, 0.82)";
           g.stroke();
           g.lineWidth = 1.5;
-          g.strokeStyle = activeThemeId === "creatures"
-            ? "rgba(174, 194, 119, 0.42)"
-            : "rgba(190, 151, 247, 0.5)";
+          g.strokeStyle = "rgba(190, 151, 247, 0.5)";
           g.stroke();
         }
         g.restore();
@@ -1407,15 +1337,7 @@
         g.restore();
       }
 
-      if (activeThemeId === "creatures") {
-        drawCreatureBadge(g, grizzlyBoss.x, grizzlyBoss.y, 36, "golem", "BOULDER");
-        drawCreatureBadge(g, 254, 298, 31, "owl", "STORM");
-        drawCreatureBadge(g, 132, 468, 30, "fox", "EMBER FOX");
-        drawCreatureBadge(g, 378, 468, 30, "champion", "QUEST");
-        drawCreatureBadge(g, 202, 622, 27, "golem", "WILD");
-        drawCreatureBadge(g, 306, 622, 27, "fox", "CREEK");
-        drawPhotoInsert(g, photos[activeTheme.art.secondary], 254, 472, 56, 38, "EGG");
-      } else if (activeThemeId === "space") {
+      if (activeThemeId === "space") {
         drawSpaceInsert(g, grizzlyBoss.x, grizzlyBoss.y, 74, 52, "fortress", "FORTRESS");
         drawSpaceInsert(g, 254, 298, 68, 48, "generator", "SHIELD");
         drawSpaceInsert(g, 132, 468, 66, 46, "raider", "RAIDER");
@@ -1430,7 +1352,15 @@
         drawPhotoInsert(g, photos[activeTheme.art.right], 378, 468, 66, 46, activeTheme.bankNames.right);
         drawPhotoInsert(g, photos[activeTheme.art.secondary], 202, 622, 60, 44, activeTheme.spinnerNames[0]);
         drawPhotoInsert(g, photos[activeTheme.art.left], 306, 622, 60, 44, activeTheme.spinnerNames[1]);
-        drawPhotoInsert(g, photos[activeTheme.art.secondary], 254, 472, 56, 38, "POTION");
+        drawPhotoInsert(
+          g,
+          photos[activeThemeId === "fishing" ? "river" : activeTheme.art.secondary],
+          254,
+          472,
+          56,
+          38,
+          activeThemeId === "fishing" ? "BOBBER" : "POTION",
+        );
       }
 
       const apron = g.createLinearGradient(0, 690, 0, H);
@@ -1666,9 +1596,6 @@
       g.strokeRect(12, 12, c.width - 24, c.height - 24);
       if (activeThemeId === "space") {
         // Space poster emblems are drawn above with the fleet and warlord art.
-      } else if (activeThemeId === "creatures") {
-        drawCreatureBadge(g, 151, 292, 72, "fox", "EMBER FOX");
-        drawCreatureBadge(g, 873, 292, 72, "owl", "STORM OWL");
       } else {
         drawFramedPhoto(photos[activeTheme.art.left], 58, 220, 186, 142);
         drawFramedPhoto(photos[activeTheme.art.right], 780, 220, 186, 142);
@@ -2042,10 +1969,6 @@
       bossPhotoContext.shadowColor = "#c07625";
       bossPhotoContext.shadowBlur = 13;
       bossPhotoContext.fillText("ECLIPSE FORTRESS", 384, 466);
-    } else if (activeThemeId === "creatures") {
-      bossPhotoContext.fillStyle = "#18251d";
-      bossPhotoContext.fillRect(8, 8, 752, 496);
-      drawCreatureBadge(bossPhotoContext, 384, 230, 205, "golem", activeTheme.bossName);
     } else {
       drawCover(bossPhotoContext, photos[activeTheme.art.right], 8, 8, 752, 496);
     }
@@ -2068,6 +1991,81 @@
     new THREE.MeshBasicMaterial({ map: bossPhotoTexture })
   );
   bossPhoto.position.set(0, 1.68, 0.19);
+  let legendLunkerBodyMat = null;
+  if (activeThemeId === "fishing") {
+    bossPhoto.visible = false;
+    const lunkerGroup = new THREE.Group();
+    lunkerGroup.position.set(0, 1.68, 0.28);
+    const fishBodyMat = new THREE.MeshPhysicalMaterial({
+      color: 0x536b45,
+      metalness: 0.38,
+      roughness: 0.24,
+      clearcoat: 1,
+      clearcoatRoughness: 0.12,
+      emissive: 0x13200d,
+      emissiveIntensity: 0.12,
+    });
+    legendLunkerBodyMat = fishBodyMat;
+    const fishBody = new THREE.Mesh(new THREE.SphereGeometry(0.68, 32, 22), fishBodyMat);
+    fishBody.scale.set(1.25, 0.56, 0.45);
+    lunkerGroup.add(fishBody);
+
+    const finMat = new THREE.MeshPhysicalMaterial({
+      color: 0x35472f,
+      metalness: 0.34,
+      roughness: 0.3,
+      clearcoat: 0.82,
+    });
+    const tailShape = new THREE.Shape();
+    tailShape.moveTo(-0.78, 0);
+    tailShape.quadraticCurveTo(-1.16, 0.38, -1.52, 0.42);
+    tailShape.quadraticCurveTo(-1.4, 0.13, -1.28, 0);
+    tailShape.quadraticCurveTo(-1.4, -0.13, -1.52, -0.42);
+    tailShape.quadraticCurveTo(-1.16, -0.38, -0.78, 0);
+    const tailFin = new THREE.Mesh(new THREE.ShapeGeometry(tailShape, 12), finMat);
+    tailFin.position.z = -0.015;
+    lunkerGroup.add(tailFin);
+
+    const dorsalShape = new THREE.Shape();
+    dorsalShape.moveTo(-0.42, 0.25);
+    dorsalShape.quadraticCurveTo(-0.12, 0.68, 0.25, 0.31);
+    dorsalShape.lineTo(0.05, 0.2);
+    dorsalShape.closePath();
+    const dorsalFin = new THREE.Mesh(new THREE.ShapeGeometry(dorsalShape, 10), finMat);
+    dorsalFin.position.z = 0.01;
+    lunkerGroup.add(dorsalFin);
+
+    const pectoralShape = new THREE.Shape();
+    pectoralShape.moveTo(0.08, 0.02);
+    pectoralShape.quadraticCurveTo(0.35, -0.03, 0.29, -0.3);
+    pectoralShape.lineTo(-0.02, -0.1);
+    pectoralShape.closePath();
+    const pectoralFin = new THREE.Mesh(new THREE.ShapeGeometry(pectoralShape, 8), finMat);
+    pectoralFin.position.z = 0.25;
+    lunkerGroup.add(pectoralFin);
+
+    const scaleMat = new THREE.MeshStandardMaterial({ color: 0xb29a5e, metalness: 0.55, roughness: 0.32 });
+    for (const x of [-0.48, -0.24, 0, 0.24, 0.46]) {
+      for (const y of [-0.13, 0.1]) {
+        const scale = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 6), scaleMat);
+        scale.position.set(x, y, 0.275);
+        scale.scale.set(1, 0.74, 0.36);
+        lunkerGroup.add(scale);
+      }
+    }
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(0.085, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xe5d9ad }),
+    );
+    eye.position.set(0.7, 0.11, 0.23);
+    const pupil = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0x101511 }),
+    );
+    pupil.position.set(0.73, 0.11, 0.3);
+    lunkerGroup.add(eye, pupil);
+    grizzlyGroup.add(lunkerGroup);
+  }
   grizzlyGroup.add(bossPhoto);
 
   // 5-segment glowing LED boss health ring around base
@@ -2185,7 +2183,7 @@
     centerHintMaterials.push({ material, baseIntensity, hintBoost });
   };
 
-  if (activeThemeId === "hunting") {
+  if (isFishingTable) {
     // Keep the hunting table's original bobber and trout centerpiece.
     bobberGroup = new THREE.Group();
     bobTop = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb83024, roughness: 0.35 }));
@@ -2251,66 +2249,6 @@
     beaconOrbitRing.rotation.set(0.72, 0.18, 0.46);
     centerModel.add(beaconOrbitRing);
     addCenterHintMaterial(orbitMat, 0.85, 2.3);
-  } else if (activeThemeId === "creatures") {
-    const mossMat = new THREE.MeshStandardMaterial({
-      color: 0x536a37,
-      roughness: 0.92,
-      emissive: 0x1e3212,
-      emissiveIntensity: 0.08,
-    });
-    const nestRing = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.12, 8, 32), mossMat);
-    nestRing.rotation.x = Math.PI / 2;
-    nestRing.position.y = 0.12;
-    centerRoot.add(nestRing);
-    addCenterHintMaterial(mossMat, 0.08, 1.5);
-
-    const mossColors = [0x647c41, 0x76894b, 0x465f32];
-    for (let i = 0; i < 8; i++) {
-      const angle = (i / 8) * Math.PI * 2;
-      const clump = new THREE.Mesh(
-        new THREE.SphereGeometry(0.11, 8, 6),
-        new THREE.MeshStandardMaterial({ color: mossColors[i % mossColors.length], roughness: 0.95 })
-      );
-      clump.position.set(Math.cos(angle) * 0.62, 0.14, Math.sin(angle) * 0.62);
-      clump.scale.set(1, 0.55, 1);
-      centerRoot.add(clump);
-    }
-
-    centerModel = new THREE.Group();
-    centerModel.position.y = 0.12;
-    centerRoot.add(centerModel);
-    const eggMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe4d8b8,
-      roughness: 0.42,
-      clearcoat: 0.45,
-      emissive: 0x34441c,
-      emissiveIntensity: 0.07,
-    });
-    const egg = new THREE.Mesh(new THREE.SphereGeometry(0.43, 22, 16), eggMat);
-    egg.scale.set(0.78, 1.12, 0.72);
-    egg.position.y = 0.5;
-    centerModel.add(egg);
-    addCenterHintMaterial(eggMat, 0.07, 2.4);
-
-    const spotMaterials = [
-      new THREE.MeshStandardMaterial({ color: 0x596a37, roughness: 0.86 }),
-      new THREE.MeshStandardMaterial({ color: 0x806a49, roughness: 0.88 }),
-    ];
-    const eggSpots = [
-      [0, 0.96, 0, 0],
-      [-0.17, 0.9, 0.1, 1],
-      [0.17, 0.9, 0.1, 0],
-      [-0.22, 0.84, -0.1, 0],
-      [0.22, 0.84, -0.1, 1],
-      [-0.07, 0.87, 0.2, 1],
-      [0.1, 0.87, -0.19, 0],
-    ];
-    for (const [x, y, z, materialIndex] of eggSpots) {
-      const spot = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), spotMaterials[materialIndex]);
-      spot.position.set(x, y, z);
-      spot.scale.set(1, 0.35, 1);
-      centerModel.add(spot);
-    }
   } else {
     centerModel = new THREE.Group();
     centerRoot.add(centerModel);
@@ -2657,21 +2595,12 @@
 
   function showMissionBanner(mission) {
     const huntingMissionArt = ["whitetail", "elk", "grizzly", "cutthroat"];
+    const fishingMissionArt = ["cutthroat", "bass", "walleye", "pike"];
     const imageKey = activeThemeId === "hunting"
       ? huntingMissionArt[mission.index]
-      : activeTheme.art.left;
+      : activeThemeId === "fishing" ? fishingMissionArt[mission.index] : activeTheme.art.left;
     let imageSrc = `assets/${photoSources[imageKey] || activeTheme.art.preview}`;
-    if (activeThemeId === "creatures") {
-      const badgeCanvas = document.createElement("canvas");
-      badgeCanvas.width = 180;
-      badgeCanvas.height = 180;
-      const badgeContext = badgeCanvas.getContext("2d");
-      const badgeKind = mission.id.toLowerCase().includes("owl") ? "owl"
-        : mission.id.toLowerCase().includes("golem") ? "golem"
-          : mission.id.toLowerCase().includes("champion") ? "champion" : "fox";
-      drawCreatureBadge(badgeContext, 90, 90, 78, badgeKind, mission.title.toUpperCase().slice(0, 12));
-      imageSrc = badgeCanvas.toDataURL("image/png");
-    } else if (activeThemeId === "space") {
+    if (activeThemeId === "space") {
       imageSrc = createSpaceMissionEmblem(mission.index);
     }
     showAward(mission.title, null, imageSrc);
@@ -2718,8 +2647,10 @@
     refreshPlayfieldTexture();
     if (completedMissions.size === activeTheme.missions.length) {
       const scoreBeforeGrandSlam = score;
-      const grandSlamText = activeThemeId === "space" ? "ECLIPSE FORTRESS DESTROYED!" : "GRAND SLAM! +250,000";
-      addScore(250000, activeThemeId === "space" ? `${grandSlamText} +250,000` : grandSlamText);
+      const grandSlamText = activeThemeId === "space"
+        ? "ECLIPSE FORTRESS DESTROYED!"
+        : activeThemeId === "fishing" ? activeTheme.grandSlamText : "GRAND SLAM! +250,000";
+      addScore(250000, activeThemeId === "space" || activeThemeId === "fishing" ? `${grandSlamText} +250,000` : grandSlamText);
       showAward(grandSlamText, score - scoreBeforeGrandSlam);
       sound.fanfare();
     }
@@ -2881,7 +2812,9 @@
       puzzles.grandActive = true;
       puzzles.grandTimer = 60 * 25;
       const scoreBeforeGrandSlam = score;
-      const grandSlamText = activeThemeId === "space" ? "ECLIPSE FORTRESS DESTROYED!" : `★ ${activeTheme.title} GRAND SLAM! 2X FRENZY! ★`;
+      const grandSlamText = activeThemeId === "space"
+        ? "ECLIPSE FORTRESS DESTROYED!"
+        : activeThemeId === "fishing" ? activeTheme.grandSlamText : `★ ${activeTheme.title} GRAND SLAM! 2X FRENZY! ★`;
       addScore(25000, activeThemeId === "space" ? `${grandSlamText} 2X FRENZY!` : grandSlamText);
       showAward(grandSlamText, score - scoreBeforeGrandSlam);
       triggerMultiball(activeThemeId === "space" ? grandSlamText : "★ GRAND SLAM 3D MULTIBALL! ★");
@@ -2934,7 +2867,8 @@
     howToThemeEl.textContent = `${activeTheme.title} · ${activeTheme.subtitle}`;
     howToPadsEl.textContent = `Hit all 3 ${activeTheme.bankNames.left} or all 3 ${activeTheme.bankNames.right} pads. A complete bank scores 5,000 × its level; pads change color and the bonus grows.`;
     howToMissionsIntroEl.textContent = `Clear either bank to light MISSION READY, then shoot the ${activeTheme.shotLabels.cabin}. Finish Step 1 and Step 2 within 45 seconds.`;
-    howToExtrasEl.textContent = "Bumpers level up every 25 hits; spinners level up every 40 spins. Complete all 4 missions on one ball for GRAND SLAM +250,000.";
+    const grandSlamText = activeTheme.grandSlamText || "GRAND SLAM";
+    howToExtrasEl.textContent = `Bumpers level up every 25 hits; spinners level up every 40 spins. Complete all 4 missions on one ball for ${grandSlamText} +250,000.`;
     howToMissionListEl.replaceChildren();
     activeTheme.missions.forEach((mission) => {
       const row = document.createElement("li");
@@ -3379,7 +3313,8 @@
             grizzlyBoss.flash = 20;
             grizzlyBoss.shake = 18;
             shakeTimer = 10;
-            sound.bearRoar();
+            if (activeThemeId === "fishing") sound.fishReel();
+            else sound.bearRoar();
             recordMissionProgress("boss");
             spawnSparks(grizzlyBoss.x, grizzlyBoss.y, 0xff5a2b, 18, 28);
             if (!puzzles.bearBeaten) {
@@ -3515,13 +3450,13 @@
         spawnSparks(fishingSpot.x, fishingSpot.y, centerAccent, 14, 14);
         if (puzzles.fishStep === 0) {
           puzzles.fishStep = 1;
-          if (activeThemeId === "hunting") sound.splash();
+          if (isFishingTable) sound.splash();
           else if (activeThemeId === "space") sound.bumper(1);
           else sound.targetHit();
           addScore(800, `${fishingMissionName} — HIT THE MARKER AGAIN!`);
         } else if (puzzles.fishStep === 1) {
           puzzles.fishStep = 2;
-          if (activeThemeId === "hunting") sound.fishReel();
+          if (isFishingTable) sound.fishReel();
           else if (activeThemeId === "space") sound.loopWhoosh();
           else sound.spinnerClick();
           addScore(1500, `${fishingMissionName} — HIT AGAIN TO COMPLETE!`);
@@ -3529,7 +3464,7 @@
           fishCaught++;
           puzzles.fishStep = 0;
           sound.fanfare();
-          if (activeThemeId === "hunting") sound.splash();
+          if (isFishingTable) sound.splash();
           if (!puzzles.fishBeaten) {
             puzzles.fishBeaten = true;
             addScore(7500, `★ ${activeTheme.missions[3].banner} PUZZLE 4 BEATEN! ★`);
@@ -3746,6 +3681,10 @@
     grizzlyGroup.position.set(toWX(grizzlyBoss.x) + gShake, 0, toWZ(grizzlyBoss.y));
     const bossMissionHint = missionTrackHint === "boss";
     bossRingMat.emissiveIntensity = grizzlyBoss.flash > 0 ? 4.8 : bossMissionHint ? (hintPulse ? 3.8 : 0.35) : 0.55 + Math.sin(frameCount * 0.08) * 0.18;
+    if (legendLunkerBodyMat) {
+      legendLunkerBodyMat.emissiveIntensity = grizzlyBoss.flash > 0 ? 0.85 : 0.12;
+      legendLunkerBodyMat.emissive.setHex(grizzlyBoss.flash > 0 ? 0x9b732c : 0x13200d);
+    }
     bossRing.scale.set(1.5 + (grizzlyBoss.flash > 0 ? 0.08 : 0), 1.08 + (grizzlyBoss.flash > 0 ? 0.04 : 0), 1);
     bossLight.intensity = grizzlyBoss.flash > 0 ? 4.5 : bossMissionHint && hintPulse ? 3.2 : 1.4;
     bossSegMats.forEach((m, i) => {
@@ -3806,7 +3745,7 @@
       rm.glow.material.opacity = rm.r.lit ? 0.8 : 0.08;
     }
 
-    if (activeThemeId === "hunting") {
+    if (isFishingTable) {
       // Keep the hunting bobber/trout idle, hint, and hit animation unchanged.
       const bobSpeed = puzzles.fishStep === 2 ? 0.38 : 0.09;
       bobberGroup.position.y = 0.22 + Math.sin(frameCount * bobSpeed) * (puzzles.fishStep === 2 ? 0.16 : 0.06);
@@ -3833,17 +3772,11 @@
       const centerJumpProgress = centerJumpActive ? 1 - fishingSpot.jumpTimer / 58 : 0;
       const jumpLift = Math.sin(centerJumpProgress * Math.PI)
         * (activeThemeId === "space" ? 1.5 : activeThemeId === "wizard" ? 1.05 : 0.82);
-      const idleBob = Math.sin(frameCount * (activeThemeId === "creatures" ? 0.055 : 0.04))
-        * (activeThemeId === "creatures" ? 0.035 : 0.07);
+      const idleBob = Math.sin(frameCount * 0.04) * 0.07;
 
-      centerModel.position.y = (activeThemeId === "creatures" ? 0.12 : 0.08) + idleBob + jumpLift;
+      centerModel.position.y = 0.08 + idleBob + jumpLift;
       centerModel.rotation.y = frameCount * (centerJumpActive ? 0.12 : 0.012);
-      if (activeThemeId === "creatures") {
-        const wobble = centerJumpActive ? 0.34 : 0.045;
-        centerModel.rotation.x = Math.sin(frameCount * 0.07) * wobble;
-        centerModel.rotation.z = Math.cos(frameCount * 0.055) * wobble
-          + (centerJumpActive ? Math.sin(centerJumpProgress * Math.PI) * 0.2 : 0);
-      } else if (activeThemeId === "space") {
+      if (activeThemeId === "space") {
         beaconCrystal.rotation.x = Math.sin(frameCount * 0.025) * 0.12;
         beaconCrystal.rotation.y = frameCount * (centerJumpActive ? 0.2 : 0.018);
         beaconOrbitRing.rotation.z = 0.46 + frameCount * (centerJumpActive ? 0.065 : 0.01);

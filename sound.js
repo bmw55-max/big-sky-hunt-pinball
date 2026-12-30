@@ -48,6 +48,10 @@ class PinballSound {
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
+    if (this.theme === "fishing") {
+      this.splash();
+      return;
+    }
     if (this.theme === "space") {
       const pew = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
@@ -70,7 +74,7 @@ class PinballSound {
     const flavors = {
       hunting: { freqs: [587.33, 698.46, 880.0], wave: "sine", thump: "square" },
       space: { freqs: [440, 622.25, 830.61], wave: "triangle", thump: "sawtooth" },
-      creatures: { freqs: [523.25, 659.25, 783.99], wave: "sine", thump: "triangle" },
+      fishing: { freqs: [392, 523.25, 659.25], wave: "sine", thump: "triangle" },
       wizard: { freqs: [392, 587.33, 783.99], wave: "triangle", thump: "square" },
     };
     const flavor = flavors[this.theme] || flavors.hunting;
@@ -427,6 +431,10 @@ class PinballSound {
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
+    if (this.theme === "fishing") {
+      this.fishReel();
+      return;
+    }
     if (this.theme === "space") {
       for (let i = 0; i < 6; i++) {
         const osc = ctx.createOscillator();

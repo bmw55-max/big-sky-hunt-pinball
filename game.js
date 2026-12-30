@@ -240,7 +240,12 @@
     : (validThemeId(storedThemeId) ? storedThemeId : "hunting");
   const activeTheme = THEMES[activeThemeId];
   sound.setTheme(activeThemeId);
-  const showThemePickerOnLoad = incomingChallenge === null && sessionStorage.getItem("bsh-theme-chosen") !== "1";
+  const showThemePickerOnLoad = incomingChallenge === null && urlParams.get("play") !== "1";
+  if (urlParams.get("play") === "1") {
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete("play");
+    window.history.replaceState(null, "", cleanUrl.toString());
+  }
 
   // Game State
   let score = 0;
@@ -3427,11 +3432,11 @@
   function selectTheme(themeId) {
     if (!validThemeId(themeId)) return;
     localStorage.setItem("bsh-theme", themeId);
-    sessionStorage.setItem("bsh-theme-chosen", "1");
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.delete("challenge");
     nextUrl.searchParams.delete("from");
     nextUrl.searchParams.delete("theme");
+    nextUrl.searchParams.set("play", "1");
     window.location.assign(nextUrl.toString());
   }
 

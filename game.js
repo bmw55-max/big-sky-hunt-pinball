@@ -103,14 +103,14 @@
         ["1. WHITETAIL BANK", "Light all three Whitetail targets in any order."],
         ["2. ELK BUGLE LOOP COMBO", "Ride the left loop, then shoot the right spiral."],
         ["3. GRIZZLY BOSS SHOWDOWN", "Hit the Grizzly 5 times for multiball."],
-        ["4. YELLOWSTONE FLY FISHING", "Hit the river bobber three times to land a trout."],
+        ["4. SQUIRREL SCRAMBLE", "Hit the squirrel three times."],
         ["5. GRAND SLAM", "Complete all four hunting puzzles for multiball."],
       ],
       missions: [
         { id: "whitetail", title: "Whitetail Hunt", track: "leftTarget", required: 3, trackText: "Hit left targets {n}/3", guideTrack: "3 left pads", shot: "leftLoop", shotText: "Shoot the LEFT LOOP!", banner: "BUCK BAGGED!", bonus: 50000 },
         { id: "elk", title: "Bull Elk Bugle", track: "spin", required: 20, trackText: "Spin the spinners {n}/20", guideTrack: "20 spins", shot: "rightSpiral", shotText: "Shoot the RIGHT SPIRAL!", banner: "BULL ELK BAGGED!", bonus: 75000 },
         { id: "grizzly", title: "Grizzly Encounter", track: "boss", required: 4, trackText: "Hit the Grizzly {n}/4", guideTrack: "4 Grizzly hits", shot: "cabin", shotText: "Shoot the TROPHY CABIN!", banner: "GRIZZLY TAMED!", bonus: 100000 },
-        { id: "trout", title: "Trophy Trout", track: "bobber", required: 2, trackText: "Hit the bobber {n}/2", guideTrack: "2 bobber hits", shot: "leftLoop", shotText: "Shoot the LEFT LOOP!", banner: "TROPHY TROUT LANDED!", bonus: 60000 },
+        { id: "trout", title: "Squirrel Hunt", track: "bobber", required: 2, trackText: "Hit the squirrel {n}/2", guideTrack: "2 squirrel hits", shot: "leftLoop", shotText: "Shoot the LEFT LOOP!", banner: "SQUIRREL BAGGED!", bonus: 60000 },
       ],
     },
     space: {
@@ -280,6 +280,7 @@
   let strobeTimer = 0;
   let shakeTimer = 0;
   let cameraMode = 0; // 0 = 3D Dynamic, 1 = 3D Low Action, 2 = Overhead Pro
+  let cameraTestView = null;
   const bankLevels = { left: 1, right: 1 };
   let bumperLevel = 0;
   let bumperHits = 0;
@@ -1354,12 +1355,12 @@
         drawPhotoInsert(g, photos[activeTheme.art.left], 306, 622, 60, 44, activeTheme.spinnerNames[1]);
         drawPhotoInsert(
           g,
-          photos[activeThemeId === "fishing" ? "river" : activeTheme.art.secondary],
+          activeThemeId === "hunting" ? null : photos[activeThemeId === "fishing" ? "river" : activeTheme.art.secondary],
           254,
           472,
           56,
           38,
-          activeThemeId === "fishing" ? "BOBBER" : "POTION",
+          activeThemeId === "hunting" ? "SQUIRREL" : activeThemeId === "fishing" ? "BOBBER" : "POTION",
         );
       }
 
@@ -2174,6 +2175,12 @@
   let bobTop = null;
   let bobBot = null;
   let troutGroup = null;
+  let troutTailPivot = null;
+  let troutHeadGroup = null;
+  let squirrelGroup = null;
+  let squirrelTailGroup = null;
+  let squirrelHeadGroup = null;
+  let squirrelPawsGroup = null;
   let centerModel = null;
   let beaconCrystal = null;
   let beaconOrbitRing = null;
@@ -2183,8 +2190,8 @@
     centerHintMaterials.push({ material, baseIntensity, hintBoost });
   };
 
-  if (isFishingTable) {
-    // Keep the hunting table's original bobber and trout centerpiece.
+  if (activeThemeId === "fishing") {
+    // Trophy Waters keeps its bobber and realistic trout centerpiece.
     bobberGroup = new THREE.Group();
     bobTop = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb83024, roughness: 0.35 }));
     bobBot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9c69e, roughness: 0.6 }));
@@ -2193,20 +2200,394 @@
     centerRoot.add(bobberGroup);
 
     troutGroup = new THREE.Group();
-    const troutBody = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 16, 12),
-      new THREE.MeshPhysicalMaterial({ color: 0x6c8754, metalness: 0.45, roughness: 0.22, clearcoat: 0.9 })
-    );
-    troutBody.scale.set(1.8, 0.62, 0.55);
-    const troutTail = new THREE.Mesh(
-      new THREE.ConeGeometry(0.22, 0.42, 4),
-      new THREE.MeshStandardMaterial({ color: 0x455936, roughness: 0.4 })
-    );
-    troutTail.rotation.z = -Math.PI / 2;
-    troutTail.position.x = -0.62;
-    troutGroup.add(troutBody, troutTail);
+      const troutCanvas = document.createElement("canvas");
+      troutCanvas.width = 512;
+      troutCanvas.height = 256;
+      const troutContext = troutCanvas.getContext("2d");
+      const skinGradient = troutContext.createLinearGradient(0, 0, 512, 0);
+      [
+        [0, "#cbd4cf"],
+        [0.09, "#9eafa3"],
+        [0.18, "#64794f"],
+        [0.25, "#a9595e"],
+        [0.33, "#657a4f"],
+        [0.5, "#273a25"],
+        [0.67, "#657a4f"],
+        [0.75, "#a9595e"],
+        [0.82, "#64794f"],
+        [0.91, "#9eafa3"],
+        [1, "#cbd4cf"],
+      ].forEach(([stop, color]) => skinGradient.addColorStop(stop, color));
+      troutContext.fillStyle = skinGradient;
+      troutContext.fillRect(0, 0, 512, 256);
+
+      for (const centerX of [128, 384]) {
+        const bandGradient = troutContext.createLinearGradient(centerX - 48, 0, centerX + 48, 0);
+        bandGradient.addColorStop(0, "rgba(188, 64, 77, 0)");
+        bandGradient.addColorStop(0.48, "rgba(219, 92, 104, 0.68)");
+        bandGradient.addColorStop(0.52, "rgba(219, 92, 104, 0.68)");
+        bandGradient.addColorStop(1, "rgba(188, 64, 77, 0)");
+        troutContext.fillStyle = bandGradient;
+        troutContext.fillRect(centerX - 48, 34, 96, 188);
+      }
+
+      for (let row = 0; row < 27; row++) {
+        const y = 5 + row * 9;
+        for (let column = 0; column < 44; column++) {
+          const x = column * 12 + (row % 2) * 6;
+          troutContext.beginPath();
+          troutContext.ellipse(x, y, 3.2, 1.25, -0.18, 0, Math.PI * 2);
+          troutContext.strokeStyle = row % 2 ? "rgba(237, 236, 218, 0.16)" : "rgba(24, 35, 26, 0.12)";
+          troutContext.lineWidth = 1;
+          troutContext.stroke();
+        }
+      }
+
+      let troutSpotSeed = 1471;
+      const nextTroutSpot = () => {
+        troutSpotSeed = (troutSpotSeed * 16807) % 2147483647;
+        return (troutSpotSeed - 1) / 2147483646;
+      };
+      for (let i = 0; i < 150; i++) {
+        const x = 92 + nextTroutSpot() * 328;
+        const y = 18 + nextTroutSpot() * 220;
+        const radiusX = 1 + nextTroutSpot() * 2.6;
+        const radiusY = 0.8 + nextTroutSpot() * 1.8;
+        troutContext.save();
+        troutContext.translate(x, y);
+        troutContext.rotate((nextTroutSpot() - 0.5) * 0.8);
+        troutContext.beginPath();
+        troutContext.ellipse(0, 0, radiusX, radiusY, 0, 0, Math.PI * 2);
+        troutContext.fillStyle = `rgba(18, 22, 16, ${0.56 + nextTroutSpot() * 0.34})`;
+        troutContext.fill();
+        troutContext.restore();
+      }
+
+      const troutTexture = new THREE.CanvasTexture(troutCanvas);
+      troutTexture.colorSpace = THREE.SRGBColorSpace;
+      troutTexture.needsUpdate = true;
+      const troutSkinMat = new THREE.MeshPhysicalMaterial({
+        map: troutTexture,
+        color: 0xd8d9ca,
+        metalness: 0.15,
+        roughness: 0.35,
+        clearcoat: 0.6,
+        clearcoatRoughness: 0.22,
+      });
+      const finMat = new THREE.MeshPhysicalMaterial({
+        map: troutTexture,
+        color: 0x727e54,
+        metalness: 0.04,
+        roughness: 0.46,
+        clearcoat: 0.18,
+        transparent: true,
+        opacity: 0.94,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const finSpotMat = new THREE.MeshBasicMaterial({
+        color: 0x25291e,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const addFin = (parent, vertices, z = 0) => {
+        const shape = new THREE.Shape();
+        shape.moveTo(vertices[0][0], vertices[0][1]);
+        vertices.slice(1).forEach(([x, y]) => shape.lineTo(x, y));
+        shape.closePath();
+        const fin = new THREE.Mesh(new THREE.ShapeGeometry(shape), finMat);
+        fin.position.z = z;
+        parent.add(fin);
+        return fin;
+      };
+      const addFinSpot = (parent, x, y, z = 0.008, radius = 0.014) => {
+        const spot = new THREE.Mesh(new THREE.CircleGeometry(radius, 7), finSpotMat);
+        spot.position.set(x, y, z);
+        parent.add(spot);
+      };
+
+      const profile = [
+        new THREE.Vector2(0, -0.61),
+        new THREE.Vector2(0.035, -0.59),
+        new THREE.Vector2(0.062, -0.53),
+        new THREE.Vector2(0.1, -0.43),
+        new THREE.Vector2(0.16, -0.28),
+        new THREE.Vector2(0.21, -0.1),
+        new THREE.Vector2(0.235, 0.08),
+        new THREE.Vector2(0.24, 0.18),
+        new THREE.Vector2(0.215, 0.3),
+        new THREE.Vector2(0.17, 0.42),
+        new THREE.Vector2(0.12, 0.51),
+        new THREE.Vector2(0.075, 0.57),
+        new THREE.Vector2(0.035, 0.6),
+        new THREE.Vector2(0, 0.61),
+      ];
+      const troutBodyGeometry = new THREE.LatheGeometry(new THREE.SplineCurve(profile).getPoints(30), 32);
+      troutBodyGeometry.rotateZ(-Math.PI / 2);
+      const troutBody = new THREE.Mesh(troutBodyGeometry, troutSkinMat);
+      troutBody.scale.z = 0.55;
+      troutGroup.add(troutBody);
+
+      addFin(troutGroup, [
+        [-0.36, 0.14], [-0.27, 0.36], [-0.17, 0.275], [-0.055, 0.42],
+        [0.075, 0.285], [0.19, 0.36], [0.31, 0.16], [0.06, 0.19],
+      ], 0.004);
+      [[-0.28, 0.285], [-0.2, 0.25], [-0.1, 0.32], [0.01, 0.255], [0.12, 0.31]].forEach(([x, y], index) => {
+        addFinSpot(troutGroup, x, y, 0.012, index % 2 ? 0.016 : 0.02);
+      });
+      addFin(troutGroup, [
+        [-0.34, -0.145], [-0.24, -0.31], [-0.13, -0.235], [-0.07, -0.27], [-0.01, -0.15],
+      ], 0.004);
+      addFinSpot(troutGroup, -0.2, -0.24, 0.012, 0.017);
+      addFin(troutGroup, [
+        [-0.43, 0.15], [-0.34, 0.205], [-0.27, 0.17], [-0.34, 0.14],
+      ], 0.003);
+
+      troutTailPivot = new THREE.Group();
+      troutTailPivot.position.x = -0.51;
+      troutGroup.add(troutTailPivot);
+      addFin(troutTailPivot, [
+        [0, 0], [-0.14, 0.13], [-0.32, 0.21], [-0.245, 0.018],
+        [-0.32, -0.21], [-0.14, -0.13],
+      ], 0);
+      [[-0.15, 0.1], [-0.22, 0.065], [-0.15, -0.1], [-0.22, -0.065]].forEach(([x, y], index) => {
+        addFinSpot(troutTailPivot, x, y, 0.012, index % 2 ? 0.015 : 0.019);
+      });
+
+      for (const side of [-1, 1]) {
+        const pectoralFin = new THREE.Group();
+        pectoralFin.position.set(0.22, -0.015, side * 0.14);
+        pectoralFin.rotation.x = side * 0.44;
+        troutGroup.add(pectoralFin);
+        addFin(pectoralFin, [[0, 0.015], [-0.26, -0.14], [-0.18, -0.035], [-0.12, 0.075]], side * 0.01);
+        addFinSpot(pectoralFin, -0.13, -0.035, side * 0.021, 0.014);
+
+        const pelvicFin = new THREE.Group();
+        pelvicFin.position.set(-0.18, -0.155, side * 0.074);
+        pelvicFin.rotation.x = side * 0.28;
+        troutGroup.add(pelvicFin);
+        addFin(pelvicFin, [[0, 0.015], [-0.14, -0.09], [-0.09, -0.025], [-0.04, 0.04]], side * 0.004);
+      }
+
+      troutHeadGroup = new THREE.Group();
+      troutHeadGroup.position.set(0.455, 0.015, 0);
+      troutGroup.add(troutHeadGroup);
+      const troutIrisMat = new THREE.MeshPhysicalMaterial({ color: 0xc99c45, metalness: 0.22, roughness: 0.23, clearcoat: 0.8 });
+      const troutPupilMat = new THREE.MeshPhysicalMaterial({ color: 0x0c100e, roughness: 0.12, clearcoat: 1 });
+      const troutEyeShineMat = new THREE.MeshBasicMaterial({ color: 0xf5f3df });
+      const gillMat = new THREE.MeshStandardMaterial({ color: 0x9b625c, roughness: 0.48, metalness: 0.05 });
+      for (const side of [-1, 1]) {
+        const iris = new THREE.Mesh(new THREE.SphereGeometry(0.041, 12, 8), troutIrisMat);
+        iris.position.set(0.035, 0.065, side * 0.098);
+        troutHeadGroup.add(iris);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), troutPupilMat);
+        pupil.position.set(0.047, 0.069, side * 0.122);
+        troutHeadGroup.add(pupil);
+        const eyeShine = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 6), troutEyeShineMat);
+        eyeShine.position.set(0.054, 0.08, side * 0.142);
+        troutHeadGroup.add(eyeShine);
+
+        const gillArc = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.008, 5, 20, Math.PI * 1.12), gillMat);
+        gillArc.position.set(-0.105, -0.012, side * 0.105);
+        gillArc.rotation.z = 0.35;
+        troutHeadGroup.add(gillArc);
+      }
+      const mouthCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.14, -0.035, -0.052),
+        new THREE.Vector3(0.19, -0.052, 0),
+        new THREE.Vector3(0.14, -0.035, 0.052),
+      ]);
+      const troutMouth = new THREE.Mesh(
+        new THREE.TubeGeometry(mouthCurve, 8, 0.005, 5, false),
+        new THREE.MeshStandardMaterial({ color: 0x39372b, roughness: 0.56 })
+      );
+      troutHeadGroup.add(troutMouth);
     troutGroup.position.set(0.38, 0.24, 0);
     centerRoot.add(troutGroup);
+  } else if (activeThemeId === "hunting") {
+    squirrelGroup = new THREE.Group();
+    squirrelGroup.position.set(0.38, 0.22, 0);
+    centerRoot.add(squirrelGroup);
+
+    const furCanvas = document.createElement("canvas");
+    furCanvas.width = 256;
+    furCanvas.height = 256;
+    const furContext = furCanvas.getContext("2d");
+    const furGradient = furContext.createLinearGradient(0, 0, 256, 0);
+    furGradient.addColorStop(0, "#82604d");
+    furGradient.addColorStop(0.12, "#a56a43");
+    furGradient.addColorStop(0.2, "#b9794c");
+    furGradient.addColorStop(0.25, "#e0d3b8");
+    furGradient.addColorStop(0.31, "#a96543");
+    furGradient.addColorStop(0.5, "#635d56");
+    furGradient.addColorStop(0.69, "#a96543");
+    furGradient.addColorStop(0.75, "#e0d3b8");
+    furGradient.addColorStop(0.8, "#b9794c");
+    furGradient.addColorStop(0.9, "#a56a43");
+    furGradient.addColorStop(1, "#82604d");
+    furContext.fillStyle = furGradient;
+    furContext.fillRect(0, 0, 256, 256);
+    for (const centerX of [64, 192]) {
+      const bellyGradient = furContext.createLinearGradient(centerX - 24, 0, centerX + 24, 0);
+      bellyGradient.addColorStop(0, "rgba(229, 216, 188, 0)");
+      bellyGradient.addColorStop(0.5, "rgba(232, 220, 194, 0.86)");
+      bellyGradient.addColorStop(1, "rgba(229, 216, 188, 0)");
+      furContext.fillStyle = bellyGradient;
+      furContext.fillRect(centerX - 24, 52, 48, 180);
+    }
+    let furSeed = 4831;
+    for (let i = 0; i < 190; i++) {
+      furSeed = (furSeed * 16807) % 2147483647;
+      const x = (furSeed % 256);
+      furSeed = (furSeed * 16807) % 2147483647;
+      const y = (furSeed % 256);
+      furContext.strokeStyle = i % 3 ? "rgba(245, 218, 181, 0.16)" : "rgba(43, 29, 25, 0.22)";
+      furContext.lineWidth = 0.7 + (i % 3) * 0.35;
+      furContext.beginPath();
+      furContext.moveTo(x, y);
+      furContext.lineTo(x + ((i % 2) ? 3 : -3), y - 5);
+      furContext.stroke();
+    }
+    const furTexture = new THREE.CanvasTexture(furCanvas);
+    furTexture.colorSpace = THREE.SRGBColorSpace;
+    const squirrelFurMat = new THREE.MeshStandardMaterial({
+      map: furTexture,
+      color: 0xffffff,
+      roughness: 0.82,
+      emissive: 0x17100a,
+      emissiveIntensity: 0.04,
+    });
+    const squirrelTailMat = new THREE.MeshStandardMaterial({
+      map: furTexture,
+      color: 0xffffff,
+      roughness: 0.9,
+      emissive: 0x17100a,
+      emissiveIntensity: 0.03,
+    });
+    addCenterHintMaterial(squirrelFurMat, 0.04, 1.9);
+    addCenterHintMaterial(squirrelTailMat, 0.03, 1.7);
+
+    const squirrelBodyProfile = [
+      new THREE.Vector2(0, -0.26),
+      new THREE.Vector2(0.1, -0.25),
+      new THREE.Vector2(0.17, -0.18),
+      new THREE.Vector2(0.205, -0.05),
+      new THREE.Vector2(0.2, 0.11),
+      new THREE.Vector2(0.16, 0.25),
+      new THREE.Vector2(0.11, 0.36),
+      new THREE.Vector2(0.07, 0.41),
+      new THREE.Vector2(0, 0.43),
+    ];
+    const squirrelBody = new THREE.Mesh(
+      new THREE.LatheGeometry(new THREE.SplineCurve(squirrelBodyProfile).getPoints(24), 24),
+      squirrelFurMat
+    );
+    squirrelBody.scale.z = 0.82;
+    squirrelBody.position.y = 0.35;
+    squirrelGroup.add(squirrelBody);
+
+    squirrelTailGroup = new THREE.Group();
+    squirrelTailGroup.position.set(-0.13, 0.06, -0.08);
+    squirrelGroup.add(squirrelTailGroup);
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(-0.25, 0.12, -0.02),
+      new THREE.Vector3(-0.4, 0.34, -0.01),
+      new THREE.Vector3(-0.34, 0.58, 0.01),
+      new THREE.Vector3(-0.16, 0.72, 0.025),
+      new THREE.Vector3(0.02, 0.62, 0.035),
+    ]);
+    const tailTubeSegments = 28;
+    const tailRadialSegments = 10;
+    const tailFrames = tailCurve.computeFrenetFrames(tailTubeSegments, false);
+    const tailPositions = [];
+    const tailUvs = [];
+    const tailIndices = [];
+    for (let i = 0; i <= tailTubeSegments; i++) {
+      const t = i / tailTubeSegments;
+      const point = tailCurve.getPointAt(t);
+      const radius = 0.025 + Math.pow(Math.sin(t * Math.PI), 0.8) * 0.13;
+      for (let j = 0; j <= tailRadialSegments; j++) {
+        const angle = (j / tailRadialSegments) * Math.PI * 2;
+        const normal = tailFrames.normals[i].clone().multiplyScalar(Math.cos(angle));
+        const binormal = tailFrames.binormals[i].clone().multiplyScalar(Math.sin(angle));
+        const vertex = point.clone().add(normal.add(binormal).multiplyScalar(radius));
+        tailPositions.push(vertex.x, vertex.y, vertex.z);
+        tailUvs.push(j / tailRadialSegments, t);
+        if (i < tailTubeSegments && j < tailRadialSegments) {
+          const a = i * (tailRadialSegments + 1) + j;
+          const b = a + tailRadialSegments + 1;
+          tailIndices.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      }
+    }
+    const squirrelTailGeometry = new THREE.BufferGeometry();
+    squirrelTailGeometry.setAttribute("position", new THREE.Float32BufferAttribute(tailPositions, 3));
+    squirrelTailGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(tailUvs, 2));
+    squirrelTailGeometry.setIndex(tailIndices);
+    squirrelTailGeometry.computeVertexNormals();
+    squirrelTailGroup.add(new THREE.Mesh(squirrelTailGeometry, squirrelTailMat));
+
+    squirrelHeadGroup = new THREE.Group();
+    squirrelHeadGroup.position.set(0.01, 0.68, 0.04);
+    squirrelGroup.add(squirrelHeadGroup);
+    const squirrelHead = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), squirrelFurMat);
+    squirrelHead.scale.set(1.02, 0.94, 0.88);
+    squirrelHeadGroup.add(squirrelHead);
+    const earInnerMat = new THREE.MeshStandardMaterial({ color: 0xc8876b, roughness: 0.86 });
+    const eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x17110e, roughness: 0.14, clearcoat: 0.9 });
+    const eyeShineMat = new THREE.MeshBasicMaterial({ color: 0xf5e8d1 });
+    const muzzleMat = new THREE.MeshStandardMaterial({ color: 0xe0c7a3, roughness: 0.88 });
+    const noseMat = new THREE.MeshPhysicalMaterial({ color: 0x3b2c25, roughness: 0.3, clearcoat: 0.5 });
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), squirrelFurMat);
+      ear.position.set(side * 0.12, 0.145, -0.005);
+      ear.scale.set(0.78, 1.05, 0.55);
+      squirrelHeadGroup.add(ear);
+      const innerEar = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 6), earInnerMat);
+      innerEar.position.set(side * 0.12, 0.15, 0.035);
+      innerEar.scale.set(0.72, 1.05, 0.45);
+      squirrelHeadGroup.add(innerEar);
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.095, 5), squirrelFurMat);
+      tuft.position.set(side * 0.135, 0.205, -0.005);
+      tuft.rotation.z = -side * 0.22;
+      squirrelHeadGroup.add(tuft);
+
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), eyeMat);
+      eye.position.set(side * 0.105, 0.01, 0.14);
+      squirrelHeadGroup.add(eye);
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.005, 6, 6), eyeShineMat);
+      shine.position.set(side * 0.1, 0.018, 0.163);
+      squirrelHeadGroup.add(shine);
+    }
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), muzzleMat);
+    muzzle.position.set(0, -0.07, 0.14);
+    muzzle.scale.set(1.2, 0.7, 0.7);
+    squirrelHeadGroup.add(muzzle);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), noseMat);
+    nose.position.set(0, -0.055, 0.195);
+    squirrelHeadGroup.add(nose);
+
+    squirrelPawsGroup = new THREE.Group();
+    squirrelPawsGroup.position.set(0, 0.34, 0.15);
+    squirrelGroup.add(squirrelPawsGroup);
+    for (const side of [-1, 1]) {
+      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.064, 10, 8), squirrelFurMat);
+      paw.position.set(side * 0.075, 0.01, 0.015);
+      paw.scale.set(0.72, 1.1, 0.78);
+      squirrelPawsGroup.add(paw);
+    }
+    const acornMat = new THREE.MeshStandardMaterial({ color: 0x895331, roughness: 0.8 });
+    const acorn = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), acornMat);
+    acorn.position.set(0, -0.015, 0.03);
+    acorn.scale.set(0.75, 1.15, 0.7);
+    squirrelPawsGroup.add(acorn);
+    const acornCap = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.045, 8), new THREE.MeshStandardMaterial({ color: 0x4f4936, roughness: 0.9 }));
+    acornCap.position.set(0, 0.045, 0.03);
+    acornCap.rotation.z = Math.PI;
+    squirrelPawsGroup.add(acornCap);
   } else if (activeThemeId === "space") {
     centerModel = new THREE.Group();
     centerRoot.add(centerModel);
@@ -2990,7 +3371,10 @@
     }
     if (pFishItem) {
       pFishItem.classList.toggle("beaten", puzzles.fishBeaten);
-      sFish.textContent = puzzles.fishBeaten ? `CAUGHT ${fishCaught}` : (puzzles.fishStep === 2 ? "FISH ON!" : `${puzzles.fishStep}/3`);
+      const centerTargetLabel = activeThemeId === "hunting" ? "SQUIRREL" : activeThemeId === "fishing" ? "TROUT" : activeThemeId === "space" ? "BEACON" : "POTION";
+      sFish.textContent = puzzles.fishBeaten
+        ? `${centerTargetLabel} ${fishCaught}`
+        : puzzles.fishStep === 2 ? `${centerTargetLabel} HIT!` : `${puzzles.fishStep}/3`;
       fFish.style.width = puzzles.fishBeaten ? "100%" : `${(puzzles.fishStep / 3) * 100}%`;
     }
     if (pGrandItem) {
@@ -3443,34 +3827,36 @@
       // 6. Yellowstone River Fly-Fishing Hole
       if (fishingSpot.cooldown === 0 && Math.hypot(ball.x - fishingSpot.x, ball.y - fishingSpot.y) < fishingSpot.r + BALL_R) {
         fishingSpot.cooldown = 36;
-        const fishingMissionName = activeTheme.missions[3].title.toUpperCase();
+        const centerMissionName = activeTheme.missions[3].title.toUpperCase();
         recordMissionProgress("bobber");
         fishingSpot.splashTimer = 34;
         fishingSpot.jumpTimer = 58;
         spawnSparks(fishingSpot.x, fishingSpot.y, centerAccent, 14, 14);
         if (puzzles.fishStep === 0) {
           puzzles.fishStep = 1;
-          if (isFishingTable) sound.splash();
+          if (activeThemeId === "fishing") sound.splash();
           else if (activeThemeId === "space") sound.bumper(1);
           else sound.targetHit();
-          addScore(800, `${fishingMissionName} — HIT THE MARKER AGAIN!`);
+          addScore(800, `${centerMissionName} — HIT THE ${activeThemeId === "hunting" ? "SQUIRREL" : "MARKER"} AGAIN!`);
         } else if (puzzles.fishStep === 1) {
           puzzles.fishStep = 2;
-          if (isFishingTable) sound.fishReel();
+          if (activeThemeId === "fishing") sound.fishReel();
           else if (activeThemeId === "space") sound.loopWhoosh();
+          else if (activeThemeId === "hunting") sound.targetHit();
           else sound.spinnerClick();
-          addScore(1500, `${fishingMissionName} — HIT AGAIN TO COMPLETE!`);
+          addScore(1500, `${centerMissionName} — HIT AGAIN TO COMPLETE!`);
         } else {
           fishCaught++;
           puzzles.fishStep = 0;
           sound.fanfare();
-          if (isFishingTable) sound.splash();
+          if (activeThemeId === "fishing") sound.splash();
+          else if (activeThemeId === "hunting") sound.targetHit();
           if (!puzzles.fishBeaten) {
             puzzles.fishBeaten = true;
             addScore(7500, `★ ${activeTheme.missions[3].banner} PUZZLE 4 BEATEN! ★`);
             checkGrandSlam();
           } else {
-            addScore(5000, `★ ${fishingMissionName} #${fishCaught} COMPLETE (+5,000)! ★`);
+            addScore(5000, `★ ${centerMissionName} #${fishCaught} COMPLETE (+5,000)! ★`);
           }
         }
       }
@@ -3604,6 +3990,11 @@
   }
 
   function updateCamera() {
+    if (cameraTestView) {
+      camera.position.copy(cameraTestView.position);
+      camera.lookAt(cameraTestView.target);
+      return;
+    }
     const aspect = window.innerWidth / window.innerHeight;
     const isPortrait = aspect < 0.85;
 
@@ -3745,8 +4136,7 @@
       rm.glow.material.opacity = rm.r.lit ? 0.8 : 0.08;
     }
 
-    if (isFishingTable) {
-      // Keep the hunting bobber/trout idle, hint, and hit animation unchanged.
+    if (activeThemeId === "fishing") {
       const bobSpeed = puzzles.fishStep === 2 ? 0.38 : 0.09;
       bobberGroup.position.y = 0.22 + Math.sin(frameCount * bobSpeed) * (puzzles.fishStep === 2 ? 0.16 : 0.06);
       const bobberMissionHint = missionTrackHint === "bobber";
@@ -3766,6 +4156,42 @@
         troutGroup.position.set(0.35 + Math.sin(frameCount * 0.05) * 0.2, 0.22, Math.cos(frameCount * 0.05) * 0.12);
         troutGroup.rotation.z = Math.sin(frameCount * 0.07) * 0.12;
       }
+      if (troutTailPivot && troutHeadGroup) {
+        const swimmingFast = fishingSpot.jumpTimer > 0;
+        const swimRate = swimmingFast ? 0.42 : 0.14;
+        const tailWag = swimmingFast ? 0.52 : 0.22;
+        troutTailPivot.rotation.y = Math.sin(frameCount * swimRate) * tailWag;
+        troutTailPivot.rotation.z = Math.sin(frameCount * swimRate + 0.6) * (swimmingFast ? 0.1 : 0.035);
+        troutHeadGroup.rotation.y = Math.sin(frameCount * swimRate + Math.PI) * (swimmingFast ? 0.085 : 0.035);
+        troutGroup.rotation.y = Math.sin(frameCount * swimRate + 0.8) * (swimmingFast ? 0.055 : 0.02);
+      }
+    } else if (activeThemeId === "hunting") {
+      const centerMissionHint = missionTrackHint === "bobber";
+      const centerJumpActive = fishingSpot.jumpTimer > 0;
+      const centerJumpProgress = centerJumpActive ? 1 - fishingSpot.jumpTimer / 58 : 0;
+      const hopLift = Math.sin(centerJumpProgress * Math.PI) * 1.18;
+      const nibble = Math.max(0, Math.sin(frameCount * 0.16)) ** 8 * 0.07;
+      if (centerJumpActive) {
+        squirrelGroup.position.set(-0.6 + centerJumpProgress * 1.4, 0.2 + hopLift, 0);
+        squirrelGroup.rotation.z = (0.5 - centerJumpProgress) * 1.2;
+        squirrelGroup.rotation.y = centerJumpProgress * 0.8;
+      } else {
+        squirrelGroup.position.set(0.35 + Math.sin(frameCount * 0.05) * 0.14, 0.2 + Math.sin(frameCount * 0.045) * 0.025, Math.cos(frameCount * 0.05) * 0.08);
+        squirrelGroup.rotation.z = Math.sin(frameCount * 0.07) * 0.055;
+        squirrelGroup.rotation.y = Math.sin(frameCount * 0.025) * 0.08;
+      }
+      squirrelTailGroup.rotation.z = Math.sin(frameCount * (centerJumpActive ? 0.34 : 0.085)) * (centerJumpActive ? 0.48 : 0.12);
+      squirrelTailGroup.rotation.y = Math.sin(frameCount * (centerJumpActive ? 0.27 : 0.06)) * (centerJumpActive ? 0.3 : 0.07);
+      squirrelTailGroup.scale.setScalar(centerJumpActive ? 1.14 : 1 + Math.max(0, Math.sin(frameCount * 0.035)) * 0.025);
+      squirrelHeadGroup.rotation.y = Math.sin(frameCount * 0.035) * (centerJumpActive ? 0.32 : 0.11);
+      squirrelHeadGroup.rotation.x = -nibble;
+      squirrelPawsGroup.rotation.x = centerJumpActive ? Math.sin(frameCount * 0.4) * 0.18 : Math.sin(frameCount * 0.07) * 0.035;
+      const hintGlow = centerMissionHint ? (hintPulse ? 1 : 0.08) : 0;
+      for (const { material, baseIntensity, hintBoost } of centerHintMaterials) {
+        material.emissiveIntensity = baseIntensity + hintGlow * hintBoost + (centerJumpActive ? 1.4 : 0);
+      }
+      waterRing.scale.setScalar(centerJumpActive ? 1.12 : 0.92 + ((frameCount % 60) / 60) * 0.16);
+      waterRingMat.opacity = centerJumpActive ? 0.88 : centerMissionHint ? (hintPulse ? 0.82 : 0.2) : 0.38;
     } else {
       const centerMissionHint = missionTrackHint === "bobber";
       const centerJumpActive = fishingSpot.jumpTimer > 0;
@@ -4197,6 +4623,27 @@
         spawnSparks(fishingSpot.x, fishingSpot.y, centerAccent, 14, 14);
         return true;
       },
+      focusTrout() {
+        if (activeThemeId !== "fishing" || !troutGroup) return false;
+        const target = troutGroup.getWorldPosition(new THREE.Vector3());
+        target.y += 0.24;
+        cameraTestView = {
+          position: target.clone().add(new THREE.Vector3(0, 0.85, 2.45)),
+          target,
+        };
+        return true;
+      },
+      focusSquirrel() {
+        if (activeThemeId !== "hunting" || !squirrelGroup) return false;
+        const target = squirrelGroup.getWorldPosition(new THREE.Vector3());
+        target.y += 0.5;
+        cameraTestView = {
+          position: target.clone().add(new THREE.Vector3(0, 0.25, 2.25)),
+          target,
+        };
+        return true;
+      },
+      resetTestCamera() { cameraTestView = null; },
       expireMission() {
         if (!activeMission) return false;
         missionRemaining = 1;

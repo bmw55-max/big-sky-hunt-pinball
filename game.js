@@ -749,7 +749,7 @@
     context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
   }
 
-  function drawPhotoInsert(context, image, x, y, width, height, label) {
+  function drawPhotoInsert(context, image, x, y, width, height, label, fontSize = 7) {
     const labelHeight = 13;
     const frame = 3;
     const photoY = y - height / 2;
@@ -783,7 +783,7 @@
     traceRoundedRect(context, x - width / 2, photoY, width, height, 5);
     context.stroke();
     context.fillStyle = "#f5ead2";
-    context.font = "700 7px Georgia, serif";
+    context.font = `700 ${fontSize}px Georgia, serif`;
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(label, x, y - labelHeight / 2);
@@ -1360,7 +1360,8 @@
           472,
           56,
           38,
-          activeThemeId === "hunting" ? "SQUIRREL" : activeThemeId === "fishing" ? "BOBBER" : "POTION",
+          activeThemeId === "hunting" ? "SQUIRREL" : activeThemeId === "fishing" ? "RAINBOW TROUT" : "POTION",
+          activeThemeId === "fishing" ? 6 : 7,
         );
       }
 
@@ -2181,6 +2182,9 @@
   let squirrelTailGroup = null;
   let squirrelHeadGroup = null;
   let squirrelPawsGroup = null;
+  let huntingAcornGroup = null;
+  let huntingAcornMat = null;
+  let huntingAcornCapMat = null;
   let centerModel = null;
   let beaconCrystal = null;
   let beaconOrbitRing = null;
@@ -2588,6 +2592,106 @@
     acornCap.position.set(0, 0.045, 0.03);
     acornCap.rotation.z = Math.PI;
     squirrelPawsGroup.add(acornCap);
+
+    huntingAcornGroup = new THREE.Group();
+    huntingAcornGroup.position.set(-0.48, 0.22, 0);
+    centerRoot.add(huntingAcornGroup);
+
+    const acornCanvas = document.createElement("canvas");
+    acornCanvas.width = 128;
+    acornCanvas.height = 256;
+    const acornContext = acornCanvas.getContext("2d");
+    const acornGradient = acornContext.createLinearGradient(0, 0, 0, 256);
+    acornGradient.addColorStop(0, "#5a3023");
+    acornGradient.addColorStop(0.16, "#8a4b2a");
+    acornGradient.addColorStop(0.5, "#6d3a25");
+    acornGradient.addColorStop(0.82, "#9d6034");
+    acornGradient.addColorStop(1, "#d4b67f");
+    acornContext.fillStyle = acornGradient;
+    acornContext.fillRect(0, 0, 128, 256);
+    let acornSeed = 3167;
+    for (let i = 0; i < 38; i++) {
+      acornSeed = (acornSeed * 16807) % 2147483647;
+      const x = acornSeed % 128;
+      acornSeed = (acornSeed * 16807) % 2147483647;
+      const offset = (acornSeed % 13) - 6;
+      acornContext.strokeStyle = i % 3 ? "rgba(48, 22, 16, 0.25)" : "rgba(220, 166, 104, 0.16)";
+      acornContext.lineWidth = 1 + (i % 3) * 0.4;
+      acornContext.beginPath();
+      acornContext.moveTo(x, 14);
+      acornContext.quadraticCurveTo(x + offset, 128, x - offset * 0.4, 240);
+      acornContext.stroke();
+    }
+    const acornTexture = new THREE.CanvasTexture(acornCanvas);
+    acornTexture.colorSpace = THREE.SRGBColorSpace;
+    huntingAcornMat = new THREE.MeshPhysicalMaterial({
+      map: acornTexture,
+      color: 0xffffff,
+      metalness: 0.04,
+      roughness: 0.35,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.22,
+      emissive: 0x211009,
+      emissiveIntensity: 0.04,
+    });
+    addCenterHintMaterial(huntingAcornMat, 0.04, 2.1);
+    const acornBody = new THREE.Mesh(new THREE.LatheGeometry([
+      new THREE.Vector2(0, -0.2),
+      new THREE.Vector2(0.045, -0.17),
+      new THREE.Vector2(0.085, -0.12),
+      new THREE.Vector2(0.12, -0.045),
+      new THREE.Vector2(0.14, 0.035),
+      new THREE.Vector2(0.135, 0.095),
+      new THREE.Vector2(0.105, 0.145),
+      new THREE.Vector2(0.065, 0.16),
+      new THREE.Vector2(0, 0.16),
+    ], 32), huntingAcornMat);
+    huntingAcornGroup.add(acornBody);
+
+    const capCanvas = document.createElement("canvas");
+    capCanvas.width = 128;
+    capCanvas.height = 128;
+    const capContext = capCanvas.getContext("2d");
+    capContext.fillStyle = "#777061";
+    capContext.fillRect(0, 0, 128, 128);
+    capContext.strokeStyle = "rgba(46, 42, 34, 0.62)";
+    capContext.lineWidth = 1.4;
+    for (let offset = -128; offset < 256; offset += 12) {
+      capContext.beginPath();
+      capContext.moveTo(offset, 0);
+      capContext.lineTo(offset + 128, 128);
+      capContext.moveTo(offset, 128);
+      capContext.lineTo(offset + 128, 0);
+      capContext.stroke();
+    }
+    const capTexture = new THREE.CanvasTexture(capCanvas);
+    capTexture.colorSpace = THREE.SRGBColorSpace;
+    huntingAcornCapMat = new THREE.MeshStandardMaterial({
+      map: capTexture,
+      color: 0x8b806b,
+      roughness: 0.9,
+      emissive: 0x120e08,
+      emissiveIntensity: 0.03,
+    });
+    addCenterHintMaterial(huntingAcornCapMat, 0.03, 1.6);
+    const acornCapProfile = [
+      new THREE.Vector2(0, 0.105),
+      new THREE.Vector2(0.14, 0.105),
+      new THREE.Vector2(0.18, 0.125),
+      new THREE.Vector2(0.175, 0.16),
+      new THREE.Vector2(0.145, 0.195),
+      new THREE.Vector2(0.095, 0.215),
+      new THREE.Vector2(0, 0.22),
+    ];
+    const standaloneAcornCap = new THREE.Mesh(new THREE.LatheGeometry(acornCapProfile, 32), huntingAcornCapMat);
+    huntingAcornGroup.add(standaloneAcornCap);
+    const acornStem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.028, 0.065, 8),
+      new THREE.MeshStandardMaterial({ color: 0x705039, roughness: 0.8 })
+    );
+    acornStem.position.set(0, 0.25, 0);
+    acornStem.rotation.z = -0.18;
+    huntingAcornGroup.add(acornStem);
   } else if (activeThemeId === "space") {
     centerModel = new THREE.Group();
     centerRoot.add(centerModel);
@@ -4186,6 +4290,17 @@
       squirrelHeadGroup.rotation.y = Math.sin(frameCount * 0.035) * (centerJumpActive ? 0.32 : 0.11);
       squirrelHeadGroup.rotation.x = -nibble;
       squirrelPawsGroup.rotation.x = centerJumpActive ? Math.sin(frameCount * 0.4) * 0.18 : Math.sin(frameCount * 0.07) * 0.035;
+      if (centerJumpActive) {
+        huntingAcornGroup.position.set(-0.48, 0.22 + Math.sin(centerJumpProgress * Math.PI) * 0.8, 0);
+        huntingAcornGroup.rotation.x = centerJumpProgress * Math.PI * 4;
+        huntingAcornGroup.rotation.y = centerJumpProgress * Math.PI * 2;
+        huntingAcornGroup.rotation.z = Math.sin(centerJumpProgress * Math.PI) * 0.18;
+      } else {
+        huntingAcornGroup.position.set(-0.48, 0.22 + Math.sin(frameCount * 0.09) * 0.05, Math.cos(frameCount * 0.05) * 0.025);
+        huntingAcornGroup.rotation.x = 0;
+        huntingAcornGroup.rotation.y = Math.sin(frameCount * 0.035) * 0.055;
+        huntingAcornGroup.rotation.z = Math.sin(frameCount * 0.07) * 0.065;
+      }
       const hintGlow = centerMissionHint ? (hintPulse ? 1 : 0.08) : 0;
       for (const { material, baseIntensity, hintBoost } of centerHintMaterials) {
         material.emissiveIntensity = baseIntensity + hintGlow * hintBoost + (centerJumpActive ? 1.4 : 0);
@@ -4633,17 +4748,38 @@
         };
         return true;
       },
-      focusSquirrel() {
-        if (activeThemeId !== "hunting" || !squirrelGroup) return false;
-        const target = squirrelGroup.getWorldPosition(new THREE.Vector3());
-        target.y += 0.5;
+      focusFishingLabel() {
+        if (activeThemeId !== "fishing" || !troutGroup || !bobberGroup) return false;
+        troutGroup.visible = false;
+        bobberGroup.visible = false;
+        waterRing.visible = false;
+        const target = centerRoot.getWorldPosition(new THREE.Vector3());
+        target.y = 0.03;
+        camera.up.set(0, 0, -1);
         cameraTestView = {
-          position: target.clone().add(new THREE.Vector3(0, 0.25, 2.25)),
+          position: target.clone().add(new THREE.Vector3(0, 8, 0)),
           target,
         };
         return true;
       },
-      resetTestCamera() { cameraTestView = null; },
+      focusSquirrel(distance = 2.25) {
+        if (activeThemeId !== "hunting" || !squirrelGroup) return false;
+        const target = squirrelGroup.getWorldPosition(new THREE.Vector3());
+        target.x -= 0.18;
+        target.y += 0.5;
+        cameraTestView = {
+          position: target.clone().add(new THREE.Vector3(0, 0.25, distance)),
+          target,
+        };
+        return true;
+      },
+      resetTestCamera() {
+        cameraTestView = null;
+        camera.up.set(0, 1, 0);
+        if (troutGroup) troutGroup.visible = true;
+        if (bobberGroup) bobberGroup.visible = true;
+        waterRing.visible = true;
+      },
       expireMission() {
         if (!activeMission) return false;
         missionRemaining = 1;

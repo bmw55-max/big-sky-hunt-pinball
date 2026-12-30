@@ -115,38 +115,45 @@
     },
     space: {
       title: "STAR RAIDERS",
-      subtitle: "GALACTIC PINBALL",
-      gameOverTitle: "FLIGHT COMPLETE",
+      subtitle: "THE EMBER REBELLION",
+      gameOverTitle: "THE REBELLION LIVES",
       backglassTitle: "STAR RAIDERS",
-      backglassSubtitle: "GALACTIC PINBALL",
-      palette: [0x7e7bdf, 0x43c1cf, 0xda7b5e, 0x9bcb78, 0xe1bb5a],
+      backglassSubtitle: "THE EMBER REBELLION",
+      lore: {
+        heroes: "Raider Squadron",
+        villain: "Warlord Kael Varrox",
+        faction: "the Iron Dominion",
+        fortress: "the Eclipse Fortress",
+        energy: "the Lumen",
+      },
+      palette: [0xf2a33a, 0x48a9ee, 0x36e08c, 0xf04d4a, 0x9c8af2],
       art: { backdrop: "spaceNebula", secondary: "spacePlanet", left: "spacePlanet", right: "spaceNebula", preview: "space_nebula.jpg" },
-      bumperLabels: ["NOVA", "ION", "PLASMA", "QUASAR", "PULSAR", "COMET", "ORBIT"],
-      targetLabels: { left: ["S", "T", "A"], right: ["R", "A", "I"] },
-      bankNames: { left: "STAR", right: "RAIDER" },
-      bossName: "DREADNOUGHT",
-      spinnerNames: ["NEBULA SPINNER", "ORBIT SPINNER"],
-      shotLabels: { leftLoop: "WARP LOOP", rightSpiral: "ION SPIRAL", cabin: "RESCUE BAY" },
-      rolloverLetters: ["S", "T", "A", "R"],
-      puzzleHeading: "STAR RAIDER FLIGHT LOG",
+      bumperLabels: ["LASER", "ION", "PLASMA", "NOVA", "PULSAR", "COMET", "HYPER"],
+      targetLabels: { left: ["R", "D", "R"], right: ["L", "M", "N"] },
+      bankNames: { left: "RAIDER", right: "LUMEN" },
+      bossName: "ECLIPSE FORTRESS",
+      spinnerNames: ["LASER SPINNER", "ENGINE SPINNER"],
+      shotLabels: { leftLoop: "HYPERSPACE LOOP", rightSpiral: "ION SPIRAL", cabin: "HANGAR BAY" },
+      rolloverLetters: ["W", "A", "R", "P"],
+      puzzleHeading: "RAIDER SQUADRON FLIGHT LOG",
       callouts: {
-        newGame: "FLIGHT READY — LAUNCH TO ENTER THE NEBULA",
-        leftLoop: "WARP LOOP — LINE UP THE ION SPIRAL!",
-        rightSpiral: "ION SPIRAL — SYSTEMS NOMINAL!",
-        cabin: "RESCUE BAY LOCK",
+        newGame: "RAIDER SQUADRON, LAUNCH!",
+        leftLoop: "HYPERSPACE LOOP — POWER THROUGH!",
+        rightSpiral: "ION SPIRAL — ENGINES HOT!",
+        cabin: "HANGAR BAY LOCK",
       },
       puzzles: [
-        ["1. STAR BANK", "Light all three star targets in any order."],
-        ["2. ASTEROID ROUTE", "Ride the loop, then clear the ion spiral."],
-        ["3. DREADNOUGHT CORE", "Strike the central core five times."],
-        ["4. PILOT RESCUE", "Hit the beacon three times to recover the pilot."],
-        ["5. GALACTIC GRAND SLAM", "Complete all four flight objectives."],
+        ["1. RAIDER BANK", "Light all three RAIDER targets to charge the Lumen."],
+        ["2. ASTEROID FIELD ESCAPE", "Ride the hyperspace loop, then clear the ion spiral."],
+        ["3. ECLIPSE FORTRESS CORE", "Strike the fortress core five times."],
+        ["4. BEACON RESCUE", "Hit the beacon three times to guide the squadron."],
+        ["5. FINAL ASSAULT", "Complete all four objectives to destroy the Eclipse Fortress."],
       ],
       missions: [
-        { id: "dreadnought", title: "Destroy the Dreadnought", track: "leftTarget", required: 3, trackText: "Tag star targets {n}/3", guideTrack: "3 star targets", shot: "leftLoop", shotText: "Shoot the WARP LOOP!", banner: "DREADNOUGHT DISABLED!", bonus: 80000 },
-        { id: "asteroid", title: "Asteroid Run", track: "spin", required: 20, trackText: "Spin the relays {n}/20", guideTrack: "20 spins", shot: "rightSpiral", shotText: "Shoot the ION SPIRAL!", banner: "ASTEROID RUN CLEARED!", bonus: 65000 },
-        { id: "pilot", title: "Rescue the Pilot", track: "boss", required: 4, trackText: "Hit the core {n}/4", guideTrack: "4 core hits", shot: "cabin", shotText: "Shoot the RESCUE BAY!", banner: "PILOT RESCUED!", bonus: 90000 },
-        { id: "canyon", title: "Canyon Run", track: "bobber", required: 2, trackText: "Tag the beacon {n}/2", guideTrack: "2 beacon hits", shot: "leftLoop", shotText: "Shoot the WARP LOOP!", banner: "CANYON RUN CLEARED!", bonus: 60000 },
+        { id: "shieldGenerator", title: "Shield Generator Strike", track: "leftTarget", required: 3, trackText: "Hit RAIDER targets {n}/3", guideTrack: "3 RAIDER targets", shot: "leftLoop", shotText: "Shoot the HYPERSPACE LOOP!", banner: "SHIELDS DOWN!", bonus: 80000 },
+        { id: "asteroidField", title: "Asteroid Field Escape", track: "spin", required: 20, trackText: "Spin the engines {n}/20", guideTrack: "20 spins", shot: "rightSpiral", shotText: "Shoot the ION SPIRAL!", banner: "ESCAPED THE ASTEROIDS!", bonus: 65000 },
+        { id: "warlord", title: "Duel the Warlord", track: "boss", required: 4, trackText: "Hit the ECLIPSE FORTRESS {n}/4", guideTrack: "4 fortress hits", shot: "cabin", shotText: "Shoot the HANGAR BAY!", banner: "VARROX DEFEATED!", bonus: 90000 },
+        { id: "fortressCore", title: "Fortress Core Run", track: "bobber", required: 2, trackText: "Hit the beacon {n}/2", guideTrack: "2 beacon hits", shot: "leftLoop", shotText: "Shoot the HYPERSPACE LOOP!", banner: "NOVA TORPEDO AWAY!", bonus: 60000 },
       ],
     },
     creatures: {
@@ -677,6 +684,8 @@
   });
   const ballMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
+    emissive: activeThemeId === "space" ? 0x073e84 : 0x000000,
+    emissiveIntensity: activeThemeId === "space" ? 0.12 : 0,
     metalness: 1.0,
     roughness: 0.04,
   });
@@ -840,6 +849,408 @@
     g.restore();
   }
 
+  function drawSpaceStarfield(g, x, y, width, height, count = 90) {
+    const randomAt = (seed) => {
+      const value = Math.sin(seed * 127.1 + x * 0.013 + y * 0.021) * 43758.5453;
+      return value - Math.floor(value);
+    };
+    g.save();
+    for (let i = 0; i < count; i++) {
+      const sx = x + randomAt(i * 3 + 1) * width;
+      const sy = y + randomAt(i * 3 + 2) * height;
+      const radius = 0.45 + randomAt(i * 3 + 3) * 1.15;
+      g.globalAlpha = 0.28 + randomAt(i * 7 + 4) * 0.65;
+      g.fillStyle = i % 7 === 0 ? "#9edfff" : "#fff4d4";
+      g.beginPath();
+      g.arc(sx, sy, radius, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  }
+
+  function drawSpaceLaser(g, x1, y1, x2, y2, color, width = 2) {
+    g.save();
+    g.lineCap = "round";
+    g.strokeStyle = color;
+    g.shadowColor = color;
+    g.shadowBlur = width * 5;
+    g.globalAlpha = 0.48;
+    g.lineWidth = width * 3;
+    g.beginPath();
+    g.moveTo(x1, y1);
+    g.lineTo(x2, y2);
+    g.stroke();
+    g.globalAlpha = 0.96;
+    g.shadowBlur = width * 2;
+    g.lineWidth = width;
+    g.beginPath();
+    g.moveTo(x1, y1);
+    g.lineTo(x2, y2);
+    g.stroke();
+    g.restore();
+  }
+
+  function drawSpaceFighter(g, x, y, scale, angle = 0, dominion = false) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(angle);
+    g.scale(scale, scale);
+    g.shadowColor = dominion ? "#ff4848" : "#53baff";
+    g.shadowBlur = 9;
+    g.fillStyle = dominion ? "#202431" : "#243544";
+    g.strokeStyle = dominion ? "#d45c5b" : "#8cbbcf";
+    g.lineWidth = 1.4;
+    g.beginPath();
+    if (dominion) {
+      g.moveTo(21, 0);
+      g.lineTo(7, -5);
+      g.lineTo(2, -20);
+      g.lineTo(-16, -23);
+      g.lineTo(-11, -7);
+      g.lineTo(-22, 0);
+      g.lineTo(-11, 7);
+      g.lineTo(-16, 23);
+      g.lineTo(2, 20);
+      g.lineTo(7, 5);
+    } else {
+      g.moveTo(23, 0);
+      g.lineTo(7, -5);
+      g.lineTo(-9, -17);
+      g.lineTo(-5, -5);
+      g.lineTo(-21, -9);
+      g.lineTo(-15, 0);
+      g.lineTo(-21, 9);
+      g.lineTo(-5, 5);
+      g.lineTo(-9, 17);
+      g.lineTo(7, 5);
+    }
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.shadowBlur = 12;
+    g.fillStyle = dominion ? "#ff4347" : "#5fc5ff";
+    g.beginPath();
+    g.ellipse(-12, -5, 4, 2.3, 0, 0, Math.PI * 2);
+    g.ellipse(-12, 5, 4, 2.3, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
+  function drawWarlordEmblem(g, x, y, radius) {
+    g.save();
+    g.translate(x, y);
+    g.scale(radius / 100, radius / 100);
+    g.fillStyle = "#171d28";
+    g.beginPath();
+    g.moveTo(-78, 72);
+    g.lineTo(-65, 36);
+    g.lineTo(-35, 17);
+    g.lineTo(35, 17);
+    g.lineTo(65, 36);
+    g.lineTo(78, 72);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "#353544";
+    g.strokeStyle = "#b98e4e";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(-55, -32);
+    g.lineTo(-35, -61);
+    g.lineTo(-12, -49);
+    g.lineTo(0, -75);
+    g.lineTo(15, -48);
+    g.lineTo(38, -64);
+    g.lineTo(56, -31);
+    g.lineTo(48, 39);
+    g.lineTo(26, 58);
+    g.lineTo(-26, 58);
+    g.lineTo(-48, 39);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = "#222533";
+    g.beginPath();
+    g.moveTo(-39, -17);
+    g.lineTo(39, -17);
+    g.lineTo(32, 34);
+    g.lineTo(0, 47);
+    g.lineTo(-32, 34);
+    g.closePath();
+    g.fill();
+    const visor = g.createLinearGradient(-34, 0, 34, 0);
+    visor.addColorStop(0, "#8e5b22");
+    visor.addColorStop(0.5, "#ffe29a");
+    visor.addColorStop(1, "#8e5b22");
+    g.shadowColor = "#ffbd4a";
+    g.shadowBlur = 16;
+    g.fillStyle = visor;
+    g.fillRect(-34, -7, 68, 7);
+    g.restore();
+  }
+
+  function drawEclipseFortress(g, x, y, radius, beamLength = 70) {
+    g.save();
+    g.translate(x, y);
+    g.scale(radius / 100, radius / 100);
+    const beam = g.createLinearGradient(0, 23, 0, 23 + beamLength);
+    beam.addColorStop(0, "rgba(255, 190, 62, 0.72)");
+    beam.addColorStop(0.4, "rgba(255, 153, 39, 0.22)");
+    beam.addColorStop(1, "rgba(255, 151, 36, 0)");
+    g.fillStyle = beam;
+    g.beginPath();
+    g.moveTo(-8, 22);
+    g.lineTo(8, 22);
+    g.lineTo(31, 23 + beamLength);
+    g.lineTo(-31, 23 + beamLength);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "#202b37";
+    g.strokeStyle = "#6c8290";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.arc(0, 0, 72, 0, Math.PI * 2);
+    g.arc(0, 0, 48, 0, Math.PI * 2, true);
+    g.fill("evenodd");
+    g.stroke();
+    g.strokeStyle = "#d79842";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(0, 0, 59, -2.55, -0.55);
+    g.stroke();
+    g.beginPath();
+    g.arc(0, 0, 59, 0.7, 2.35);
+    g.stroke();
+    g.strokeStyle = "#8492a0";
+    g.lineWidth = 5;
+    for (const angle of [-2.15, -0.92, 0.92, 2.15]) {
+      g.beginPath();
+      g.moveTo(Math.cos(angle) * 46, Math.sin(angle) * 46);
+      g.lineTo(Math.cos(angle) * 70, Math.sin(angle) * 70);
+      g.stroke();
+    }
+    g.fillStyle = "#161e29";
+    g.beginPath();
+    g.moveTo(-68, -23);
+    g.lineTo(-47, -42);
+    g.lineTo(-32, -28);
+    g.lineTo(-47, -13);
+    g.lineTo(-63, -8);
+    g.closePath();
+    g.fill();
+    const core = g.createRadialGradient(-5, -5, 3, 0, 0, 32);
+    core.addColorStop(0, "#fff5ba");
+    core.addColorStop(0.26, "#ffd16a");
+    core.addColorStop(0.65, "#e57c25");
+    core.addColorStop(1, "rgba(190, 66, 30, 0.1)");
+    g.shadowColor = "#ffad37";
+    g.shadowBlur = 24;
+    g.fillStyle = core;
+    g.beginPath();
+    g.arc(0, 0, 29, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
+  function drawSpaceMissionIcon(g, x, y, radius, kind) {
+    if (kind === "helm") {
+      drawWarlordEmblem(g, x, y, radius);
+      return;
+    }
+    if (kind === "fortress") {
+      drawEclipseFortress(g, x, y, radius, radius * 0.8);
+      return;
+    }
+    g.save();
+    g.translate(x, y);
+    g.scale(radius / 50, radius / 50);
+    g.strokeStyle = "#9edbff";
+    g.fillStyle = "#243747";
+    g.lineWidth = 4;
+    g.shadowColor = kind === "torpedo" ? "#ffad45" : "#54baff";
+    g.shadowBlur = 13;
+    if (kind === "generator") {
+      g.beginPath();
+      g.moveTo(0, -39); g.lineTo(34, -20); g.lineTo(34, 20);
+      g.lineTo(0, 39); g.lineTo(-34, 20); g.lineTo(-34, -20);
+      g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = "#f6b84e";
+      g.beginPath(); g.moveTo(0, -27); g.lineTo(0, 27); g.moveTo(-22, 0); g.lineTo(22, 0); g.stroke();
+      g.fillStyle = "#fff1a5";
+      g.beginPath(); g.arc(0, 0, 11, 0, Math.PI * 2); g.fill();
+    } else if (kind === "asteroid") {
+      g.beginPath();
+      g.moveTo(-8, -41); g.lineTo(19, -34); g.lineTo(38, -13); g.lineTo(31, 23);
+      g.lineTo(8, 39); g.lineTo(-28, 32); g.lineTo(-40, 4); g.lineTo(-30, -24);
+      g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = "#e2b26a";
+      g.beginPath(); g.moveTo(-20, -12); g.lineTo(-2, -19); g.lineTo(12, -8); g.moveTo(7, 13); g.lineTo(22, 5); g.stroke();
+    } else if (kind === "torpedo") {
+      g.fillStyle = "#aebfca";
+      g.beginPath();
+      g.moveTo(44, 0); g.lineTo(13, -10); g.lineTo(-23, -10);
+      g.lineTo(-40, -23); g.lineTo(-34, -4); g.lineTo(-34, 4);
+      g.lineTo(-40, 23); g.lineTo(-23, 10); g.lineTo(13, 10);
+      g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = "#ffad45";
+      g.beginPath(); g.moveTo(-35, -5); g.lineTo(-51, 0); g.lineTo(-35, 5); g.closePath(); g.fill();
+    } else if (kind === "raider") {
+      g.restore();
+      drawSpaceFighter(g, x, y, radius / 44);
+      return;
+    } else {
+      g.beginPath(); g.arc(0, 0, 37, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.moveTo(-38, 0); g.lineTo(38, 0); g.moveTo(0, -38); g.lineTo(0, 38); g.stroke();
+    }
+    g.restore();
+  }
+
+  function drawSpaceInsert(g, x, y, width, height, kind, label) {
+    const glow = g.createRadialGradient(x, y, 2, x, y, width * 0.9);
+    glow.addColorStop(0, "rgba(59, 167, 255, 0.2)");
+    glow.addColorStop(1, "rgba(59, 167, 255, 0)");
+    g.fillStyle = glow;
+    g.fillRect(x - width, y - height, width * 2, height * 2);
+    g.save();
+    traceRoundedRect(g, x - width / 2, y - height / 2, width, height, 6);
+    g.fillStyle = "rgba(8, 18, 31, 0.91)";
+    g.fill();
+    g.strokeStyle = "rgba(210, 170, 92, 0.96)";
+    g.lineWidth = 1.5;
+    g.stroke();
+    drawSpaceMissionIcon(g, x, y - 4, Math.min(width, height) * 0.27, kind);
+    g.fillStyle = "#e7f3ff";
+    g.font = "700 6.5px Arial, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(label, x, y + height * 0.34);
+    g.restore();
+  }
+
+  function createSpaceMissionEmblem(index) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 180;
+    canvas.height = 180;
+    const g = canvas.getContext("2d");
+    const bg = g.createRadialGradient(90, 76, 6, 90, 90, 100);
+    bg.addColorStop(0, "#233b52");
+    bg.addColorStop(1, "#08111f");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 180, 180);
+    drawSpaceStarfield(g, 0, 0, 180, 180, 34);
+    g.strokeStyle = "#d3a04c";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(90, 90, 80, 0, Math.PI * 2);
+    g.stroke();
+    const icons = ["generator", "asteroid", "helm", "torpedo"];
+    drawSpaceMissionIcon(g, 90, 84, 58, icons[index] || "fortress");
+    return canvas.toDataURL("image/png");
+  }
+
+  function drawSpacePlayfieldBase(g) {
+    g.fillStyle = "#07111d";
+    g.fillRect(0, 0, W, H);
+    drawCover(g, photos.spaceNebula, 0, 0, W, H * 0.66);
+    drawCover(g, photos.spacePlanet, 0, H * 0.48, W, H * 0.52);
+    const fade = g.createLinearGradient(0, H * 0.35, 0, H * 0.78);
+    fade.addColorStop(0, "rgba(6, 13, 26, 0.08)");
+    fade.addColorStop(0.45, "rgba(6, 13, 26, 0.62)");
+    fade.addColorStop(1, "rgba(4, 9, 18, 0.88)");
+    g.fillStyle = fade;
+    g.fillRect(0, H * 0.35, W, H * 0.65);
+    drawSpaceStarfield(g, 0, 0, W, H, 100);
+    const vignette = g.createRadialGradient(W * 0.5, H * 0.44, 110, W * 0.5, H * 0.48, 470);
+    vignette.addColorStop(0, "rgba(3, 9, 17, 0)");
+    vignette.addColorStop(1, "rgba(2, 5, 13, 0.62)");
+    g.fillStyle = vignette;
+    g.fillRect(0, 0, W, H);
+  }
+
+  function drawSpaceEnergyChannel(g) {
+    g.save();
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.beginPath();
+    g.moveTo(254, 425);
+    g.bezierCurveTo(180, 470, 340, 520, 254, 600);
+    g.bezierCurveTo(195, 650, 280, 700, 254, 755);
+    g.lineWidth = 53;
+    g.strokeStyle = "rgba(2, 9, 20, 0.96)";
+    g.stroke();
+    g.shadowColor = "#159dff";
+    g.shadowBlur = 22;
+    g.lineWidth = 43;
+    g.strokeStyle = "rgba(20, 101, 174, 0.88)";
+    g.stroke();
+    g.shadowBlur = 12;
+    g.lineWidth = 31;
+    g.strokeStyle = "rgba(38, 174, 255, 0.78)";
+    g.stroke();
+    g.shadowBlur = 0;
+    g.lineWidth = 2;
+    g.strokeStyle = "rgba(197, 238, 255, 0.76)";
+    g.stroke();
+    g.restore();
+  }
+
+  function drawSpacePlayfieldDetails(g) {
+    g.save();
+    g.strokeStyle = "rgba(62, 171, 231, 0.16)";
+    g.lineWidth = 1;
+    for (let y = 620; y <= H; y += 28) {
+      g.beginPath();
+      g.moveTo(12, y);
+      g.lineTo(W - 12, y);
+      g.stroke();
+    }
+    for (let x = -180; x <= W + 180; x += 42) {
+      g.beginPath();
+      g.moveTo(W / 2, 615);
+      g.lineTo(x, H);
+      g.stroke();
+    }
+    g.restore();
+
+    const loopX = 108;
+    const loopY = 350;
+    g.save();
+    g.strokeStyle = "rgba(94, 194, 255, 0.3)";
+    g.lineWidth = 1.2;
+    for (let i = 0; i < 16; i++) {
+      const angle = (i / 16) * Math.PI * 2;
+      g.beginPath();
+      g.moveTo(loopX + Math.cos(angle) * 32, loopY + Math.sin(angle) * 32);
+      g.lineTo(loopX + Math.cos(angle) * 56, loopY + Math.sin(angle) * 56);
+      g.stroke();
+    }
+    g.restore();
+
+    g.save();
+    g.strokeStyle = "rgba(63, 192, 255, 0.72)";
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.arc(grizzlyBoss.x, grizzlyBoss.y, grizzlyBoss.r + 23, 0.15, Math.PI * 1.85);
+    g.stroke();
+    g.beginPath();
+    g.arc(grizzlyBoss.x, grizzlyBoss.y, grizzlyBoss.r + 31, -0.32, Math.PI * 0.32);
+    g.stroke();
+    const rx = grizzlyBoss.x;
+    const ry = grizzlyBoss.y;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      g.beginPath();
+      g.moveTo(rx + sx * 37, ry + sy * 27);
+      g.lineTo(rx + sx * 25, ry + sy * 27);
+      g.lineTo(rx + sx * 25, ry + sy * 16);
+      g.stroke();
+    }
+    g.restore();
+
+    drawSpaceFighter(g, 67, 285, 0.78, -0.16);
+    drawSpaceFighter(g, 456, 397, 0.62, Math.PI + 0.22, true);
+    drawSpaceLaser(g, 65, 313, 118, 295, "#4aff9d", 1.5);
+    drawSpaceLaser(g, 470, 442, 406, 422, "#ff554d", 1.5);
+  }
+
   function createPlayfieldTexture() {
     const texCanvas = document.createElement("canvas");
     const textureHeight = isPhoneViewport() ? 1536 : 2048;
@@ -850,52 +1261,58 @@
     g.scale(textureScale, textureScale);
 
     const draw = () => {
-      g.fillStyle = "#121610";
-      g.fillRect(0, 0, W, H);
-      drawCover(g, photos[activeTheme.art.backdrop], 0, 0, W, H * 0.57);
+      if (activeThemeId === "space") {
+        drawSpacePlayfieldBase(g);
+        drawSpaceEnergyChannel(g);
+        drawSpacePlayfieldDetails(g);
+      } else {
+        g.fillStyle = "#121610";
+        g.fillRect(0, 0, W, H);
+        drawCover(g, photos[activeTheme.art.backdrop], 0, 0, W, H * 0.57);
 
-      const fade = g.createLinearGradient(0, H * 0.32, 0, H * 0.67);
-      fade.addColorStop(0, "rgba(13, 19, 17, 0)");
-      fade.addColorStop(0.55, "rgba(13, 19, 17, 0.5)");
-      fade.addColorStop(1, "rgba(13, 19, 17, 0.72)");
-      g.fillStyle = fade;
-      g.fillRect(0, H * 0.32, W, H * 0.35);
-      drawCover(g, photos[activeTheme.art.secondary], 0, H * 0.67, W, H * 0.33);
-      const lowerShade = g.createLinearGradient(0, H * 0.62, 0, H);
-      lowerShade.addColorStop(0, "rgba(13, 19, 17, 0.72)");
-      lowerShade.addColorStop(0.18, "rgba(13, 19, 17, 0.5)");
-      lowerShade.addColorStop(1, "rgba(8, 10, 9, 0.62)");
-      g.fillStyle = lowerShade;
-      g.fillRect(0, H * 0.62, W, H * 0.38);
+        const fade = g.createLinearGradient(0, H * 0.32, 0, H * 0.67);
+        fade.addColorStop(0, "rgba(13, 19, 17, 0)");
+        fade.addColorStop(0.55, "rgba(13, 19, 17, 0.5)");
+        fade.addColorStop(1, "rgba(13, 19, 17, 0.72)");
+        g.fillStyle = fade;
+        g.fillRect(0, H * 0.32, W, H * 0.35);
+        drawCover(g, photos[activeTheme.art.secondary], 0, H * 0.67, W, H * 0.33);
+        const lowerShade = g.createLinearGradient(0, H * 0.62, 0, H);
+        lowerShade.addColorStop(0, "rgba(13, 19, 17, 0.72)");
+        lowerShade.addColorStop(0.18, "rgba(13, 19, 17, 0.5)");
+        lowerShade.addColorStop(1, "rgba(8, 10, 9, 0.62)");
+        g.fillStyle = lowerShade;
+        g.fillRect(0, H * 0.62, W, H * 0.38);
 
-      const vignette = g.createRadialGradient(W * 0.5, H * 0.38, 90, W * 0.5, H * 0.48, 420);
-      vignette.addColorStop(0, "rgba(10, 14, 12, 0)");
-      vignette.addColorStop(1, "rgba(5, 8, 7, 0.42)");
-      g.fillStyle = vignette;
-      g.fillRect(0, 0, W, H);
+        const vignette = g.createRadialGradient(W * 0.5, H * 0.38, 90, W * 0.5, H * 0.48, 420);
+        vignette.addColorStop(0, "rgba(10, 14, 12, 0)");
+        vignette.addColorStop(1, "rgba(5, 8, 7, 0.42)");
+        g.fillStyle = vignette;
+        g.fillRect(0, 0, W, H);
 
-      g.save();
-      g.lineCap = "round";
-      g.lineJoin = "round";
-      g.beginPath();
-      g.moveTo(254, 425);
-      g.bezierCurveTo(180, 470, 340, 520, 254, 600);
-      g.bezierCurveTo(195, 650, 280, 700, 254, 755);
-      g.lineWidth = 48;
-      g.strokeStyle = "rgba(3, 8, 9, 0.88)";
-      g.stroke();
-      g.lineWidth = 40;
-      g.strokeStyle = photos.river && photos.river.complete && photos.river.naturalWidth
-        ? g.createPattern(photos.river, "repeat")
-        : "#235369";
-      g.stroke();
-      g.lineWidth = 40;
-      g.strokeStyle = "rgba(18, 62, 74, 0.45)";
-      g.stroke();
-      g.lineWidth = 1.5;
-      g.strokeStyle = "rgba(228, 232, 220, 0.22)";
-      g.stroke();
-      g.restore();
+        g.save();
+        g.lineCap = "round";
+        g.lineJoin = "round";
+        g.beginPath();
+        g.moveTo(254, 425);
+        g.bezierCurveTo(180, 470, 340, 520, 254, 600);
+        g.bezierCurveTo(195, 650, 280, 700, 254, 755);
+        g.lineWidth = 48;
+        g.strokeStyle = "rgba(3, 8, 9, 0.88)";
+        g.stroke();
+        g.lineWidth = 40;
+        g.strokeStyle = photos.river && photos.river.complete && photos.river.naturalWidth
+          ? g.createPattern(photos.river, "repeat")
+          : "#235369";
+        g.stroke();
+        g.lineWidth = 40;
+        g.strokeStyle = "rgba(18, 62, 74, 0.45)";
+        g.stroke();
+        g.lineWidth = 1.5;
+        g.strokeStyle = "rgba(228, 232, 220, 0.22)";
+        g.stroke();
+        g.restore();
+      }
 
       g.save();
       g.shadowColor = "rgba(0, 0, 0, 0.62)";
@@ -975,6 +1392,13 @@
         drawCreatureBadge(g, 378, 468, 30, "champion", "QUEST");
         drawCreatureBadge(g, 202, 622, 27, "golem", "WILD");
         drawCreatureBadge(g, 306, 622, 27, "fox", "CREEK");
+      } else if (activeThemeId === "space") {
+        drawSpaceInsert(g, grizzlyBoss.x, grizzlyBoss.y, 74, 52, "fortress", "FORTRESS");
+        drawSpaceInsert(g, 254, 298, 68, 48, "generator", "SHIELD");
+        drawSpaceInsert(g, 132, 468, 66, 46, "raider", "RAIDER");
+        drawSpaceInsert(g, 378, 468, 66, 46, "lumen", "LUMEN");
+        drawSpaceInsert(g, 202, 622, 60, 44, "asteroid", "LASER");
+        drawSpaceInsert(g, 306, 622, 60, 44, "torpedo", "ENGINE");
       } else {
         drawPhotoInsert(g, photos[activeTheme.art.left], grizzlyBoss.x, grizzlyBoss.y, 74, 52, activeTheme.missions[2].title);
         drawPhotoInsert(g, photos[activeTheme.art.secondary], 254, 298, 68, 48, activeTheme.bankNames.right);
@@ -985,15 +1409,15 @@
       }
 
       const apron = g.createLinearGradient(0, 690, 0, H);
-      apron.addColorStop(0, "rgba(41, 35, 24, 0.48)");
-      apron.addColorStop(1, "rgba(9, 11, 9, 0.92)");
+      apron.addColorStop(0, activeThemeId === "space" ? "rgba(9, 24, 40, 0.68)" : "rgba(41, 35, 24, 0.48)");
+      apron.addColorStop(1, activeThemeId === "space" ? "rgba(3, 8, 18, 0.96)" : "rgba(9, 11, 9, 0.92)");
       g.fillStyle = apron;
       g.beginPath();
       g.moveTo(0, 680); g.lineTo(156, 796); g.lineTo(156, H); g.lineTo(0, H);
       g.moveTo(490, 680); g.lineTo(352, 796); g.lineTo(352, H); g.lineTo(490, H);
       g.closePath();
       g.fill();
-      g.strokeStyle = "rgba(198, 168, 109, 0.7)";
+      g.strokeStyle = activeThemeId === "space" ? "rgba(77, 174, 231, 0.78)" : "rgba(198, 168, 109, 0.7)";
       g.lineWidth = 1.4;
       g.stroke();
       g.fillStyle = "#e4d2aa";
@@ -1009,12 +1433,12 @@
       g.fillText(activeTheme.shotLabels.leftLoop + " • " + activeTheme.shotLabels.rightSpiral, 476, 795);
 
       const lane = g.createLinearGradient(490, 0, 524, 0);
-      lane.addColorStop(0, "#111511");
-      lane.addColorStop(0.45, "#393a30");
-      lane.addColorStop(1, "#111511");
+      lane.addColorStop(0, activeThemeId === "space" ? "#08111d" : "#111511");
+      lane.addColorStop(0.45, activeThemeId === "space" ? "#26415b" : "#393a30");
+      lane.addColorStop(1, activeThemeId === "space" ? "#08111d" : "#111511");
       g.fillStyle = lane;
       g.fillRect(490, 178, 34, 652);
-      g.strokeStyle = "rgba(218, 207, 178, 0.35)";
+      g.strokeStyle = activeThemeId === "space" ? "rgba(95, 177, 230, 0.42)" : "rgba(218, 207, 178, 0.35)";
       g.lineWidth = 1;
       for (let y = 225; y < 775; y += 30) {
         g.beginPath();
@@ -1167,17 +1591,57 @@
       g.restore();
     };
     const draw = () => {
-      drawCover(g, photos[activeTheme.art.backdrop], 0, 0, c.width, c.height);
-      const shade = g.createLinearGradient(0, 0, 0, c.height);
-      shade.addColorStop(0, "rgba(12, 15, 16, 0.28)");
-      shade.addColorStop(0.48, "rgba(12, 15, 16, 0.54)");
-      shade.addColorStop(1, "rgba(10, 12, 10, 0.82)");
-      g.fillStyle = shade;
-      g.fillRect(0, 0, c.width, c.height);
+      if (activeThemeId === "space") {
+        drawCover(g, photos.spaceNebula, 0, 0, c.width, c.height);
+        const spaceShade = g.createLinearGradient(0, 0, 0, c.height);
+        spaceShade.addColorStop(0, "rgba(6, 13, 27, 0.48)");
+        spaceShade.addColorStop(0.55, "rgba(5, 11, 23, 0.34)");
+        spaceShade.addColorStop(1, "rgba(3, 8, 18, 0.82)");
+        g.fillStyle = spaceShade;
+        g.fillRect(0, 0, c.width, c.height);
+        drawSpaceStarfield(g, 0, 0, c.width, c.height, 190);
+        const planet = g.createRadialGradient(817, 322, 8, 817, 322, 142);
+        planet.addColorStop(0, "rgba(76, 129, 173, 0.54)");
+        planet.addColorStop(0.7, "rgba(22, 58, 91, 0.36)");
+        planet.addColorStop(1, "rgba(9, 21, 39, 0)");
+        g.fillStyle = planet;
+        g.beginPath();
+        g.arc(817, 322, 142, 0, Math.PI * 2);
+        g.fill();
+        drawEclipseFortress(g, 535, 250, 164, 72);
+        drawSpaceFighter(g, 334, 259, 2.2, -0.12);
+        drawSpaceFighter(g, 390, 315, 1.25, 0.14);
+        drawSpaceFighter(g, 708, 192, 1.75, Math.PI + 0.18, true);
+        drawSpaceFighter(g, 736, 300, 1.05, Math.PI - 0.12, true);
+        drawSpaceLaser(g, 306, 292, 718, 206, "#43ff9a", 3);
+        drawSpaceLaser(g, 742, 264, 351, 326, "#ff4b4e", 3);
+        drawSpaceInsert(g, 151, 292, 188, 142, "raider", activeTheme.lore.heroes.toUpperCase());
+        drawSpaceInsert(g, 873, 292, 188, 142, "helm", activeTheme.lore.villain.toUpperCase());
+        g.save();
+        g.textAlign = "center";
+        g.fillStyle = "rgba(236, 190, 104, 0.92)";
+        g.font = "700 11px Georgia, serif";
+        g.fillText(
+          `${activeTheme.lore.villain.toUpperCase()} OF ${activeTheme.lore.faction.toUpperCase()} • ${activeTheme.lore.fortress.toUpperCase()} • ${activeTheme.lore.energy.toUpperCase()}`,
+          512,
+          398,
+        );
+        g.restore();
+      } else {
+        drawCover(g, photos[activeTheme.art.backdrop], 0, 0, c.width, c.height);
+        const shade = g.createLinearGradient(0, 0, 0, c.height);
+        shade.addColorStop(0, "rgba(12, 15, 16, 0.28)");
+        shade.addColorStop(0.48, "rgba(12, 15, 16, 0.54)");
+        shade.addColorStop(1, "rgba(10, 12, 10, 0.82)");
+        g.fillStyle = shade;
+        g.fillRect(0, 0, c.width, c.height);
+      }
       g.strokeStyle = "rgba(221, 187, 123, 0.95)";
       g.lineWidth = 5;
       g.strokeRect(12, 12, c.width - 24, c.height - 24);
-      if (activeThemeId === "creatures") {
+      if (activeThemeId === "space") {
+        // Space poster emblems are drawn above with the fleet and warlord art.
+      } else if (activeThemeId === "creatures") {
         drawCreatureBadge(g, 151, 292, 72, "fox", "EMBER FOX");
         drawCreatureBadge(g, 873, 292, 72, "owl", "STORM OWL");
       } else {
@@ -1198,13 +1662,14 @@
       g.lineWidth = 4;
       const titleSize = Math.min(79, 820 / activeTheme.backglassTitle.length);
       g.font = `700 ${titleSize}px Georgia, serif`;
-      g.strokeText(activeTheme.backglassTitle, 512, 164);
-      g.fillText(activeTheme.backglassTitle, 512, 164);
+      const titleY = activeThemeId === "space" ? 112 : 164;
+      g.strokeText(activeTheme.backglassTitle, 512, titleY);
+      g.fillText(activeTheme.backglassTitle, 512, titleY);
       g.shadowBlur = 4;
       g.shadowOffsetY = 2;
       g.fillStyle = "#fff0d1";
-      g.font = "700 26px Georgia, serif";
-      g.fillText(activeTheme.backglassSubtitle, 512, 205);
+      g.font = activeThemeId === "space" ? "700 22px Georgia, serif" : "700 26px Georgia, serif";
+      g.fillText(activeTheme.backglassSubtitle, 512, activeThemeId === "space" ? 148 : 205);
       g.restore();
     };
     draw();
@@ -1538,7 +2003,21 @@
     bossPhotoContext.save();
     traceRoundedRect(bossPhotoContext, 8, 8, 752, 496, 22);
     bossPhotoContext.clip();
-    if (activeThemeId === "creatures") {
+    if (activeThemeId === "space") {
+      const spaceBg = bossPhotoContext.createLinearGradient(0, 0, 768, 512);
+      spaceBg.addColorStop(0, "#091426");
+      spaceBg.addColorStop(1, "#18344b");
+      bossPhotoContext.fillStyle = spaceBg;
+      bossPhotoContext.fillRect(8, 8, 752, 496);
+      drawSpaceStarfield(bossPhotoContext, 8, 8, 752, 496, 82);
+      drawEclipseFortress(bossPhotoContext, 384, 226, 170, 42);
+      bossPhotoContext.fillStyle = "#e6b55d";
+      bossPhotoContext.font = "700 31px Georgia, serif";
+      bossPhotoContext.textAlign = "center";
+      bossPhotoContext.shadowColor = "#c07625";
+      bossPhotoContext.shadowBlur = 13;
+      bossPhotoContext.fillText("ECLIPSE FORTRESS", 384, 466);
+    } else if (activeThemeId === "creatures") {
       bossPhotoContext.fillStyle = "#18251d";
       bossPhotoContext.fillRect(8, 8, 752, 496);
       drawCreatureBadge(bossPhotoContext, 384, 230, 205, "golem", activeTheme.bossName);
@@ -1984,9 +2463,7 @@
     const huntingMissionArt = ["whitetail", "elk", "grizzly", "cutthroat"];
     const imageKey = activeThemeId === "hunting"
       ? huntingMissionArt[mission.index]
-      : activeThemeId === "space"
-        ? (mission.index % 2 === 0 ? "spaceNebula" : "spacePlanet")
-        : activeTheme.art.left;
+      : activeTheme.art.left;
     let imageSrc = `assets/${photoSources[imageKey] || activeTheme.art.preview}`;
     if (activeThemeId === "creatures") {
       const badgeCanvas = document.createElement("canvas");
@@ -1998,6 +2475,8 @@
           : mission.id.toLowerCase().includes("champion") ? "champion" : "fox";
       drawCreatureBadge(badgeContext, 90, 90, 78, badgeKind, mission.title.toUpperCase().slice(0, 12));
       imageSrc = badgeCanvas.toDataURL("image/png");
+    } else if (activeThemeId === "space") {
+      imageSrc = createSpaceMissionEmblem(mission.index);
     }
     showAward(mission.title, null, imageSrc);
   }
@@ -2029,7 +2508,11 @@
     const mission = activeMission;
     const scoreBeforeAward = score;
     addScore(mission.bonus, `${mission.banner} +${mission.bonus.toLocaleString()}!`);
-    showAward(mission.banner, score - scoreBeforeAward);
+    showAward(
+      mission.banner,
+      score - scoreBeforeAward,
+      activeThemeId === "space" ? createSpaceMissionEmblem(mission.index) : null,
+    );
     sound.fanfare();
     completedMissions.add(mission.id);
     missionCursor = (mission.index + 1) % activeTheme.missions.length;
@@ -2039,8 +2522,9 @@
     refreshPlayfieldTexture();
     if (completedMissions.size === activeTheme.missions.length) {
       const scoreBeforeGrandSlam = score;
-      addScore(250000, "GRAND SLAM! +250,000");
-      showAward("GRAND SLAM", score - scoreBeforeGrandSlam);
+      const grandSlamText = activeThemeId === "space" ? "ECLIPSE FORTRESS DESTROYED!" : "GRAND SLAM! +250,000";
+      addScore(250000, activeThemeId === "space" ? `${grandSlamText} +250,000` : grandSlamText);
+      showAward(grandSlamText, score - scoreBeforeGrandSlam);
       sound.fanfare();
     }
     updateHUD();
@@ -2201,9 +2685,10 @@
       puzzles.grandActive = true;
       puzzles.grandTimer = 60 * 25;
       const scoreBeforeGrandSlam = score;
-      addScore(25000, `★ ${activeTheme.title} GRAND SLAM! 2X FRENZY! ★`);
-      showAward(`${activeTheme.title} GRAND SLAM`, score - scoreBeforeGrandSlam);
-      triggerMultiball("★ GRAND SLAM 3D MULTIBALL! ★");
+      const grandSlamText = activeThemeId === "space" ? "ECLIPSE FORTRESS DESTROYED!" : `★ ${activeTheme.title} GRAND SLAM! 2X FRENZY! ★`;
+      addScore(25000, activeThemeId === "space" ? `${grandSlamText} 2X FRENZY!` : grandSlamText);
+      showAward(grandSlamText, score - scoreBeforeGrandSlam);
+      triggerMultiball(activeThemeId === "space" ? grandSlamText : "★ GRAND SLAM 3D MULTIBALL! ★");
     }
     updateHUD();
   }
@@ -3506,6 +3991,7 @@
     flippers,
     test: {
       reset: resetGame,
+      syncScene: sync3DScene,
       hitTarget(side, index) {
         const targets = side === "left" ? deerTargets : rightTargets;
         const target = targets[index];

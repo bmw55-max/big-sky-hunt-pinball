@@ -48,6 +48,25 @@ class PinballSound {
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
+    if (this.theme === "space") {
+      const pew = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      pew.type = "sawtooth";
+      pew.frequency.setValueAtTime(1040 + pitchIndex * 85, now);
+      pew.frequency.exponentialRampToValueAtTime(150, now + 0.105);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(2800, now);
+      filter.frequency.exponentialRampToValueAtTime(620, now + 0.105);
+      gain.gain.setValueAtTime(0.19, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      pew.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      pew.start(now);
+      pew.stop(now + 0.115);
+      return;
+    }
     const flavors = {
       hunting: { freqs: [587.33, 698.46, 880.0], wave: "sine", thump: "square" },
       space: { freqs: [440, 622.25, 830.61], wave: "triangle", thump: "sawtooth" },
@@ -139,6 +158,48 @@ class PinballSound {
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
+    if (this.theme === "space") {
+      const length = Math.floor(ctx.sampleRate * 0.72);
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        const fade = Math.sin((i / length) * Math.PI) ** 0.7;
+        data[i] = (Math.random() * 2 - 1) * fade;
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const noiseFilter = ctx.createBiquadFilter();
+      noiseFilter.type = "bandpass";
+      noiseFilter.frequency.setValueAtTime(320, now);
+      noiseFilter.frequency.exponentialRampToValueAtTime(2400, now + 0.65);
+      noiseFilter.Q.value = 0.7;
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.12, now);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+      noise.connect(noiseFilter);
+      noiseFilter.connect(noiseGain);
+      noiseGain.connect(ctx.destination);
+      noise.start(now);
+      noise.stop(now + 0.73);
+
+      const sweep = ctx.createOscillator();
+      const sweepFilter = ctx.createBiquadFilter();
+      const sweepGain = ctx.createGain();
+      sweep.type = "sawtooth";
+      sweep.frequency.setValueAtTime(74, now);
+      sweep.frequency.exponentialRampToValueAtTime(720, now + 0.62);
+      sweepFilter.type = "lowpass";
+      sweepFilter.frequency.setValueAtTime(440, now);
+      sweepFilter.frequency.exponentialRampToValueAtTime(2600, now + 0.62);
+      sweepGain.gain.setValueAtTime(0.09, now);
+      sweepGain.gain.exponentialRampToValueAtTime(0.001, now + 0.69);
+      sweep.connect(sweepFilter);
+      sweepFilter.connect(sweepGain);
+      sweepGain.connect(ctx.destination);
+      sweep.start(now);
+      sweep.stop(now + 0.7);
+      return;
+    }
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sawtooth";
@@ -163,6 +224,25 @@ class PinballSound {
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
+    if (this.theme === "space") {
+      const boom = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      boom.type = "sine";
+      boom.frequency.setValueAtTime(108, now);
+      boom.frequency.exponentialRampToValueAtTime(29, now + 0.42);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(480, now);
+      filter.frequency.exponentialRampToValueAtTime(95, now + 0.42);
+      gain.gain.setValueAtTime(0.34, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+      boom.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      boom.start(now);
+      boom.stop(now + 0.47);
+      return;
+    }
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sawtooth";
@@ -285,6 +365,28 @@ class PinballSound {
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
+    if (this.theme === "space") {
+      const notes = [293.66, 369.99, 466.16, 622.25];
+      notes.forEach((frequency, index) => {
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        const start = now + index * 0.105;
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(frequency, start);
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(1450, start);
+        filter.Q.value = 0.8;
+        gain.gain.setValueAtTime(0.15, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.34);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.35);
+      });
+      return;
+    }
     const seq = [392.0, 523.25, 659.25, 783.99, 1046.5];
     seq.forEach((f, i) => {
       const osc = ctx.createOscillator();
@@ -325,6 +427,23 @@ class PinballSound {
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
+    if (this.theme === "space") {
+      for (let i = 0; i < 6; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = now + i * 0.026;
+        osc.type = "square";
+        osc.frequency.setValueAtTime(1780 - i * 115 + Math.random() * 70, start);
+        osc.frequency.exponentialRampToValueAtTime(670 + i * 22, start + 0.018);
+        gain.gain.setValueAtTime(0.07, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.022);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.024);
+      }
+      return;
+    }
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "triangle";

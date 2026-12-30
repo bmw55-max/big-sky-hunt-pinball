@@ -341,10 +341,10 @@
   addPolyWalls([[522, 178], [522, 830], [490, 830], [490, 198]], 0.5);
   addPolyWalls([[490, 198], [490, 678], [352, 796]], 0.52);
 
-  // Upper-left inward deflector + lower drain bounce deflectors
+  // Upper-left inward deflector + lower outlane seals funneling to the inlanes
   addPolyWalls([[18, 225], [34, 248], [18, 272]], 0.75);
-  addPolyWalls([[18, 520], [46, 558], [18, 588]], 0.85);
-  addPolyWalls([[490, 520], [462, 558], [490, 588]], 0.85);
+  addPolyWalls([[18, 520], [58, 586]], 0.6);
+  addPolyWalls([[490, 520], [450, 586]], 0.6);
 
   // Shooter one-way exit guide
   addPolyWalls([[490, 198], [472, 152]], 0.5);

@@ -48,6 +48,10 @@
   const gameoverBadgeEl = document.getElementById("gameover-badge");
   const challengeResultEl = document.getElementById("challenge-result");
   const challengeLinkBox = document.getElementById("challenge-link-box");
+  const dailyResultCardEl = document.getElementById("daily-result-card");
+  const dailyResultTitleEl = document.getElementById("daily-result-title");
+  const dailyResultCopyEl = document.getElementById("daily-result-copy");
+  const dailyLinkBox = document.getElementById("daily-link-box");
   const finalScoreEl = document.getElementById("final-score");
   const finalTrophiesEl = document.getElementById("final-trophies");
   const finalFishEl = document.getElementById("final-fish");
@@ -251,17 +255,61 @@
     return Number.isSafeInteger(scoreValue) && scoreValue >= 1 && scoreValue <= 1_000_000_000 ? scoreValue : null;
   };
   const safeChallengeName = (raw) => String(raw ?? "FRIEND").trim().slice(0, 16) || "FRIEND";
+  const getLocalDateSeed = (date = new Date()) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const dailyGoals = [
+    { id: "waters-score", themeId: "fishing", kind: "score", target: 500000, hud: "TROPHY WATERS · SCORE", title: "Score 500,000 on Trophy Waters" },
+    { id: "hunt-missions", themeId: "hunting", kind: "missions", target: 2, hud: "BIG SKY HUNT · MISSIONS", title: "Finish 2 missions on one ball in Big Sky Hunt" },
+    { id: "hunt-frenzy", themeId: "hunting", kind: "frenzy", target: 2, hud: "BIG SKY HUNT · FRENZIES", title: "Start FRENZY twice in Big Sky Hunt" },
+    { id: "raiders-score", themeId: "space", kind: "score", target: 450000, hud: "STAR RAIDERS · SCORE", title: "Score 450,000 in Star Raiders" },
+    { id: "academy-frenzy", themeId: "wizard", kind: "frenzy", target: 2, hud: "WIZARD ACADEMY · FRENZIES", title: "Start FRENZY twice in Wizard Academy" },
+    { id: "academy-lessons", themeId: "wizard", kind: "missions", target: 2, hud: "WIZARD ACADEMY · LESSONS", title: "Complete 2 Academy lessons on one ball" },
+  ];
+  const validDailySeed = (value) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ""))) return null;
+    const [year, month, day] = String(value).split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+      ? String(value)
+      : null;
+  };
+  const getDailyChallenge = (seed = getLocalDateSeed()) => {
+    const safeSeed = validDailySeed(seed) || getLocalDateSeed();
+    let hash = 2166136261;
+    for (const character of safeSeed) {
+      hash ^= character.charCodeAt(0);
+      hash = Math.imul(hash, 16777619);
+    }
+    return { ...dailyGoals[(hash >>> 0) % dailyGoals.length], seed: safeSeed };
+  };
+  function readDailyBest(seed) {
+    try {
+      const record = JSON.parse(localStorage.getItem(`bsh-daily-best-${seed}`) || "null");
+      return {
+        score: Math.max(0, Number(record?.score) || 0),
+        progress: Math.max(0, Number(record?.progress) || 0),
+        completed: Boolean(record?.completed),
+      };
+    } catch {
+      return { score: 0, progress: 0, completed: false };
+    }
+  }
   const incomingChallenge = parseChallengeScore(urlParams.get("challenge"));
   const challengerName = safeChallengeName(urlParams.get("from"));
+  const dailySeedParam = urlParams.get("daily");
+  const dailyChallenge = dailySeedParam ? getDailyChallenge(validDailySeed(dailySeedParam) || undefined) : null;
+  const dailyMode = dailyChallenge !== null;
   const queryThemeId = urlParams.get("theme");
   const storedThemeId = localStorage.getItem("bsh-theme");
-  const activeThemeId = validThemeId(queryThemeId)
-    ? queryThemeId
+  const activeThemeId = dailyMode
+    ? dailyChallenge.themeId
+    : validThemeId(queryThemeId)
+      ? queryThemeId
     : (validThemeId(storedThemeId) ? storedThemeId : "hunting");
   const activeTheme = THEMES[activeThemeId];
   const isFishingTable = activeThemeId === "hunting" || activeThemeId === "fishing";
   sound.setTheme(activeThemeId);
-  const showThemePickerOnLoad = incomingChallenge === null && urlParams.get("play") !== "1";
+  const showThemePickerOnLoad = incomingChallenge === null && !dailyMode && urlParams.get("play") !== "1";
   if (urlParams.get("play") === "1") {
     const cleanUrl = new URL(window.location.href);
     cleanUrl.searchParams.delete("play");
@@ -270,6 +318,8 @@
 
   // Game State
   let score = 0;
+  let dailyBestRecord = dailyMode ? readDailyBest(dailyChallenge.seed) : null;
+  let dailyResultShown = false;
   let highScore = Number(localStorage.getItem(`bigsky_pinball_hi_v3_${activeThemeId}`) || 0);
   let highScoreFlashUntil = 0;
   let ballNum = 1;
@@ -3675,25 +3725,67 @@
     return safeChallengeName(name);
   }
 
-  function buildChallengeUrl(name = getPlayerName()) {
+  function getDailyProgress() {
+    if (!dailyChallenge) return 0;
+    if (dailyChallenge.kind === "score") return score;
+    if (dailyChallenge.kind === "missions") return completedMissions.size;
+    return frenzyStartsTotal;
+  }
+
+  function updateDailyChallengeRecord() {
+    if (!dailyMode) return 0;
+    const progress = Math.min(dailyChallenge.target, getDailyProgress());
+    const previous = dailyBestRecord || readDailyBest(dailyChallenge.seed);
+    const record = {
+      score: Math.max(previous.score, score),
+      progress: Math.max(previous.progress, progress),
+      completed: previous.completed || progress >= dailyChallenge.target,
+    };
+    if (
+      record.score !== previous.score
+      || record.progress !== previous.progress
+      || record.completed !== previous.completed
+    ) {
+      localStorage.setItem(`bsh-daily-best-${dailyChallenge.seed}`, JSON.stringify(record));
+    }
+    dailyBestRecord = record;
+    if (progress >= dailyChallenge.target && !dailyResultShown) {
+      dailyResultShown = true;
+      if (dailyResultTitleEl) dailyResultTitleEl.textContent = dailyChallenge.title;
+      if (dailyResultCopyEl) {
+        dailyResultCopyEl.textContent = `Seed ${dailyChallenge.seed} · BEST ${record.progress}/${dailyChallenge.target} · SCORE ${score.toLocaleString()} · You vs friends via link.`;
+      }
+      dailyResultCardEl?.classList.remove("hidden");
+    }
+    return progress;
+  }
+
+  function buildChallengeUrl(name = getPlayerName(), includeDaily = dailyMode) {
     const url = new URL(window.location.pathname, window.location.origin);
     url.searchParams.set("theme", activeThemeId);
     url.searchParams.set("challenge", String(Math.max(1, Math.min(1_000_000_000, Math.trunc(score)))));
     url.searchParams.set("from", safeChallengeName(name));
+    if (includeDaily && dailyChallenge) url.searchParams.set("daily", dailyChallenge.seed);
     return url.toString();
   }
 
-  async function shareChallenge() {
+  async function shareChallenge(includeDaily = dailyMode) {
     const name = getPlayerName();
-    const url = buildChallengeUrl(name);
+    const dailyShare = Boolean(includeDaily && dailyChallenge);
+    const url = buildChallengeUrl(name, dailyShare);
     if (navigator.share) {
       try {
-        await navigator.share({ title: activeTheme.title, text: `${name} challenges you!`, url });
+        const title = dailyShare ? "BIG SKY PINBALL DAILY" : activeTheme.title;
+        const text = dailyShare
+          ? `${name} challenges you to today's daily — you vs friends via link!`
+          : `${name} challenges you!`;
+        await navigator.share({ title, text, url });
         return;
       } catch (error) {
         if (error && error.name === "AbortError") return;
       }
     }
+    const linkBox = dailyShare ? dailyLinkBox : challengeLinkBox;
     if (navigator.clipboard?.writeText) {
       try {
         await navigator.clipboard.writeText(url);
@@ -3701,11 +3793,11 @@
         // The selectable link remains available if clipboard permission is denied.
       }
     }
-    if (challengeLinkBox) {
-      challengeLinkBox.value = url;
-      challengeLinkBox.classList.remove("hidden");
-      challengeLinkBox.focus();
-      challengeLinkBox.select();
+    if (linkBox) {
+      linkBox.value = url;
+      linkBox.classList.remove("hidden");
+      linkBox.focus();
+      linkBox.select();
     }
   }
 
@@ -4228,6 +4320,7 @@
   }
 
   function updateHUD() {
+    if (dailyMode) updateDailyChallengeRecord();
     updateBackglassScorePanel();
     document.title = `${activeTheme.title} — ${activeTheme.subtitle}`;
     if (scoreEl) scoreEl.textContent = String(score).padStart(6, "0");
@@ -4241,10 +4334,18 @@
     }
     updateGoalStrip();
     if (challengeHudEl) {
-      challengeHudEl.classList.toggle("hidden", incomingChallenge === null);
-      challengeHudEl.textContent = incomingChallenge === null ? "" : `TO BEAT: ${incomingChallenge.toLocaleString()}`;
+      const challengeVisible = incomingChallenge !== null || dailyMode;
+      challengeHudEl.classList.toggle("hidden", !challengeVisible);
+      if (dailyMode) {
+        const progress = Math.min(dailyChallenge.target, getDailyProgress());
+        const best = Math.min(dailyChallenge.target, dailyBestRecord?.progress || 0);
+        const opponent = incomingChallenge === null ? "" : ` · TO BEAT ${incomingChallenge.toLocaleString()}`;
+        challengeHudEl.textContent = `DAILY · ${dailyChallenge.hud} · ${progress}/${dailyChallenge.target} · BEST ${best}/${dailyChallenge.target}${opponent}`;
+      } else {
+        challengeHudEl.textContent = incomingChallenge === null ? "" : `TO BEAT: ${incomingChallenge.toLocaleString()}`;
+      }
     }
-    if (awardStackEl) awardStackEl.classList.toggle("challenge-layout", incomingChallenge !== null);
+    if (awardStackEl) awardStackEl.classList.toggle("challenge-layout", incomingChallenge !== null || dailyMode);
     const puzzleHeading = document.getElementById("puzzle-heading");
     const drawerTitle = document.getElementById("drawer-title");
     if (gameoverBadgeEl) gameoverBadgeEl.textContent = `★ ${activeTheme.title} ★`;
@@ -5358,6 +5459,9 @@
     ballSaveArmed = true;
     autoLaunchTimer = 0;
     score = 0;
+    dailyResultShown = false;
+    dailyResultCardEl?.classList.add("hidden");
+    dailyLinkBox?.classList.add("hidden");
     ballNum = 1;
     multiplier = 1;
     loopsRidden = 0;
@@ -5588,7 +5692,21 @@
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.delete("challenge");
     nextUrl.searchParams.delete("from");
+    nextUrl.searchParams.delete("daily");
     nextUrl.searchParams.delete("theme");
+    nextUrl.searchParams.set("play", "1");
+    window.location.assign(nextUrl.toString());
+  }
+
+  function startDailyChallenge(seed = getLocalDateSeed()) {
+    if (passwordGateActive) return;
+    const challenge = getDailyChallenge(seed);
+    localStorage.setItem("bsh-theme", challenge.themeId);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete("challenge");
+    nextUrl.searchParams.delete("from");
+    nextUrl.searchParams.set("daily", challenge.seed);
+    nextUrl.searchParams.set("theme", challenge.themeId);
     nextUrl.searchParams.set("play", "1");
     window.location.assign(nextUrl.toString());
   }
@@ -5633,13 +5751,19 @@
   if (themeButton && themePickerEl) {
     themeButton.addEventListener("click", () => themePickerEl.classList.remove("hidden"));
   }
+  document.getElementById("daily-open")?.addEventListener("click", () => startDailyChallenge());
+  document.getElementById("daily-choice")?.addEventListener("click", () => startDailyChallenge());
+  document.getElementById("daily-share-btn")?.addEventListener("click", () => shareChallenge(true));
+  document.getElementById("daily-dismiss-btn")?.addEventListener("click", () => {
+    dailyResultCardEl?.classList.add("hidden");
+  });
   document.querySelectorAll("[data-theme-select]").forEach((button) => {
     button.addEventListener("click", () => selectTheme(button.dataset.themeSelect));
   });
   if (showThemePickerOnLoad && themePickerEl) themePickerEl.classList.remove("hidden");
 
   const challengeButton = document.getElementById("challenge-btn");
-  if (challengeButton) challengeButton.addEventListener("click", shareChallenge);
+  if (challengeButton) challengeButton.addEventListener("click", () => shareChallenge(dailyMode));
 
   // =========================================================================
   // MAIN 60FPS ANIMATION LOOP
@@ -5698,6 +5822,15 @@
     get frenzyRemaining() { return frenzyRemaining; },
     get frenzyStartsTotal() { return frenzyStartsTotal; },
     get centerHitsOnActiveBall() { return balls[0] ? (centerHitCounts.get(balls[0].id) || 0) : 0; },
+    get dailyChallenge() {
+      return dailyChallenge
+        ? {
+          ...dailyChallenge,
+          progress: Math.min(dailyChallenge.target, getDailyProgress()),
+          best: dailyBestRecord,
+        }
+        : null;
+    },
     get missionsCompleted() { return [...completedMissions]; },
     challenge: { score: incomingChallenge, name: challengerName },
     parseChallenge(raw, from = "FRIEND") {
@@ -5714,6 +5847,18 @@
       startFinalWizardMode,
       recordFinalModeShot,
       hitCenterTarget() { return recordCenterTargetHit(balls[0]); },
+      completeDailyGoal() {
+        if (!dailyChallenge) return false;
+        if (dailyChallenge.kind === "score") {
+          score = Math.max(score, dailyChallenge.target);
+        } else if (dailyChallenge.kind === "missions") {
+          activeTheme.missions.slice(0, dailyChallenge.target).forEach((mission) => completedMissions.add(mission.id));
+        } else {
+          frenzyStartsTotal = Math.max(frenzyStartsTotal, dailyChallenge.target);
+        }
+        updateHUD();
+        return true;
+      },
       triggerCameraShake() {
         triggerCameraShake(0.12, 18);
         return { remaining: shakeTimer, strength: shakeStrength };

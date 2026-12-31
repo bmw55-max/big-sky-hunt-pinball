@@ -27,6 +27,7 @@
         <div class="hud-actions">
           <button id="m-cam" class="hud-btn" type="button">3D CAM</button>
           <button id="btn-puzzles" class="hud-btn" type="button">HOW TO</button>
+          <button id="daily-open" class="hud-btn daily-hud-btn" type="button">DAILY</button>
           <button id="btn-theme" class="hud-btn" type="button">THEME</button>
           <button id="m-nudge" class="hud-btn" type="button">NUDGE</button>
           <button id="m-mute" class="hud-btn" type="button">SFX</button>
@@ -200,8 +201,23 @@
           <img src="assets/wizard_castle.jpg" alt="" /><strong>WIZARD ACADEMY</strong><small>Spellbound pinball</small>
         </button>
       </div>
+      <button id="daily-choice" class="daily-choice" type="button">
+        <strong>DAILY CHALLENGE</strong>
+        <small>One seed, three balls · you vs friends via link</small>
+      </button>
     </div>
   </div>
+
+  <section id="daily-result-card" class="daily-result-card hidden" aria-live="polite">
+    <div class="daily-result-kicker">DAILY CHALLENGE COMPLETE</div>
+    <strong id="daily-result-title"></strong>
+    <p id="daily-result-copy"></p>
+    <div class="daily-result-actions">
+      <button id="daily-share-btn" class="arcade-btn" type="button">CHALLENGE FRIENDS</button>
+      <button id="daily-dismiss-btn" class="mini-btn" type="button">KEEP PLAYING</button>
+    </div>
+    <input id="daily-link-box" class="challenge-link-box hidden" type="text" readonly aria-label="Daily challenge link" />
+  </section>
 
   <div id="howto-overlay" class="howto-overlay hidden">
     <section class="howto-card" aria-labelledby="howto-title">

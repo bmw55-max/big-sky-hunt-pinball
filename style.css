@@ -134,6 +134,12 @@ html, body {
   background: rgba(34, 58, 94, 0.92);
 }
 
+.daily-hud-btn {
+  color: #ffe8a8;
+  border-color: rgba(245, 185, 66, 0.82);
+  box-shadow: inset 0 0 8px rgba(245, 185, 66, 0.16);
+}
+
 /* Floating callout toast */
 .floating-callout {
   position: fixed;
@@ -790,6 +796,100 @@ html, body {
   font-size: 10px;
 }
 
+.daily-choice {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+  border: 2px solid #f3bd55;
+  border-radius: 10px;
+  background: linear-gradient(120deg, rgba(103, 70, 27, 0.96), rgba(20, 30, 31, 0.98));
+  color: #fff0c7;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.daily-choice strong,
+.daily-choice small {
+  display: block;
+}
+
+.daily-choice strong {
+  font: 800 14px Georgia, serif;
+  letter-spacing: 0.08em;
+}
+
+.daily-choice small {
+  margin-top: 3px;
+  color: #e2cfaa;
+  font: 11px "Trebuchet MS", sans-serif;
+}
+
+.daily-result-card {
+  position: fixed;
+  z-index: 70;
+  top: calc(max(6px, env(safe-area-inset-top)) + 68px);
+  left: 50%;
+  width: min(calc(100vw - 24px), 420px);
+  padding: 12px;
+  transform: translateX(-50%);
+  border: 1px solid #f3bd55;
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(22, 34, 38, 0.97), rgba(8, 13, 18, 0.98));
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), 0 0 18px rgba(243, 189, 85, 0.18);
+  color: #fff0c7;
+  pointer-events: auto;
+}
+
+.daily-result-card.hidden {
+  display: none;
+}
+
+.daily-result-kicker {
+  color: #f5c15f;
+  font: 800 9px "Courier New", monospace;
+  letter-spacing: 0.09em;
+}
+
+.daily-result-card > strong {
+  display: block;
+  margin-top: 4px;
+  font: 700 14px Georgia, serif;
+}
+
+.daily-result-card > p {
+  margin: 5px 0 9px;
+  color: #d9e5df;
+  font: 11px/1.35 "Trebuchet MS", sans-serif;
+}
+
+.daily-result-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.daily-result-actions button {
+  min-height: 34px;
+  margin: 0;
+  padding: 7px 10px;
+  font-size: 10px;
+}
+
+.daily-result-actions .arcade-btn {
+  flex: 1;
+  background: linear-gradient(180deg, #9a6a2a, #63421b);
+  border-color: #f3bd55;
+}
+
+.daily-result-actions .mini-btn {
+  flex: 0 0 auto;
+}
+
+.daily-result-card .challenge-link-box {
+  margin: 8px 0 0;
+}
+
 .challenge-result {
   margin: 0 0 12px;
   color: #8ee5dc;
@@ -823,7 +923,21 @@ html, body {
 
 @media (max-width: 420px) {
   .floating-hud {
-    gap: 2px;
+    left: 4px;
+    right: 4px;
+    gap: 1px;
+  }
+
+  .hud-actions {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 1px;
+    justify-content: flex-end;
+  }
+
+  .hud-btn {
+    padding: 2px 3px;
+    font-size: 7px;
   }
 
   .hud-pill {

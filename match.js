@@ -1,0 +1,285 @@
+(() => {
+  "use strict";
+
+  const GAMES = Object.freeze({
+    pinball: Object.freeze({ title: "Big Sky Pinball", path: "./" }),
+  });
+  const SALT = "big-sky-static-match-v1";
+  const MAX_PAYLOAD_LENGTH = 8192;
+  const MAX_GAMES = 40;
+  const deviceStorageKey = "bsh-device-id";
+
+  function randomId(length = 8) {
+    const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+    const bytes = new Uint8Array(length);
+    if (window.crypto?.getRandomValues) {
+      window.crypto.getRandomValues(bytes);
+    } else {
+      for (let index = 0; index < length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+    }
+    return [...bytes].map((byte) => alphabet[byte % alphabet.length]).join("");
+  }
+
+  function safeName(raw) {
+    return String(raw ?? "FRIEND")
+      .normalize("NFKC")
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .trim()
+      .slice(0, 16) || "FRIEND";
+  }
+
+  function deviceId() {
+    let id = localStorage.getItem(deviceStorageKey);
+    if (!/^[a-z0-9]{8,32}$/.test(id || "")) {
+      id = randomId(16);
+      localStorage.setItem(deviceStorageKey, id);
+    }
+    return id;
+  }
+
+  function bytesToBase64Url(bytes) {
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+
+  function base64UrlToBytes(value) {
+    const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+    const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
+    return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  }
+
+  function encodeJson(value) {
+    return bytesToBase64Url(new TextEncoder().encode(JSON.stringify(value)));
+  }
+
+  function checksum(payload) {
+    let hash = 0x811c9dc5;
+    for (const byte of new TextEncoder().encode(`${payload}${SALT}`)) {
+      hash ^= byte;
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return (hash >>> 0).toString(16).padStart(8, "0");
+  }
+
+  function cleanState(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    if (raw.v !== 1 || !Object.hasOwn(GAMES, raw.g)) return null;
+    if (typeof raw.id !== "string" || !/^[a-z0-9]{8}$/.test(raw.id)) return null;
+    if (typeof raw.t !== "string" || raw.t.length > 32) return null;
+    if (!Array.isArray(raw.p) || raw.p.length < 1 || raw.p.length > 2) return null;
+    const players = [];
+    const seen = new Set();
+    for (const player of raw.p) {
+      if (!player || typeof player.id !== "string" || !/^[a-z0-9]{8,32}$/.test(player.id) || seen.has(player.id)) return null;
+      seen.add(player.id);
+      players.push({ id: player.id, n: safeName(player.n) });
+    }
+    if (!Array.isArray(raw.games) || raw.games.length > MAX_GAMES) return null;
+    const games = [];
+    for (let index = 0; index < raw.games.length; index += 1) {
+      const game = raw.games[index];
+      if (!game || game.by !== index % 2 || game.by >= players.length || !Number.isInteger(game.s) || game.s < 0 || game.s > 1_000_000_000) return null;
+      games.push({ by: game.by, s: game.s });
+    }
+    return { v: 1, g: raw.g, id: raw.id, t: raw.t, p: players, games };
+  }
+
+  function create(themeId, name) {
+    return {
+      v: 1,
+      g: "pinball",
+      id: randomId(8),
+      t: String(themeId),
+      p: [{ id: deviceId(), n: safeName(name) }],
+      games: [],
+    };
+  }
+
+  function encode(state) {
+    const clean = cleanState(state);
+    if (!clean) throw new TypeError("Invalid match state");
+    const payload = encodeJson(clean);
+    return { m: payload, c: checksum(payload) };
+  }
+
+  function decode(payload, check) {
+    if (typeof payload !== "string" || payload.length < 1 || payload.length > MAX_PAYLOAD_LENGTH) return null;
+    if (!/^[A-Za-z0-9_-]+$/.test(payload) || typeof check !== "string" || !/^[a-f0-9]{8}$/.test(check)) return null;
+    if (checksum(payload) !== check) return null;
+    try {
+      return cleanState(JSON.parse(new TextDecoder().decode(base64UrlToBytes(payload))));
+    } catch {
+      return null;
+    }
+  }
+
+  function fromSearch(search = window.location.search) {
+    const params = new URLSearchParams(search);
+    if (!params.has("m")) return null;
+    return decode(params.get("m"), params.get("c"));
+  }
+
+  function join(state, name) {
+    const clean = cleanState(state);
+    if (!clean || clean.p.some((player) => player.id === deviceId()) || clean.p.length !== 1) return null;
+    clean.p.push({ id: deviceId(), n: safeName(name) });
+    return clean;
+  }
+
+  function playerIndex(state, id = deviceId()) {
+    return state.p.findIndex((player) => player.id === id);
+  }
+
+  function nextPlayer(state) {
+    return state.games.length % 2;
+  }
+
+  function status(state) {
+    const index = playerIndex(state);
+    if (index < 0) return state.p.length < 2 ? "join" : "readonly";
+    return nextPlayer(state) === index ? "play" : "waiting";
+  }
+
+  function compareScores(first, second) {
+    if (first.s === second.s) return 0;
+    return first.s > second.s ? first.by : second.by;
+  }
+
+  function series(state, index = playerIndex(state)) {
+    const tally = { wins: 0, losses: 0, ties: 0, completed: 0 };
+    if (index < 0) return tally;
+    for (let offset = 0; offset + 1 < state.games.length; offset += 2) {
+      const winner = compareScores(state.games[offset], state.games[offset + 1]);
+      tally.completed += 1;
+      if (winner < 0) tally.ties += 1;
+      else if (winner === index) tally.wins += 1;
+      else tally.losses += 1;
+    }
+    return tally;
+  }
+
+  function latestRound(state, index = playerIndex(state)) {
+    if (index < 0 || state.games.length < 2) return null;
+    const completedGames = state.games.length - (state.games.length % 2);
+    const first = state.games[completedGames - 2];
+    const second = state.games[completedGames - 1];
+    const winner = compareScores(first, second);
+    return {
+      first,
+      second,
+      winner,
+      result: winner < 0 ? "TIE" : winner === index ? "ROUND WON" : "ROUND LOST",
+    };
+  }
+
+  function record(state, score) {
+    const clean = cleanState(state);
+    const index = clean ? playerIndex(clean) : -1;
+    if (index < 0 || nextPlayer(clean) !== index || !Number.isInteger(score) || score < 0 || score > 1_000_000_000) return null;
+    clean.games.push({ by: index, s: score });
+    while (clean.games.length > MAX_GAMES) clean.games.splice(0, 2);
+    return clean;
+  }
+
+  function matchUrl(state, base = window.location.href) {
+    const url = new URL(GAMES[state.g].path, base);
+    const encoded = encode(state);
+    url.searchParams.set("m", encoded.m);
+    url.searchParams.set("c", encoded.c);
+    url.searchParams.set("theme", state.t);
+    url.searchParams.set("play", "1");
+    url.searchParams.delete("challenge");
+    url.searchParams.delete("from");
+    url.searchParams.delete("daily");
+    return url.toString();
+  }
+
+  function readInbox() {
+    try {
+      const raw = JSON.parse(localStorage.getItem("bsh-matches") || "{}");
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+      const entries = [];
+      for (const [id, entry] of Object.entries(raw)) {
+        const state = cleanState(entry?.state);
+        if (!state || state.id !== id) continue;
+        entries.push([id, {
+          state,
+          url: typeof entry.url === "string" ? entry.url : "",
+          updatedAt: Number(entry.updatedAt) || 0,
+        }]);
+      }
+      return Object.fromEntries(entries.sort((first, second) => second[1].updatedAt - first[1].updatedAt).slice(0, 30));
+    } catch {
+      return {};
+    }
+  }
+
+  function saveInbox(state, url = matchUrl(state)) {
+    const clean = cleanState(state);
+    if (!clean) return null;
+    const inbox = readInbox();
+    inbox[clean.id] = { state: clean, url, updatedAt: Date.now() };
+    const limited = Object.fromEntries(
+      Object.entries(inbox)
+        .sort((first, second) => second[1].updatedAt - first[1].updatedAt)
+        .slice(0, 30),
+    );
+    localStorage.setItem("bsh-matches", JSON.stringify(limited));
+    return limited[clean.id];
+  }
+
+  async function share(state, text, linkBox = null) {
+    const url = matchUrl(state);
+    let shared = false;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: GAMES[state.g].title, text, url });
+        shared = true;
+      } catch (error) {
+        if (error?.name !== "AbortError") shared = false;
+      }
+    }
+    if (!shared && linkBox) {
+      linkBox.value = url;
+      linkBox.classList.remove("hidden");
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch (_) {
+          // The selectable URL remains available if clipboard access is denied.
+        }
+      }
+      linkBox.focus();
+      linkBox.select();
+    }
+    return { url, shared };
+  }
+
+  function smsUrl(state, text) {
+    return `sms:?&body=${encodeURIComponent(`${text} ${matchUrl(state)}`)}`;
+  }
+
+  window.BigSkyMatch = Object.freeze({
+    GAMES,
+    MAX_GAMES,
+    deviceId,
+    safeName,
+    create,
+    encode,
+    decode,
+    fromSearch,
+    join,
+    playerIndex,
+    nextPlayer,
+    status,
+    series,
+    latestRound,
+    record,
+    matchUrl,
+    readInbox,
+    saveInbox,
+    share,
+    smsUrl,
+  });
+})();

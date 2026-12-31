@@ -35,6 +35,19 @@
   const howToMissionListEl = document.getElementById("howto-mission-list");
   const howToExtrasEl = document.getElementById("howto-extras");
   const themePickerEl = document.getElementById("theme-picker");
+  const playFriendButtonEl = document.getElementById("play-friend-choice");
+  const matchSetupHintEl = document.getElementById("match-setup-hint");
+  const matchSetupCancelEl = document.getElementById("match-setup-cancel");
+  const myGamesButtonEl = document.getElementById("my-games-choice");
+  const myGamesListEl = document.getElementById("my-games-list");
+  const matchLobbyEl = document.getElementById("match-lobby");
+  const matchLobbyTitleEl = document.getElementById("match-lobby-title");
+  const matchLobbySummaryEl = document.getElementById("match-lobby-summary");
+  const matchLobbyRoundsEl = document.getElementById("match-lobby-rounds");
+  const matchLobbyOwnGameEl = document.getElementById("match-lobby-own-game");
+  const matchLobbyLinkBoxEl = document.getElementById("match-link-box");
+  const matchLobbySmsButtonEl = document.getElementById("match-lobby-sms-button");
+  const matchResendButtonEl = document.getElementById("match-resend-button");
   const passwordGateEl = document.getElementById("password-gate");
   const passwordGateFormEl = document.getElementById("password-gate-form");
   const passwordGateInputEl = document.getElementById("password-gate-input");
@@ -48,6 +61,7 @@
   const gameoverBadgeEl = document.getElementById("gameover-badge");
   const challengeResultEl = document.getElementById("challenge-result");
   const challengeLinkBox = document.getElementById("challenge-link-box");
+  const matchSmsButtonEl = document.getElementById("match-sms-button");
   const dailyResultCardEl = document.getElementById("daily-result-card");
   const dailyResultTitleEl = document.getElementById("daily-result-title");
   const dailyResultCopyEl = document.getElementById("daily-result-copy");
@@ -297,20 +311,30 @@
   }
   const incomingChallenge = parseChallengeScore(urlParams.get("challenge"));
   const challengerName = safeChallengeName(urlParams.get("from"));
+  const decodedMatchState = window.BigSkyMatch?.fromSearch() || null;
+  const incomingMatchState = decodedMatchState?.g === "pinball" && validThemeId(decodedMatchState.t)
+    ? decodedMatchState
+    : null;
+  let activeMatchState = incomingMatchState;
+  let matchPlaying = false;
+  let matchGameRecorded = false;
+  let matchSetupMode = false;
   const dailySeedParam = urlParams.get("daily");
   const dailyChallenge = dailySeedParam ? getDailyChallenge(validDailySeed(dailySeedParam) || undefined) : null;
   const dailyMode = dailyChallenge !== null;
   const queryThemeId = urlParams.get("theme");
   const storedThemeId = localStorage.getItem("bsh-theme");
-  const activeThemeId = dailyMode
-    ? dailyChallenge.themeId
-    : validThemeId(queryThemeId)
-      ? queryThemeId
-    : (validThemeId(storedThemeId) ? storedThemeId : "hunting");
+  const activeThemeId = incomingMatchState
+    ? incomingMatchState.t
+    : dailyMode
+      ? dailyChallenge.themeId
+      : validThemeId(queryThemeId)
+        ? queryThemeId
+        : (validThemeId(storedThemeId) ? storedThemeId : "hunting");
   const activeTheme = THEMES[activeThemeId];
   const isFishingTable = activeThemeId === "hunting" || activeThemeId === "fishing";
   sound.setTheme(activeThemeId);
-  const showThemePickerOnLoad = incomingChallenge === null && !dailyMode && urlParams.get("play") !== "1";
+  const showThemePickerOnLoad = incomingMatchState === null && incomingChallenge === null && !dailyMode && urlParams.get("play") !== "1";
   if (urlParams.get("play") === "1") {
     const cleanUrl = new URL(window.location.href);
     cleanUrl.searchParams.delete("play");
@@ -3966,22 +3990,211 @@
     }
   }
 
-  function showGameOver() {
+  function matchOpponent(state, index = window.BigSkyMatch.playerIndex(state)) {
+    if (index < 0) return null;
+    return state.p[1 - index] || null;
+  }
+
+  function getMatchSummary(state, index, currentScore = null) {
+    if (index < 0) return "This is a read-only match scoreboard.";
+    const player = state.p[index];
+    const opponent = matchOpponent(state, index);
+    const tally = window.BigSkyMatch.series(state, index);
+    const latestOpponentGame = [...state.games].reverse().find((game) => game.by !== index);
+    const lines = [];
+    if (currentScore !== null) lines.push(`YOU ${currentScore.toLocaleString()}`);
+    if (latestOpponentGame) {
+      lines.push(`${opponent?.n || "OPPONENT"} ${latestOpponentGame.s.toLocaleString()}`);
+    } else if (!opponent) {
+      lines.push("WAITING FOR A FRIEND");
+    }
+    const round = window.BigSkyMatch.latestRound(state, index);
+    if (round) lines.push(round.result);
+    lines.push(`${player.n.toUpperCase()} ${tally.wins} – ${tally.losses} ${(opponent?.n || "FRIEND").toUpperCase()} · ${tally.ties} TIE${tally.ties === 1 ? "" : "S"}`);
+    return lines.join("\n");
+  }
+
+  function renderMatchRounds(state) {
+    if (!matchLobbyRoundsEl) return;
+    matchLobbyRoundsEl.replaceChildren();
+    for (let index = 0; index < state.games.length; index += 2) {
+      const row = document.createElement("div");
+      const first = state.games[index];
+      const second = state.games[index + 1];
+      const firstName = state.p[first.by]?.n || "PLAYER";
+      const secondName = second ? state.p[second.by]?.n || "PLAYER" : "WAITING";
+      row.textContent = `ROUND ${Math.floor(index / 2) + 1} · ${firstName} ${first.s.toLocaleString()}${second ? ` — ${secondName} ${second.s.toLocaleString()}` : ` — ${secondName}`}`;
+      matchLobbyRoundsEl.appendChild(row);
+    }
+    if (state.games.length === 0) {
+      const empty = document.createElement("div");
+      empty.textContent = "No turns played yet.";
+      matchLobbyRoundsEl.appendChild(empty);
+    }
+  }
+
+  function showMatchLobby(state, mode) {
+    if (!matchLobbyEl) return;
+    const index = window.BigSkyMatch.playerIndex(state);
+    const nextName = state.p[window.BigSkyMatch.nextPlayer(state)]?.n;
+    if (matchLobbyTitleEl) {
+      matchLobbyTitleEl.textContent = mode === "readonly"
+        ? "MATCH SCOREBOARD"
+        : state.p.length < 2 && state.games.length > 0
+          ? "WAITING FOR A FRIEND"
+          : `WAITING ON ${(nextName || "YOUR FRIEND").toUpperCase()}`;
+    }
+    if (matchLobbySummaryEl) matchLobbySummaryEl.textContent = getMatchSummary(state, index);
+    renderMatchRounds(state);
+    matchResendButtonEl?.classList.toggle("hidden", index < 0);
+    matchLobbySmsButtonEl?.classList.toggle("hidden", index < 0);
+    matchLobbyOwnGameEl?.classList.toggle("hidden", mode !== "readonly");
+    matchLobbyLinkBoxEl?.classList.add("hidden");
+    matchLobbyEl.classList.remove("hidden");
+  }
+
+  function renderMatchInbox() {
+    if (!myGamesListEl) return;
+    myGamesListEl.replaceChildren();
+    const entries = Object.values(window.BigSkyMatch.readInbox());
+    if (entries.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "match-inbox-empty";
+      empty.textContent = "No matches yet. Start one and send a turn link.";
+      myGamesListEl.appendChild(empty);
+      return;
+    }
+    for (const entry of entries) {
+      const state = entry.state;
+      const index = window.BigSkyMatch.playerIndex(state);
+      const opponent = matchOpponent(state, index);
+      const tally = window.BigSkyMatch.series(state, index);
+      const status = window.BigSkyMatch.status(state);
+      const row = document.createElement("button");
+      row.className = "match-inbox-item";
+      row.type = "button";
+      const title = document.createElement("strong");
+      title.textContent = opponent?.n || "OPEN MATCH";
+      const scoreline = document.createElement("small");
+      scoreline.textContent = index < 0
+        ? `${state.games.length} turns · read only`
+        : `${tally.wins} – ${tally.losses} · ${tally.ties} ties`;
+      const badge = document.createElement("span");
+      badge.className = `match-inbox-badge ${status === "play" ? "your-turn" : ""}`;
+      badge.textContent = status === "play" ? "YOUR TURN" : status === "waiting" ? "WAITING" : "OPEN";
+      row.append(title, scoreline, badge);
+      row.addEventListener("click", () => window.location.assign(entry.url || window.BigSkyMatch.matchUrl(state)));
+      myGamesListEl.appendChild(row);
+    }
+  }
+
+  function handleIncomingMatch() {
+    if (passwordGateActive || !incomingMatchState) return;
+    let state = incomingMatchState;
+    if (window.BigSkyMatch.playerIndex(state) < 0 && state.p.length === 1) {
+      state = window.BigSkyMatch.join(state, getPlayerName()) || state;
+    }
+    activeMatchState = state;
+    const stateUrl = window.BigSkyMatch.matchUrl(state);
+    window.BigSkyMatch.saveInbox(state, stateUrl);
+    window.history.replaceState(null, "", stateUrl);
+    const themeButton = document.getElementById("btn-theme");
+    if (themeButton) themeButton.hidden = true;
+    const dailyButton = document.getElementById("daily-open");
+    if (dailyButton) dailyButton.hidden = true;
+    const index = window.BigSkyMatch.playerIndex(state);
+    if (index < 0) {
+      matchPlaying = false;
+      showMatchLobby(state, "readonly");
+      return;
+    }
+    if (window.BigSkyMatch.status(state) !== "play") {
+      matchPlaying = false;
+      showMatchLobby(state, "waiting");
+      return;
+    }
+    matchPlaying = true;
+    matchGameRecorded = false;
+    matchLobbyEl?.classList.add("hidden");
+    updateHUD();
+  }
+
+  function createFriendMatch(themeId) {
+    if (passwordGateActive || !validThemeId(themeId)) return;
+    const state = window.BigSkyMatch.create(themeId, getPlayerName());
+    localStorage.setItem("bsh-theme", themeId);
+    const url = window.BigSkyMatch.matchUrl(state);
+    window.BigSkyMatch.saveInbox(state, url);
+    window.location.assign(url);
+  }
+
+  function matchTurnText(state = activeMatchState, currentScore = score) {
+    if (!state) return "";
+    const index = window.BigSkyMatch.playerIndex(state);
+    const player = state.p[index];
+    const shownScore = Math.min(1_000_000_000, Math.max(0, Math.trunc(currentScore)));
+    const tableTitle = activeTheme.title.toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+    return `${player?.n || getPlayerName()} scored ${shownScore.toLocaleString()} on ${tableTitle}. Your turn!`;
+  }
+
+  async function shareMatchTurn() {
+    if (!activeMatchState) return;
+    const result = await window.BigSkyMatch.share(activeMatchState, matchTurnText(), challengeLinkBox);
+    if (result.shared) window.BigSkyMatch.saveInbox(activeMatchState, result.url);
+    if (gameoverTitleEl) {
+      const opponent = matchOpponent(activeMatchState);
+      gameoverTitleEl.textContent = `WAITING ON ${(opponent?.n || "YOUR FRIEND").toUpperCase()}`;
+    }
     const challengeButton = document.getElementById("challenge-btn");
     if (challengeButton) {
-      challengeButton.textContent = incomingChallenge === null ? "CHALLENGE A FRIEND" : "CHALLENGE BACK";
+      challengeButton.textContent = result.shared ? "TURN SENT" : "LINK READY";
+      challengeButton.disabled = result.shared;
+    }
+  }
+
+  function sendMatchBySms(state = activeMatchState, currentScore = score) {
+    if (!state) return;
+    window.location.href = window.BigSkyMatch.smsUrl(state, matchTurnText(state, currentScore));
+  }
+
+  function recordMatchScore() {
+    if (!matchPlaying || matchGameRecorded || !activeMatchState) return;
+    const recorded = window.BigSkyMatch.record(
+      activeMatchState,
+      Math.min(1_000_000_000, Math.max(0, Math.trunc(score))),
+    );
+    if (!recorded) return;
+    activeMatchState = recorded;
+    matchGameRecorded = true;
+    window.BigSkyMatch.saveInbox(recorded);
+  }
+
+  function showGameOver() {
+    const challengeButton = document.getElementById("challenge-btn");
+    const playAgainButton = document.getElementById("play-again-btn");
+    recordMatchScore();
+    playAgainButton?.classList.toggle("hidden", matchPlaying);
+    if (challengeButton) {
+      challengeButton.textContent = matchPlaying
+        ? "SEND YOUR TURN"
+        : incomingChallenge === null ? "CHALLENGE A FRIEND" : "CHALLENGE BACK";
     }
     if (gameoverTitleEl) {
-      gameoverTitleEl.textContent = incomingChallenge === null
-        ? activeTheme.gameOverTitle
-        : (score > incomingChallenge ? "YOU WIN!" : `${challengerName} WINS!`);
+      gameoverTitleEl.textContent = matchPlaying
+        ? "YOUR TURN COMPLETE"
+        : incomingChallenge === null
+          ? activeTheme.gameOverTitle
+          : (score > incomingChallenge ? "YOU WIN!" : `${challengerName} WINS!`);
     }
     if (challengeResultEl) {
-      challengeResultEl.classList.toggle("hidden", incomingChallenge === null);
-      challengeResultEl.textContent = incomingChallenge === null
-        ? ""
-        : `YOU ${score.toLocaleString()}  •  ${challengerName.toUpperCase()} ${incomingChallenge.toLocaleString()}`;
+      challengeResultEl.classList.toggle("hidden", incomingChallenge === null && !matchPlaying);
+      challengeResultEl.textContent = matchPlaying
+        ? getMatchSummary(activeMatchState, window.BigSkyMatch.playerIndex(activeMatchState), Math.min(score, 1_000_000_000))
+        : incomingChallenge === null
+          ? ""
+          : `YOU ${score.toLocaleString()}  •  ${challengerName.toUpperCase()} ${incomingChallenge.toLocaleString()}`;
     }
+    matchSmsButtonEl?.classList.toggle("hidden", !matchPlaying);
     if (finalScoreEl) finalScoreEl.textContent = score.toLocaleString();
     if (finalBestEl) finalBestEl.textContent = highScore.toLocaleString();
     const beaten = [puzzles.deerBeaten, puzzles.elkBeaten, puzzles.bearBeaten, puzzles.fishBeaten, puzzles.grandBeaten].filter(Boolean).length;
@@ -4592,7 +4805,7 @@
   }
 
   function showHowToIfFirstVisit() {
-    if (!showThemePickerOnLoad && localStorage.getItem(`bsh-howto-${activeThemeId}`) !== "1") {
+    if (!showThemePickerOnLoad && !incomingMatchState && localStorage.getItem(`bsh-howto-${activeThemeId}`) !== "1") {
       showHowTo();
     }
   }
@@ -4612,9 +4825,17 @@
     }
     updateGoalStrip();
     if (challengeHudEl) {
-      const challengeVisible = incomingChallenge !== null || dailyMode;
+      const challengeVisible = incomingChallenge !== null || dailyMode || matchPlaying;
       challengeHudEl.classList.toggle("hidden", !challengeVisible);
-      if (dailyMode) {
+      if (matchPlaying && activeMatchState) {
+        const index = window.BigSkyMatch.playerIndex(activeMatchState);
+        const opponent = matchOpponent(activeMatchState, index);
+        const round = Math.floor(activeMatchState.games.length / 2) + 1;
+        const toBeat = index === 1 && activeMatchState.games.length % 2 === 1
+          ? ` · TO BEAT ${activeMatchState.games[activeMatchState.games.length - 1].s.toLocaleString()}`
+          : "";
+        challengeHudEl.textContent = `VS ${opponent?.n || "FRIEND"} · ROUND ${round}${toBeat}`;
+      } else if (dailyMode) {
         const progress = Math.min(dailyChallenge.target, getDailyProgress());
         const best = Math.min(dailyChallenge.target, dailyBestRecord?.progress || 0);
         const opponent = incomingChallenge === null ? "" : ` · TO BEAT ${incomingChallenge.toLocaleString()}`;
@@ -4623,7 +4844,7 @@
         challengeHudEl.textContent = incomingChallenge === null ? "" : `TO BEAT: ${incomingChallenge.toLocaleString()}`;
       }
     }
-    if (awardStackEl) awardStackEl.classList.toggle("challenge-layout", incomingChallenge !== null || dailyMode);
+    if (awardStackEl) awardStackEl.classList.toggle("challenge-layout", incomingChallenge !== null || dailyMode || matchPlaying);
     const puzzleHeading = document.getElementById("puzzle-heading");
     const drawerTitle = document.getElementById("drawer-title");
     if (gameoverBadgeEl) gameoverBadgeEl.textContent = `★ ${activeTheme.title} ★`;
@@ -5754,6 +5975,7 @@
   }
 
   function resetGame() {
+    if (matchPlaying && matchGameRecorded) return;
     while (balls.length > 0) removeBallAt(0);
     plungerCharging = false;
     plungerCharge = 0;
@@ -5990,11 +6212,18 @@
 
   function selectTheme(themeId) {
     if (passwordGateActive || !validThemeId(themeId)) return;
+    if (matchSetupMode) {
+      createFriendMatch(themeId);
+      return;
+    }
+    if (activeMatchState) return;
     localStorage.setItem("bsh-theme", themeId);
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.delete("challenge");
     nextUrl.searchParams.delete("from");
     nextUrl.searchParams.delete("daily");
+    nextUrl.searchParams.delete("m");
+    nextUrl.searchParams.delete("c");
     nextUrl.searchParams.delete("theme");
     nextUrl.searchParams.set("play", "1");
     window.location.assign(nextUrl.toString());
@@ -6007,6 +6236,8 @@
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.delete("challenge");
     nextUrl.searchParams.delete("from");
+    nextUrl.searchParams.delete("m");
+    nextUrl.searchParams.delete("c");
     nextUrl.searchParams.set("daily", challenge.seed);
     nextUrl.searchParams.set("theme", challenge.themeId);
     nextUrl.searchParams.set("play", "1");
@@ -6032,6 +6263,7 @@
           passwordGateActive = false;
           passwordGateEl.classList.add("hidden");
           passwordGateInputEl.value = "";
+          handleIncomingMatch();
           return;
         }
         passwordGateErrorEl.textContent = "Wrong password";
@@ -6053,6 +6285,39 @@
   if (themeButton && themePickerEl) {
     themeButton.addEventListener("click", () => themePickerEl.classList.remove("hidden"));
   }
+  playFriendButtonEl?.addEventListener("click", () => {
+    matchSetupMode = true;
+    matchSetupHintEl?.classList.remove("hidden");
+    matchSetupCancelEl?.classList.remove("hidden");
+    myGamesListEl?.classList.add("hidden");
+  });
+  matchSetupCancelEl?.addEventListener("click", () => {
+    matchSetupMode = false;
+    matchSetupHintEl?.classList.add("hidden");
+    matchSetupCancelEl?.classList.add("hidden");
+  });
+  myGamesButtonEl?.addEventListener("click", () => {
+    if (!myGamesListEl) return;
+    const willOpen = myGamesListEl.classList.contains("hidden");
+    if (willOpen) renderMatchInbox();
+    myGamesListEl.classList.toggle("hidden", !willOpen);
+  });
+  matchResendButtonEl?.addEventListener("click", () => {
+    if (!activeMatchState) return;
+    window.BigSkyMatch.share(
+      activeMatchState,
+      `${getPlayerName()} is waiting for your turn on ${window.BigSkyMatch.GAMES.pinball.title}.`,
+      matchLobbyLinkBoxEl,
+    );
+  });
+  matchLobbySmsButtonEl?.addEventListener("click", () => sendMatchBySms());
+  matchLobbyOwnGameEl?.addEventListener("click", () => {
+    matchLobbyEl?.classList.add("hidden");
+    matchSetupMode = true;
+    matchSetupHintEl?.classList.remove("hidden");
+    matchSetupCancelEl?.classList.remove("hidden");
+    themePickerEl?.classList.remove("hidden");
+  });
   document.getElementById("daily-open")?.addEventListener("click", () => startDailyChallenge());
   document.getElementById("daily-choice")?.addEventListener("click", () => startDailyChallenge());
   document.getElementById("daily-share-btn")?.addEventListener("click", () => shareChallenge(true));
@@ -6065,7 +6330,13 @@
   if (showThemePickerOnLoad && themePickerEl) themePickerEl.classList.remove("hidden");
 
   const challengeButton = document.getElementById("challenge-btn");
-  if (challengeButton) challengeButton.addEventListener("click", () => shareChallenge(dailyMode));
+  if (challengeButton) {
+    challengeButton.addEventListener("click", () => {
+      if (matchPlaying) shareMatchTurn();
+      else shareChallenge(dailyMode);
+    });
+  }
+  matchSmsButtonEl?.addEventListener("click", () => sendMatchBySms());
 
   // =========================================================================
   // MAIN 60FPS ANIMATION LOOP
@@ -6079,6 +6350,8 @@
     get score() { return score; },
     get gameOver() { return gameOver; },
     get theme() { return activeThemeId; },
+    get matchState() { return activeMatchState; },
+    get matchPlaying() { return matchPlaying; },
     get bankLevels() { return { ...bankLevels }; },
     get targetBanks() {
       return {
@@ -6326,6 +6599,7 @@
 
   resetGame();
   showHowToIfFirstVisit();
+  if (incomingMatchState && !passwordGateActive) handleIncomingMatch();
 
   let lastFrameTime = performance.now();
   let accumulator = 0;

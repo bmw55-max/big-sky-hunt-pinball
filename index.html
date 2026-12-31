@@ -5,9 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>BIG SKY HUNT — Modern Pinball</title>
+  <meta property="og:title" content="Big Sky Pinball" />
+  <meta property="og:description" content="Your friend sent you a pinball challenge. Tap to play your turn." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://bmw55-max.github.io/big-sky-hunt-pinball/assets/og/pinball.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:url" content="https://bmw55-max.github.io/big-sky-hunt-pinball/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://bmw55-max.github.io/big-sky-hunt-pinball/assets/og/pinball.jpg" />
+  <title>Big Sky Pinball</title>
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="style.css?v=36" />
+  <link rel="apple-touch-icon" href="assets/og/apple-touch-icon.png" />
+  <link rel="stylesheet" href="style.css?v=37" />
 </head>
 <body>
   <div class="arcade-room">
@@ -73,6 +83,7 @@
               <div><span>BEST SCORE</span><strong id="final-best">0</strong></div>
             </div>
             <button id="challenge-btn" class="arcade-btn challenge-btn" type="button">CHALLENGE A FRIEND</button>
+            <button id="match-sms-button" class="match-sms-button hidden" type="button">TEXT LINK</button>
             <input id="challenge-link-box" class="challenge-link-box hidden" type="text" readonly aria-label="Challenge link" />
             <button id="play-again-btn" class="arcade-btn">PLAY AGAIN</button>
           </div>
@@ -201,12 +212,30 @@
           <img src="assets/wizard_castle.jpg" alt="" /><strong>WIZARD ACADEMY</strong><small>Starfall Conservatory</small>
         </button>
       </div>
+      <button id="play-friend-choice" class="play-friend-choice" type="button">PLAY A FRIEND</button>
+      <p id="match-setup-hint" class="match-setup-hint hidden">Choose a table to start a game and send your friend a turn link.</p>
+      <button id="match-setup-cancel" class="match-setup-cancel hidden" type="button">CANCEL</button>
+      <button id="my-games-choice" class="my-games-choice" type="button">MY GAMES</button>
+      <div id="my-games-list" class="my-games-list hidden" aria-live="polite"></div>
       <button id="daily-choice" class="daily-choice" type="button">
         <strong>DAILY CHALLENGE</strong>
         <small>One seed, three balls · you vs friends via link</small>
       </button>
     </div>
   </div>
+
+  <section id="match-lobby" class="match-lobby hidden" aria-live="polite">
+    <div class="match-lobby-card">
+      <div class="match-lobby-kicker">BIG SKY PINBALL · MATCH LINK</div>
+      <h2 id="match-lobby-title"></h2>
+      <p id="match-lobby-summary"></p>
+      <div id="match-lobby-rounds" class="match-lobby-rounds"></div>
+      <button id="match-resend-button" class="arcade-btn match-resend-button" type="button">RESEND LINK</button>
+      <button id="match-lobby-sms-button" class="mini-btn match-lobby-sms-button" type="button">TEXT LINK</button>
+      <input id="match-link-box" class="challenge-link-box hidden" type="text" readonly aria-label="Match link" />
+      <button id="match-lobby-own-game" class="mini-btn match-lobby-own-game" type="button">START YOUR OWN MATCH</button>
+    </div>
+  </section>
 
   <section id="daily-result-card" class="daily-result-card hidden" aria-live="polite">
     <div class="daily-result-kicker">DAILY CHALLENGE COMPLETE</div>
@@ -243,8 +272,9 @@
     </section>
   </div>
 
-  <script src="lib/three.min.js?v=36"></script>
-  <script src="sound.js?v=36"></script>
-  <script src="game.js?v=36"></script>
+  <script src="lib/three.min.js?v=37"></script>
+  <script src="sound.js?v=37"></script>
+  <script src="match.js?v=37"></script>
+  <script src="game.js?v=37"></script>
 </body>
 </html>

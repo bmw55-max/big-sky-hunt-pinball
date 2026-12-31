@@ -89,6 +89,7 @@
       title: "BIG SKY HUNT",
       subtitle: "MONTANA",
       gameOverTitle: "GAME OVER",
+      finalModeName: "LEGEND OF THE BIG SKY",
       backglassTitle: "BIG SKY HUNT",
       backglassSubtitle: "MONTANA",
       palette: [0xd7ab5e, 0x68b8a7, 0xb56c4c, 0x9aad72, 0x7c9bb7],
@@ -125,6 +126,7 @@
       title: "STAR RAIDERS",
       subtitle: "THE EMBER REBELLION",
       gameOverTitle: "THE REBELLION LIVES",
+      finalModeName: "ECLIPSE FINAL ASSAULT",
       backglassTitle: "STAR RAIDERS",
       backglassSubtitle: "THE EMBER REBELLION",
       lore: {
@@ -168,6 +170,7 @@
       title: "TROPHY WATERS",
       subtitle: "MONTANA FISHING",
       gameOverTitle: "TIGHT LINES",
+      finalModeName: "TROPHY WATERS LEGEND",
       backglassTitle: "TROPHY WATERS",
       backglassSubtitle: "MONTANA FISHING",
       grandSlamText: "TROPHY WATERS CHAMPION!",
@@ -205,6 +208,7 @@
       title: "WIZARD ACADEMY",
       subtitle: "SPELLBOUND PINBALL",
       gameOverTitle: "TERM COMPLETE",
+      finalModeName: "GRAND ARCANE TRIAL",
       backglassTitle: "WIZARD ACADEMY",
       backglassSubtitle: "SPELLBOUND PINBALL",
       palette: [0xd2944d, 0x6c92d1, 0x66b39a, 0xb372c1, 0xd3bb69],
@@ -327,6 +331,17 @@
   let lastGoalState = "";
   let goalPulseTimeout = 0;
   const completedMissions = new Set();
+  let finalModeActive = false;
+  let finalModeTriggered = false;
+  let finalModeRemaining = 0;
+  let finalModeShotIndex = 0;
+  let finalModeJackpot = 250000;
+  const finalModeShots = ["leftLoop", "rightSpiral", "cabin", "center"];
+  let frenzyRemaining = 0;
+  let frenzyStartsTotal = 0;
+  let ballSerial = 0;
+  const centerHitCounts = new Map();
+  const frenzyTriggeredBallIds = new Set();
 
   // Interactive Puzzles
   const puzzles = {
@@ -1742,7 +1757,12 @@
     const now = performance.now();
     const displayHighScore = Math.max(score, highScore);
     const flashVisible = now < highScoreFlashUntil && Math.floor(now / 260) % 2 === 0;
-    const key = `${score}|${displayHighScore}|${ballNum}|${flashVisible}`;
+    const panelStatus = frenzyRemaining > 0
+      ? `FRENZY ${Math.ceil(frenzyRemaining / 60)}S`
+      : finalModeActive
+        ? `${activeTheme.finalModeName} ${Math.ceil(finalModeRemaining / 60)}S`
+        : `BALL ${Math.min(ballNum, TOTAL_BALLS)} / ${TOTAL_BALLS}`;
+    const key = `${score}|${displayHighScore}|${ballNum}|${flashVisible}|${panelStatus}`;
     if (key === scorePanelLastKey || now - scorePanelLastUpdate < 100) return;
     scorePanelLastKey = key;
     scorePanelLastUpdate = now;
@@ -1794,7 +1814,7 @@
     g.shadowBlur = 0;
     g.fillStyle = "rgba(255, 204, 106, 0.78)";
     g.font = "700 20px 'Courier New', monospace";
-    g.fillText(`BALL ${Math.min(ballNum, TOTAL_BALLS)} / ${TOTAL_BALLS}`, 512, 204);
+    g.fillText(panelStatus, 512, 204, 960);
     if (flashVisible) {
       g.shadowColor = "#ffbd43";
       g.shadowBlur = 12;
@@ -3415,6 +3435,7 @@
     mesh.position.set(toWX(x), BALL_R * SCALE, toWZ(y));
     tableGroup.add(mesh);
     const b = {
+      id: ++ballSerial,
       x, y, vx, vy, z: BALL_R,
       inShooter,
       leftLane: false,
@@ -3448,6 +3469,10 @@
 
   function removeBallAt(idx) {
     const b = balls[idx];
+    if (b) {
+      centerHitCounts.delete(b.id);
+      frenzyTriggeredBallIds.delete(b.id);
+    }
     if (b && b.mesh) tableGroup.remove(b.mesh);
     balls.splice(idx, 1);
   }
@@ -3686,7 +3711,8 @@
 
   function addScore(pts, msg = null) {
     const wizardMult = puzzles.grandActive ? 2 : 1;
-    score += Math.round(pts * multiplier * wizardMult);
+    const frenzyMult = frenzyRemaining > 0 ? 2 : 1;
+    score += Math.round(pts * multiplier * wizardMult * frenzyMult);
     if (score > highScore) {
       highScore = score;
       highScoreFlashUntil = performance.now() + 2400;
@@ -3764,6 +3790,7 @@
       addScore(250000, activeThemeId === "space" || activeThemeId === "fishing" ? `${grandSlamText} +250,000` : grandSlamText);
       showAward(grandSlamText, score - scoreBeforeGrandSlam);
       sound.fanfare();
+      startFinalWizardMode();
     }
     updateHUD();
   }
@@ -3780,6 +3807,7 @@
   }
 
   function recordMissionShot(shot) {
+    recordFinalModeShot(shot);
     if (!activeMission || activeMission.stage !== 2 || activeMission.shot !== shot) return;
     completeMission();
   }
@@ -3799,8 +3827,10 @@
       else missionReady = false;
     } else {
       recordMissionShot("cabin");
-      cabinLocks = Math.min(3, cabinLocks + 1);
-      sound.lockChime(cabinLocks);
+      if (!finalModeActive) {
+        cabinLocks = Math.min(3, cabinLocks + 1);
+        sound.lockChime(cabinLocks);
+      }
     }
     spawnSparks(cabinLock.x, cabinLock.y, 0xffd15c, 18, 18);
     if (!activeMission && cabinLocks >= 3) {
@@ -3928,6 +3958,72 @@
     addScore(150 * (1 + spinnerLevel));
   }
 
+  function centerTargetLabel() {
+    return activeThemeId === "hunting" ? "SQUIRREL"
+      : activeThemeId === "fishing" ? "TROUT"
+        : activeThemeId === "space" ? "BEACON" : "POTION";
+  }
+
+  function startFrenzy() {
+    frenzyRemaining = 20 * 60;
+    frenzyStartsTotal++;
+    triggerCameraShake(0.12, 20);
+    setCallout(`FRENZY! 20 SECONDS — 2X SCORING`);
+    showAward("FRENZY! 20s · 2X SCORING");
+    sound.fanfare();
+    updateHUD();
+  }
+
+  function recordCenterTargetHit(ball) {
+    if (!ball) return false;
+    recordFinalModeShot("center");
+    const hits = (centerHitCounts.get(ball.id) || 0) + 1;
+    centerHitCounts.set(ball.id, hits);
+    if (hits >= 5 && !frenzyTriggeredBallIds.has(ball.id)) {
+      frenzyTriggeredBallIds.add(ball.id);
+      startFrenzy();
+    } else {
+      updateHUD();
+    }
+    return true;
+  }
+
+  function recordFinalModeShot(shot) {
+    if (!finalModeActive || finalModeShots[finalModeShotIndex] !== shot) return false;
+    const award = finalModeJackpot;
+    const shotLabel = shot === "center" ? centerTargetLabel() : activeTheme.shotLabels[shot];
+    finalModeShotIndex = (finalModeShotIndex + 1) % finalModeShots.length;
+    finalModeJackpot += 50000;
+    const scoreBeforeAward = score;
+    addScore(award, `${activeTheme.finalModeName} — ${shotLabel} JACKPOT +${award.toLocaleString()}!`);
+    showAward(`${activeTheme.finalModeName} JACKPOT`, score - scoreBeforeAward);
+    sound.fanfare();
+    updateHUD();
+    return true;
+  }
+
+  function startFinalWizardMode() {
+    if (finalModeTriggered) return false;
+    finalModeTriggered = true;
+    finalModeActive = true;
+    finalModeRemaining = 60 * 60;
+    finalModeShotIndex = 0;
+    finalModeJackpot = 250000;
+    cabinLocks = 0;
+    strobeTimer = 180;
+    triggerCameraShake(0.14, 24);
+    sound.fanfare();
+    setCallout(`${activeTheme.finalModeName} — TWO-BALL MULTIBALL!`);
+    showAward(`${activeTheme.finalModeName} — 60s MODE`);
+    while (balls.length < 2) {
+      const direction = balls.length === 0 ? -1 : 1;
+      spawnBall(254 + direction * 42, 145, direction * 3.4, 2.5, false);
+      spawnSparks(254, 145, 0xffd15c, 18, 22);
+    }
+    updateHUD();
+    return true;
+  }
+
   function triggerCameraShake(strength = 0.1, duration = 16) {
     if (prefersReducedMotion) return;
     const safeDuration = Math.max(1, Math.round(duration));
@@ -3964,6 +4060,10 @@
     strobeTimer = 180;
     triggerCameraShake(0.14, 24);
     sound.fanfare();
+    if (finalModeActive) {
+      setCallout(`${activeTheme.finalModeName} — MULTIBALL LIGHTS PULSING!`);
+      return;
+    }
     setCallout(title);
     const toSpawn = Math.max(0, Math.min(2, 4 - balls.length));
     for (let i = 0; i < toSpawn; i++) {
@@ -3982,8 +4082,8 @@
       const scoreBeforeGrandSlam = score;
       const grandSlamText = activeThemeId === "space"
         ? "ECLIPSE FORTRESS DESTROYED!"
-        : activeThemeId === "fishing" ? activeTheme.grandSlamText : `★ ${activeTheme.title} GRAND SLAM! 2X FRENZY! ★`;
-      addScore(25000, activeThemeId === "space" ? `${grandSlamText} 2X FRENZY!` : grandSlamText);
+        : activeThemeId === "fishing" ? activeTheme.grandSlamText : `★ ${activeTheme.title} GRAND SLAM! 2X BONUS! ★`;
+      addScore(25000, `${grandSlamText} 2X BONUS!`);
       showAward(grandSlamText, score - scoreBeforeGrandSlam);
       triggerMultiball(activeThemeId === "space" ? grandSlamText : "★ GRAND SLAM 3D MULTIBALL! ★");
     }
@@ -3995,7 +4095,23 @@
     let primary;
     let secondary;
     let state;
-    if (activeMission) {
+    if (frenzyRemaining > 0) {
+      primary = `FRENZY ${Math.ceil(frenzyRemaining / 60)}s — 2X SCORING`;
+      if (finalModeActive) {
+        const nextShot = finalModeShots[finalModeShotIndex];
+        const shotName = nextShot === "center" ? centerTargetLabel() : activeTheme.shotLabels[nextShot];
+        secondary = `${activeTheme.finalModeName} · NEXT ${shotName} · ${finalModeJackpot.toLocaleString()}`;
+      } else {
+        secondary = `Keep the ball alive · center target starts FRENZY again`;
+      }
+      state = `frenzy:${Math.ceil(frenzyRemaining / 60)}:${finalModeShotIndex}`;
+    } else if (finalModeActive) {
+      const nextShot = finalModeShots[finalModeShotIndex];
+      const shotName = nextShot === "center" ? centerTargetLabel() : activeTheme.shotLabels[nextShot];
+      primary = `${activeTheme.finalModeName} ${Math.ceil(finalModeRemaining / 60)}s`;
+      secondary = `NEXT: ${shotName} · ${finalModeJackpot.toLocaleString()}`;
+      state = `final:${Math.ceil(finalModeRemaining / 60)}:${finalModeShotIndex}`;
+    } else if (activeMission) {
       const trackText = activeMission.trackText.replace("{n}", activeMission.progress);
       const stepOne = `Step 1: ${trackText}`;
       const stepTwo = `Step 2: ${activeMission.shotText}`;
@@ -4018,6 +4134,7 @@
     }
     goalPrimaryEl.textContent = primary;
     goalSecondaryEl.textContent = secondary;
+    goalStripEl.classList.toggle("frenzy-active", frenzyRemaining > 0);
     if (state !== lastGoalState) {
       if (lastGoalState) {
         goalStripEl.classList.remove("step-changed");
@@ -4036,7 +4153,7 @@
     howToPadsEl.textContent = `Hit all 3 ${activeTheme.bankNames.left} or all 3 ${activeTheme.bankNames.right} pads. A complete bank scores 5,000 × its level; pads change color and the bonus grows.`;
     howToMissionsIntroEl.textContent = `Clear either bank to light MISSION READY, then shoot the ${activeTheme.shotLabels.cabin}. Finish Step 1 and Step 2 within 45 seconds.`;
     const grandSlamText = activeTheme.grandSlamText || "GRAND SLAM";
-    howToExtrasEl.textContent = `Bumpers level up every 25 hits; spinners level up every 40 spins. Complete all 4 missions on one ball for ${grandSlamText} +250,000.`;
+    howToExtrasEl.textContent = `Bumpers level up every 25 hits; spinners level up every 40 spins. Complete all 4 missions on one ball for ${grandSlamText} +250,000 and ${activeTheme.finalModeName}: 60 seconds of 2-ball multiball, with lit shots starting at 250,000 and growing by 50,000. Hit the center target 5 times on one ball for a 20-second FRENZY; all scoring doubles.`;
     howToMissionListEl.replaceChildren();
     activeTheme.missions.forEach((mission) => {
       const row = document.createElement("li");
@@ -4116,7 +4233,7 @@
     if (scoreEl) scoreEl.textContent = String(score).padStart(6, "0");
     if (highScoreEl) highScoreEl.textContent = String(highScore).padStart(6, "0");
     if (ballEl) ballEl.textContent = `${Math.min(ballNum, TOTAL_BALLS)} / ${TOTAL_BALLS}`;
-    if (multEl) multEl.textContent = `${multiplier * (puzzles.grandActive ? 2 : 1)}X`;
+    if (multEl) multEl.textContent = `${multiplier * (puzzles.grandActive ? 2 : 1) * (frenzyRemaining > 0 ? 2 : 1)}X`;
     if (lockEl) lockEl.textContent = `LOCK ${cabinLocks}/3`;
     const levelsEl = document.getElementById("level-display");
     if (levelsEl) {
@@ -4311,6 +4428,27 @@
         updateHUD();
       }
     }
+    if (finalModeActive && finalModeRemaining > 0) {
+      finalModeRemaining--;
+      if (finalModeRemaining === 0) {
+        finalModeActive = false;
+        setCallout(`${activeTheme.finalModeName} — MODE COMPLETE!`);
+        showAward(`${activeTheme.finalModeName} COMPLETE`);
+        updateHUD();
+      } else if (finalModeRemaining % 60 === 0) {
+        updateHUD();
+      }
+    }
+    if (frenzyRemaining > 0) {
+      frenzyRemaining--;
+      if (frenzyRemaining === 0) {
+        setCallout("FRENZY OVER — KEEP THE BALL ALIVE!");
+        showAward("FRENZY OVER");
+        updateHUD();
+      } else if (frenzyRemaining % 60 === 0) {
+        updateHUD();
+      }
+    }
     if (tiltDecayTimer > 0) {
       tiltDecayTimer--;
       if (tiltDecayTimer === 0 && tiltWarnings > 0) tiltWarnings--;
@@ -4369,7 +4507,7 @@
         hb.vy = 5.4 + Math.random() * 1.5;
         sound.kickout();
         spawnSparks(cabinLock.x, cabinLock.y, 0xffd15c, 16, 16);
-        if (cabinLocks >= 3) {
+        if (cabinLocks >= 3 && !finalModeActive) {
           cabinLocks = 0;
           triggerMultiball(`★ ${activeTheme.shotLabels.cabin} 3-BALL MULTIBALL! ★`);
         }
@@ -4621,6 +4759,7 @@
       // 6. Yellowstone River Fly-Fishing Hole
       if (fishingSpot.cooldown === 0 && Math.hypot(ball.x - fishingSpot.x, ball.y - fishingSpot.y) < fishingSpot.r + BALL_R) {
         fishingSpot.cooldown = 36;
+        recordCenterTargetHit(ball);
         const centerMissionName = activeTheme.missions[3].title.toUpperCase();
         recordMissionProgress("bobber");
         fishingSpot.splashTimer = 34;
@@ -4904,6 +5043,8 @@
     updateBackglassLightChase();
     const missionTrackHint = activeMission?.stage === 1 ? activeMission.track : null;
     const missionShotHint = activeMission?.stage === 2 ? activeMission.shot : null;
+    const finalShotHint = finalModeActive ? finalModeShots[finalModeShotIndex] : null;
+    const frenzyPulse = frenzyRemaining > 0 ? 1.4 + (Math.sin(frameCount * 0.42) + 1) * 1.1 : 0;
     const hintPulse = Math.sin(frameCount * 0.15) > 0;
 
     // Sync Balls
@@ -4966,23 +5107,31 @@
     // Rotate the 3D Corkscrew Spiral Tower Vanes!
     spiralTopVane.rotation.y += 0.035 + (rightRampGate.flash > 0 ? 0.18 : 0);
     spiralTopVane2.rotation.y += 0.035 + (rightRampGate.flash > 0 ? 0.18 : 0);
-    const leftShotHint = missionShotHint === "leftLoop";
-    const rightShotHint = missionShotHint === "rightSpiral";
-    rightSpiralLedMat.emissiveIntensity = rightRampGate.flash > 0 ? 3.5 : rightShotHint ? (hintPulse ? 3.6 : 0.35) : 1.15 + Math.sin(frameCount * 0.07) * 0.35;
-    leftLoopLedMat.emissiveIntensity = leftLoopGate.flash > 0 ? 3.5 : leftShotHint ? (hintPulse ? 3.6 : 0.35) : 1.15 + Math.cos(frameCount * 0.07) * 0.35;
+    const leftShotHint = missionShotHint === "leftLoop" || finalShotHint === "leftLoop";
+    const rightShotHint = missionShotHint === "rightSpiral" || finalShotHint === "rightSpiral";
+    rightSpiralLedMat.emissiveIntensity = frenzyRemaining > 0
+      ? frenzyPulse
+      : rightRampGate.flash > 0 ? 3.5 : rightShotHint ? (hintPulse ? 3.6 : 0.35) : 1.15 + Math.sin(frameCount * 0.07) * 0.35;
+    leftLoopLedMat.emissiveIntensity = frenzyRemaining > 0
+      ? frenzyPulse
+      : leftLoopGate.flash > 0 ? 3.5 : leftShotHint ? (hintPulse ? 3.6 : 0.35) : 1.15 + Math.cos(frameCount * 0.07) * 0.35;
 
     // Sync Trophy Cabin Lock LEDs
-    const cabinGoalHint = missionReady || missionShotHint === "cabin";
+    const cabinGoalHint = missionReady || missionShotHint === "cabin" || finalShotHint === "cabin";
     const spinnerProgressionColor = progressionColor(spinnerLevel, activeTheme.palette[1 % activeTheme.palette.length]);
     scoopRimMat.emissive.setHex(spinnerProgressionColor);
-    scoopRimMat.emissiveIntensity = cabinGoalHint
+    scoopRimMat.emissiveIntensity = frenzyRemaining > 0
+      ? frenzyPulse
+      : cabinGoalHint
       ? missionReady ? 2.8 + Math.sin(frameCount * 0.15) * 0.9 : (hintPulse ? 3.6 : 0.35)
       : 0.9;
     scoopRimMat.color.setHex(cabinGoalHint ? spinnerProgressionColor : 0xffc857);
     const lockPulse = cabinLock.flash > 0;
     lockLedMeshes.forEach((m, i) => {
-      const lit = i < cabinLocks || strobeTimer > 0 || cabinGoalHint || lockPulse;
-      m.emissiveIntensity = lockPulse
+      const lit = i < cabinLocks || strobeTimer > 0 || frenzyRemaining > 0 || cabinGoalHint || lockPulse;
+      m.emissiveIntensity = frenzyRemaining > 0
+        ? frenzyPulse + Math.sin(frameCount * 0.6 + i) * 0.5
+        : lockPulse
         ? 3.2 + Math.sin(frameCount * 0.62 + i) * 1.4
         : lit ? (2.5 + Math.sin(frameCount * 0.2 + i) * 0.8) : 0.12;
     });
@@ -5001,7 +5150,9 @@
       const defaultPadHint = !activeMission && !missionReady && !tm.target.hit;
       const missionPadHint = missionTrackHint === "leftTarget" && side === "left" && !tm.target.hit;
       const padHint = defaultPadHint || missionPadHint;
-      tm.mat.emissiveIntensity = tm.target.flash > 0
+      tm.mat.emissiveIntensity = frenzyRemaining > 0
+        ? frenzyPulse
+        : tm.target.flash > 0
         ? 2.8
         : tm.target.hit ? 1.5 : padHint ? (hintPulse ? 1.7 : 0.2) : 0.45;
     }
@@ -5013,7 +5164,7 @@
     if (activeThemeId === "fishing") {
       const bobSpeed = puzzles.fishStep === 2 ? 0.38 : 0.09;
       bobberGroup.position.y = 0.22 + Math.sin(frameCount * bobSpeed) * (puzzles.fishStep === 2 ? 0.16 : 0.06);
-      const bobberMissionHint = missionTrackHint === "bobber";
+      const bobberMissionHint = missionTrackHint === "bobber" || finalShotHint === "center";
       const bobberHintIntensity = bobberMissionHint && hintPulse ? 2.5 : 0;
       bobTop.material.emissive.setHex(progressionColor(spinnerLevel, activeTheme.palette[1 % activeTheme.palette.length]));
       bobTop.material.emissiveIntensity = bobberHintIntensity;
@@ -5040,7 +5191,7 @@
         troutGroup.rotation.y = Math.sin(frameCount * swimRate + 0.8) * (swimmingFast ? 0.055 : 0.02);
       }
     } else if (activeThemeId === "hunting") {
-      const centerMissionHint = missionTrackHint === "bobber";
+      const centerMissionHint = missionTrackHint === "bobber" || finalShotHint === "center";
       const centerJumpActive = fishingSpot.jumpTimer > 0;
       const centerJumpProgress = centerJumpActive ? 1 - fishingSpot.jumpTimer / 58 : 0;
       const hopLift = Math.sin(centerJumpProgress * Math.PI) * 1.18;
@@ -5073,12 +5224,15 @@
       }
       const hintGlow = centerMissionHint ? (hintPulse ? 1 : 0.08) : 0;
       for (const { material, baseIntensity, hintBoost } of centerHintMaterials) {
-        material.emissiveIntensity = baseIntensity + hintGlow * hintBoost + (centerJumpActive ? 1.4 : 0);
+        material.emissiveIntensity = baseIntensity + hintGlow * hintBoost + (centerJumpActive ? 1.4 : 0)
+          + (frenzyRemaining > 0 ? frenzyPulse * 0.42 : 0);
       }
       waterRing.scale.setScalar(centerJumpActive ? 1.12 : 0.92 + ((frameCount % 60) / 60) * 0.16);
-      waterRingMat.opacity = centerJumpActive ? 0.88 : centerMissionHint ? (hintPulse ? 0.82 : 0.2) : 0.38;
+      waterRingMat.opacity = centerJumpActive ? 0.88
+        : frenzyRemaining > 0 ? 0.55 + (Math.sin(frameCount * 0.42) + 1) * 0.16
+          : centerMissionHint ? (hintPulse ? 0.82 : 0.2) : 0.38;
     } else {
-      const centerMissionHint = missionTrackHint === "bobber";
+      const centerMissionHint = missionTrackHint === "bobber" || finalShotHint === "center";
       const centerJumpActive = fishingSpot.jumpTimer > 0;
       const centerJumpProgress = centerJumpActive ? 1 - fishingSpot.jumpTimer / 58 : 0;
       const jumpLift = Math.sin(centerJumpProgress * Math.PI)
@@ -5099,11 +5253,14 @@
       for (const { material, baseIntensity, hintBoost } of centerHintMaterials) {
         const potionPulse = material === potionLiquidMat ? (Math.sin(frameCount * 0.09) + 1) * 0.18 : 0;
         const hitFlare = centerJumpActive ? 1.8 : 0;
-        material.emissiveIntensity = baseIntensity + potionPulse + hintGlow * hintBoost + hitFlare;
+        material.emissiveIntensity = baseIntensity + potionPulse + hintGlow * hintBoost + hitFlare
+          + (frenzyRemaining > 0 ? frenzyPulse * 0.42 : 0);
       }
       const ringPulse = centerMissionHint && hintPulse ? 0.82 : centerMissionHint ? 0.2 : 0.38;
       waterRing.scale.setScalar(centerJumpActive ? 1.12 : 0.92 + ((frameCount % 60) / 60) * 0.16);
-      waterRingMat.opacity = centerJumpActive ? 0.88 : ringPulse;
+      waterRingMat.opacity = centerJumpActive ? 0.88
+        : frenzyRemaining > 0 ? 0.55 + (Math.sin(frameCount * 0.42) + 1) * 0.16
+          : ringPulse;
     }
 
     // Sync 3D Sparks
@@ -5237,6 +5394,15 @@
     tilted = false;
     tiltWarnings = 0;
     strobeTimer = 0;
+    finalModeActive = false;
+    finalModeTriggered = false;
+    finalModeRemaining = 0;
+    finalModeShotIndex = 0;
+    finalModeJackpot = 250000;
+    frenzyRemaining = 0;
+    frenzyStartsTotal = 0;
+    centerHitCounts.clear();
+    frenzyTriggeredBallIds.clear();
     shakeTimer = 0;
     shakeDuration = 1;
     shakeStrength = 0;
@@ -5520,6 +5686,18 @@
     },
     get slowMotionRemainingMs() { return slowMotionRemainingMs; },
     get cameraShakeState() { return { remaining: shakeTimer, strength: shakeStrength }; },
+    get finalMode() {
+      return {
+        active: finalModeActive,
+        name: activeTheme.finalModeName,
+        remaining: finalModeRemaining,
+        nextShot: finalModeShots[finalModeShotIndex],
+        jackpot: finalModeJackpot,
+      };
+    },
+    get frenzyRemaining() { return frenzyRemaining; },
+    get frenzyStartsTotal() { return frenzyStartsTotal; },
+    get centerHitsOnActiveBall() { return balls[0] ? (centerHitCounts.get(balls[0].id) || 0) : 0; },
     get missionsCompleted() { return [...completedMissions]; },
     challenge: { score: incomingChallenge, name: challengerName },
     parseChallenge(raw, from = "FRIEND") {
@@ -5533,6 +5711,9 @@
       reset: resetGame,
       syncScene: sync3DScene,
       startSlowMotion() { return startSlowMotion(900); },
+      startFinalWizardMode,
+      recordFinalModeShot,
+      hitCenterTarget() { return recordCenterTargetHit(balls[0]); },
       triggerCameraShake() {
         triggerCameraShake(0.12, 18);
         return { remaining: shakeTimer, strength: shakeStrength };

@@ -610,6 +610,89 @@ html, body {
   overflow-wrap: anywhere;
 }
 
+.password-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(18px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 50% 10%, rgba(82, 58, 29, 0.94), rgba(4, 7, 10, 0.98) 70%);
+  overflow-y: auto;
+}
+
+.password-gate.hidden {
+  display: none;
+}
+
+.password-gate-card {
+  width: min(100%, 420px);
+  padding: clamp(20px, 6vw, 32px);
+  border: 2px solid rgba(209, 175, 112, 0.8);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(30, 35, 31, 0.98), rgba(8, 12, 14, 0.98));
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+  text-align: center;
+}
+
+.password-gate-card h1 {
+  margin: 0 0 22px;
+  color: #ffe5ad;
+  font: 700 clamp(24px, 5.8vw, 32px) Georgia, serif;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
+}
+
+.password-gate-card label {
+  display: block;
+  margin-bottom: 8px;
+  color: #e7d7b4;
+  font: 700 13px "Trebuchet MS", sans-serif;
+}
+
+.password-gate-card input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid rgba(245, 185, 66, 0.75);
+  border-radius: 7px;
+  outline: none;
+  background: rgba(3, 7, 10, 0.95);
+  color: #fff0c7;
+  font: 700 17px "Courier New", monospace;
+}
+
+.password-gate-card input:focus {
+  border-color: #ffe5ad;
+  box-shadow: 0 0 0 3px rgba(245, 185, 66, 0.18);
+}
+
+.password-gate-error {
+  min-height: 18px;
+  margin: 8px 0 12px;
+  color: #ff7b66;
+  font: 700 12px "Trebuchet MS", sans-serif;
+}
+
+.password-gate-card > button {
+  width: 100%;
+}
+
+.password-gate-card.shake {
+  animation: passwordGateShake 360ms ease-in-out;
+}
+
+@keyframes passwordGateShake {
+  20%, 60% {
+    transform: translateX(-7px);
+  }
+  40%, 80% {
+    transform: translateX(7px);
+  }
+}
+
 .theme-picker {
   position: fixed;
   inset: 0;

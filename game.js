@@ -34,6 +34,13 @@
   const howToMissionListEl = document.getElementById("howto-mission-list");
   const howToExtrasEl = document.getElementById("howto-extras");
   const themePickerEl = document.getElementById("theme-picker");
+  const passwordGateEl = document.getElementById("password-gate");
+  const passwordGateFormEl = document.getElementById("password-gate-form");
+  const passwordGateInputEl = document.getElementById("password-gate-input");
+  const passwordGateErrorEl = document.getElementById("password-gate-error");
+  const passwordGateCardEl = document.querySelector(".password-gate-card");
+  let passwordGateActive = Boolean(passwordGateEl) && localStorage.getItem("bsh-unlocked") !== "1";
+  if (passwordGateEl && !passwordGateActive) passwordGateEl.classList.add("hidden");
   const tiltOverlay = document.getElementById("tilt-overlay");
   const gameoverOverlay = document.getElementById("gameover-overlay");
   const gameoverTitleEl = document.getElementById("gameover-title");
@@ -1703,12 +1710,12 @@
   tableGroup.add(backglassMesh);
   const scorePanelCanvas = document.createElement("canvas");
   scorePanelCanvas.width = 1024;
-  scorePanelCanvas.height = 160;
+  scorePanelCanvas.height = 224;
   const scorePanelContext = scorePanelCanvas.getContext("2d");
   const scorePanelTexture = new THREE.CanvasTexture(scorePanelCanvas);
   scorePanelTexture.encoding = THREE.sRGBEncoding;
   const scorePanelWidth = (W * SCALE + 0.6) * (484 / 1024);
-  const scorePanelHeight = scorePanelWidth * (160 / 1024);
+  const scorePanelHeight = scorePanelWidth * (224 / 1024);
   const scorePanel = new THREE.Mesh(
     new THREE.PlaneGeometry(scorePanelWidth, scorePanelHeight),
     new THREE.MeshBasicMaterial({ map: scorePanelTexture, depthWrite: false })
@@ -1736,7 +1743,7 @@
     g.fillStyle = "#070908";
     g.fillRect(0, 0, scorePanelCanvas.width, scorePanelCanvas.height);
     g.fillStyle = "rgba(255, 171, 44, 0.11)";
-    for (let y = 9; y < 160; y += 10) {
+    for (let y = 9; y < 224; y += 10) {
       for (let x = 9; x < 1024; x += 10) {
         g.beginPath();
         g.arc(x, y, 1.25, 0, Math.PI * 2);
@@ -1745,12 +1752,12 @@
     }
     g.strokeStyle = "rgba(241, 166, 54, 0.52)";
     g.lineWidth = 3;
-    g.strokeRect(5, 5, 1014, 150);
+    g.strokeRect(5, 5, 1014, 214);
     g.strokeStyle = "rgba(241, 166, 54, 0.32)";
     g.lineWidth = 2;
     g.beginPath();
     g.moveTo(512, 18);
-    g.lineTo(512, 142);
+    g.lineTo(512, 206);
     g.stroke();
 
     g.textAlign = "center";
@@ -1758,33 +1765,33 @@
     g.shadowColor = "rgba(255, 173, 54, 0.7)";
     g.shadowBlur = 10;
     g.fillStyle = "#ffcf68";
-    g.font = "700 40px 'Courier New', monospace";
-    g.fillText("SCORE", 256, 34);
-    g.fillText("HIGH SCORE", 768, 34);
+    g.font = "700 36px 'Courier New', monospace";
+    g.fillText("SCORE", 256, 30);
+    g.fillText("HIGH SCORE", 768, 30);
     g.fillStyle = "#ff9b27";
-    g.font = "700 64px 'Courier New', monospace";
+    g.font = "700 102px 'Courier New', monospace";
     const fitScore = (value, centerX) => {
-      let fontSize = 64;
+      let fontSize = 102;
       g.font = `700 ${fontSize}px 'Courier New', monospace`;
       const text = value.toLocaleString("en-US");
       while (g.measureText(text).width > 430 && fontSize > 30) {
         fontSize -= 2;
         g.font = `700 ${fontSize}px 'Courier New', monospace`;
       }
-      g.fillText(text, centerX, 91);
+      g.fillText(text, centerX, 107);
     };
     fitScore(score, 256);
     fitScore(displayHighScore, 768);
     g.shadowBlur = 0;
     g.fillStyle = "rgba(255, 204, 106, 0.78)";
     g.font = "700 20px 'Courier New', monospace";
-    g.fillText(`BALL ${Math.min(ballNum, TOTAL_BALLS)} / ${TOTAL_BALLS}`, 512, 134);
+    g.fillText(`BALL ${Math.min(ballNum, TOTAL_BALLS)} / ${TOTAL_BALLS}`, 512, 204);
     if (flashVisible) {
       g.shadowColor = "#ffbd43";
       g.shadowBlur = 12;
       g.fillStyle = "#fff0a3";
       g.font = "700 22px 'Courier New', monospace";
-      g.fillText("NEW HIGH SCORE", 768, 130);
+      g.fillText("NEW HIGH SCORE", 768, 190);
       g.shadowBlur = 0;
     }
     scorePanelTexture.needsUpdate = true;
@@ -4219,7 +4226,7 @@
   }
 
   function stepPhysics() {
-    if (gameOver) return;
+    if (passwordGateActive || gameOver) return;
 
     // Timers
     if (ballSaveTimer > 0) ballSaveTimer--;
@@ -4675,19 +4682,52 @@
   let playerFitCache = null;
   function getPlayerViewFit() {
     const vw = window.innerWidth, vh = window.innerHeight;
-    const key = vw + "x" + vh;
+    const visibleRect = (element) => {
+      if (!element) return null;
+      const style = window.getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      if (
+        style.display === "none"
+        || style.visibility === "hidden"
+        || Number(style.opacity) <= 0
+        || rect.width <= 0
+        || rect.height <= 0
+        || rect.bottom <= 0
+        || rect.top >= vh
+      ) return null;
+      return rect;
+    };
+    const topHudRects = [
+      document.querySelector(".floating-hud"),
+      document.querySelector(".floating-callout"),
+      document.getElementById("goal-strip"),
+      document.getElementById("challenge-hud"),
+    ].map(visibleRect).filter(Boolean);
+    const bottomControlElements = [
+      document.getElementById("m-plunger"),
+      ...document.querySelectorAll(".touch-controls, [data-bottom-controls]"),
+    ];
+    const bottomControlRects = bottomControlElements.map(visibleRect).filter(Boolean);
+    const hudBottom = topHudRects.reduce((bottom, rect) => Math.max(bottom, rect.bottom), 0);
+    const controlsTop = bottomControlRects.reduce((top, rect) => Math.min(top, rect.top), vh);
+    const topLimitPixel = Math.max(6, Math.min(vh - 18, hudBottom + 6));
+    const bottomLimitPixel = Math.min(
+      vh - 6,
+      Math.max(topLimitPixel + 12, controlsTop - 6),
+    );
+    const key = `${vw}x${vh}|${topLimitPixel.toFixed(1)}|${bottomLimitPixel.toFixed(1)}`;
     if (playerFitCache && playerFitCache.key === key) return playerFitCache;
     const aspect = vw / vh;
     const elev = aspect < 0.85 ? 0.86 : 0.7;
-    const hx = W * SCALE / 2 + 1.0;
+    const hx = W * SCALE / 2 + 0.25;
     const pts = [
       [-hx, 0.9, H * SCALE / 2 + 1.3], [hx, 0.9, H * SCALE / 2 + 1.3],
       [-hx, 0.4, -H * SCALE / 2], [hx, 0.4, -H * SCALE / 2],
       [-hx, 10.8, -H * SCALE / 2 - 0.1], [hx, 10.8, -H * SCALE / 2 - 0.1],
     ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
-    const topLimit = 0.9;
-    const bottomLimit = aspect < 0.85 ? -0.84 : -0.86;
-    const sideLimit = 0.97;
+    const topLimit = 1 - 2 * topLimitPixel / vh;
+    const bottomLimit = 1 - 2 * bottomLimitPixel / vh;
+    const sideLimit = 0.995;
     const look = new THREE.Vector3(0, 2.0, 0);
     const probe = camera.clone();
     probe.aspect = aspect;
@@ -4713,7 +4753,7 @@
       for (let i = 0; i < 40; i++) {
         const mid = (lo + hi) / 2;
         const m = measure(mid, lookZ);
-        const fits = m.xMax <= sideLimit && (m.yMax - m.yMin) <= (topLimit - bottomLimit);
+        const fits = m.xMax <= sideLimit && m.yMax <= topLimit && m.yMin >= bottomLimit;
         if (fits) hi = mid; else lo = mid;
       }
       dist = hi;
@@ -5177,6 +5217,7 @@
   function handleResize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    playerFitCache = null;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Math.min(w, h) < 600 ? 1.5 : 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -5195,7 +5236,7 @@
 
   // Keyboard controls (Modern Laptop)
   window.addEventListener("keydown", (e) => {
-    if (e.repeat) return;
+    if (passwordGateActive || e.repeat) return;
     const k = e.key.toLowerCase();
     if (k === "z" || k === "arrowleft" || e.code === "ShiftLeft") {
       if (!keys.left) sound.flipper();
@@ -5218,6 +5259,7 @@
   });
 
   window.addEventListener("keyup", (e) => {
+    if (passwordGateActive) return;
     const k = e.key.toLowerCase();
     if (k === "z" || k === "arrowleft" || e.code === "ShiftLeft") keys.left = false;
     else if (k === "/" || k === "arrowright" || e.code === "ShiftRight") keys.right = false;
@@ -5239,6 +5281,7 @@
   }
 
   canvas.addEventListener("pointerdown", (e) => {
+    if (passwordGateActive) return;
     e.preventDefault();
     const rect = canvas.getBoundingClientRect();
     const side = (e.clientX - rect.left) < rect.width / 2 ? "left" : "right";
@@ -5258,12 +5301,13 @@
     launchBtn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       e.stopPropagation();
+      if (passwordGateActive) return;
       plungerCharging = true;
     });
     const endLaunch = (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (plungerCharging) releasePlunger();
+      if (!passwordGateActive && plungerCharging) releasePlunger();
     };
     launchBtn.addEventListener("pointerup", endLaunch);
     launchBtn.addEventListener("pointercancel", endLaunch);
@@ -5311,7 +5355,7 @@
   if (closePBtn && sidePanel) closePBtn.addEventListener("click", () => sidePanel.classList.remove("drawer-open"));
 
   function selectTheme(themeId) {
-    if (!validThemeId(themeId)) return;
+    if (passwordGateActive || !validThemeId(themeId)) return;
     localStorage.setItem("bsh-theme", themeId);
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.delete("challenge");
@@ -5319,6 +5363,42 @@
     nextUrl.searchParams.delete("theme");
     nextUrl.searchParams.set("play", "1");
     window.location.assign(nextUrl.toString());
+  }
+
+  if (passwordGateFormEl && passwordGateInputEl) {
+    passwordGateFormEl.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!passwordGateActive) return;
+      passwordGateErrorEl.textContent = "";
+      try {
+        const normalized = passwordGateInputEl.value.trim().toLowerCase();
+        const digest = await window.crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(normalized),
+        );
+        const hash = [...new Uint8Array(digest)]
+          .map((byte) => byte.toString(16).padStart(2, "0"))
+          .join("");
+        if (hash === "27a0f645e20497a65f997aef769b2c72324d983a92faac73e9cd467173466641") {
+          localStorage.setItem("bsh-unlocked", "1");
+          passwordGateActive = false;
+          passwordGateEl.classList.add("hidden");
+          passwordGateInputEl.value = "";
+          return;
+        }
+        passwordGateErrorEl.textContent = "Wrong password";
+        passwordGateInputEl.value = "";
+        passwordGateCardEl?.classList.remove("shake");
+        void passwordGateCardEl?.offsetWidth;
+        passwordGateCardEl?.classList.add("shake");
+      } catch {
+        passwordGateErrorEl.textContent = "Password verification unavailable";
+        passwordGateInputEl.value = "";
+      }
+    });
+    passwordGateInputEl.addEventListener("input", () => {
+      passwordGateErrorEl.textContent = "";
+    });
   }
 
   const themeButton = document.getElementById("btn-theme");
@@ -5530,7 +5610,7 @@
     accumulator += elapsed;
     let steps = 0;
     while (accumulator >= FIXED_STEP_MS && steps < MAX_FRAME_STEPS) {
-      stepPhysics();
+      if (!passwordGateActive) stepPhysics();
       accumulator -= FIXED_STEP_MS;
       steps++;
     }

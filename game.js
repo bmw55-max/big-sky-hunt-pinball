@@ -4060,6 +4060,7 @@
     addScore(bonus, message);
     const progressionLevel = bankProgressionLevel(side);
     showAward(`${label} BANK LEVEL ${progressionLevel} — ${progressionColorName(progressionLevel)}`, score - scoreBeforeAward);
+    if (activeThemeId === "hunting") sound.turkeyGobble();
     sound.fanfare();
     if (missionReady) setCallout(`MISSION READY — SHOOT THE ${activeTheme.shotLabels.cabin}!`);
     refreshPlayfieldTexture();
@@ -5949,6 +5950,7 @@
     setCharge(v) { plungerCharge = v; },
     flippers,
     test: {
+      audioStatus() { return sound.getStatus(); },
       reset: resetGame,
       syncScene: sync3DScene,
       startSlowMotion() { return startSlowMotion(900); },

@@ -4718,8 +4718,9 @@
     const key = `${vw}x${vh}|${topLimitPixel.toFixed(1)}|${bottomLimitPixel.toFixed(1)}`;
     if (playerFitCache && playerFitCache.key === key) return playerFitCache;
     const aspect = vw / vh;
-    const elev = aspect < 0.85 ? 0.86 : 0.7;
-    const hx = W * SCALE / 2 + 0.25;
+    const portrait = aspect < 0.85;
+    const elev = portrait ? 1.14 : 0.7;
+    const hx = W * SCALE / 2 + (portrait ? 0.05 : 0.25);
     const pts = [
       [-hx, 0.9, H * SCALE / 2 + 1.3], [hx, 0.9, H * SCALE / 2 + 1.3],
       [-hx, 0.4, -H * SCALE / 2], [hx, 0.4, -H * SCALE / 2],
@@ -4727,7 +4728,7 @@
     ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
     const topLimit = 1 - 2 * topLimitPixel / vh;
     const bottomLimit = 1 - 2 * bottomLimitPixel / vh;
-    const sideLimit = 0.995;
+    const sideLimit = portrait ? 1.0 : 0.995;
     const look = new THREE.Vector3(0, 2.0, 0);
     const probe = camera.clone();
     probe.aspect = aspect;
@@ -5502,6 +5503,28 @@
           opacity: backglassFlyoverSprite.material.opacity,
           x: backglassFlyoverSprite.position.x,
           y: backglassFlyoverSprite.position.y,
+        };
+      },
+      viewportBounds() {
+        camera.updateMatrixWorld(true);
+        const project = (x, y, z) => {
+          const point = new THREE.Vector3(x, y, z).project(camera);
+          return {
+            x: (point.x + 1) * window.innerWidth / 2,
+            y: (1 - point.y) * window.innerHeight / 2,
+          };
+        };
+        const backglassTop = project(0, 10.8, -H * SCALE / 2 - 2.6);
+        const apron = project(0, 0.9, H * SCALE / 2 + 1.3);
+        const playfieldLeft = project(-W * SCALE / 2, 0.9, H * SCALE / 2 + 1.3);
+        const playfieldRight = project(W * SCALE / 2, 0.9, H * SCALE / 2 + 1.3);
+        return {
+          backglassTop: backglassTop.y,
+          apron: apron.y,
+          tableHeight: apron.y - backglassTop.y,
+          playfieldLeft: playfieldLeft.x,
+          playfieldRight: playfieldRight.x,
+          playfieldWidth: playfieldRight.x - playfieldLeft.x,
         };
       },
       showDrainBanner,

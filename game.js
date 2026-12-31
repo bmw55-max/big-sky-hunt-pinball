@@ -259,6 +259,7 @@
   // Game State
   let score = 0;
   let highScore = Number(localStorage.getItem(`bigsky_pinball_hi_v3_${activeThemeId}`) || 0);
+  let highScoreFlashUntil = 0;
   let ballNum = 1;
   const TOTAL_BALLS = 3;
   let multiplier = 1;
@@ -276,12 +277,29 @@
   const awardQueue = [];
   const activeAwardToasts = new Set();
   const awardToastTimers = new Set();
+  let activeAwardRecord = null;
   let frameCount = 0;
   let strobeTimer = 0;
   let shakeTimer = 0;
   let cameraMode = 0; // 0 = 3D Dynamic, 1 = 3D Low Action, 2 = Overhead Pro
   let cameraTestView = null;
   const bankLevels = { left: 1, right: 1 };
+  const LEVEL_COLOR_LADDER = [
+    { name: "BLUE", color: 0x2f7bff },
+    { name: "RED", color: 0xff3b30 },
+    { name: "GREEN", color: 0x34d058 },
+    { name: "PURPLE", color: 0xa259ff },
+    { name: "ORANGE", color: 0xff9500 },
+    { name: "GOLD", color: 0xffd60a },
+  ];
+  const progressionColor = (level, baseColor) => level <= 0
+    ? baseColor
+    : LEVEL_COLOR_LADDER[(Math.floor(level) - 1) % LEVEL_COLOR_LADDER.length].color;
+  const progressionColorName = (level) => level <= 0
+    ? "BASIC"
+    : LEVEL_COLOR_LADDER[(Math.floor(level) - 1) % LEVEL_COLOR_LADDER.length].name;
+  const colorHex = (color) => `#${color.toString(16).padStart(6, "0")}`;
+  const bankProgressionLevel = (side) => bankLevels[side] - 1;
   let bumperLevel = 0;
   let bumperHits = 0;
   let spinnerLevel = 0;
@@ -396,6 +414,7 @@
   bumpers.forEach((bumper, index) => {
     bumper.label = activeTheme.bumperLabels[index];
     bumper.color = activeTheme.palette[index % activeTheme.palette.length];
+    bumper.baseColor = bumper.color;
     bumper.hex = `#${bumper.color.toString(16).padStart(6, "0")}`;
   });
 
@@ -427,6 +446,7 @@
   spinners.forEach((spinner, index) => {
     spinner.label = activeTheme.spinnerNames[index];
     spinner.color = activeTheme.palette[(index + 1) % activeTheme.palette.length];
+    spinner.baseColor = spinner.color;
   });
 
   // Trophy Cabin Multiball Lock Scoop (Dedicated Multiball Zone!)
@@ -566,6 +586,8 @@
     river: "river.jpg",
     pike: "pike.jpg",
     stmary: "stmary.jpg",
+    muleDeer: "muledeer.jpg",
+    whitetailBuck: "whitetail_buck.jpg",
     spaceNebula: "space_nebula.jpg",
     spacePlanet: "space_planet.jpg",
     angler: "angler.jpg",
@@ -747,6 +769,37 @@
     const sourceX = (image.naturalWidth - sourceWidth) / 2;
     const sourceY = (image.naturalHeight - sourceHeight) / 2;
     context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
+  }
+
+  function drawDeerArt(context, image, x, y, width, topFade = 0.12, sideFade = 0.1) {
+    if (!image || !image.complete || !image.naturalWidth) return;
+    const height = width * image.naturalHeight / image.naturalWidth;
+    const scale = 4;
+    const layer = document.createElement("canvas");
+    layer.width = Math.round(width * scale);
+    layer.height = Math.round(height * scale);
+    const lg = layer.getContext("2d");
+    lg.scale(scale, scale);
+    lg.drawImage(image, 0, 0, width, height);
+    lg.globalCompositeOperation = "destination-in";
+    const fadeX = lg.createLinearGradient(0, 0, width, 0);
+    fadeX.addColorStop(0, "rgba(0, 0, 0, 0)");
+    fadeX.addColorStop(sideFade, "rgba(0, 0, 0, 1)");
+    fadeX.addColorStop(1 - sideFade * 1.2, "rgba(0, 0, 0, 1)");
+    fadeX.addColorStop(1, "rgba(0, 0, 0, 0)");
+    lg.fillStyle = fadeX;
+    lg.fillRect(0, 0, width, height);
+    const fadeY = lg.createLinearGradient(0, 0, 0, height);
+    fadeY.addColorStop(0, "rgba(0, 0, 0, 0)");
+    fadeY.addColorStop(topFade, "rgba(0, 0, 0, 1)");
+    fadeY.addColorStop(0.86, "rgba(0, 0, 0, 1)");
+    fadeY.addColorStop(1, "rgba(0, 0, 0, 0)");
+    lg.fillStyle = fadeY;
+    lg.fillRect(0, 0, width, height);
+    context.save();
+    context.globalAlpha = 0.95;
+    context.drawImage(layer, x, y, width, height);
+    context.restore();
   }
 
   function drawPhotoInsert(context, image, x, y, width, height, label, fontSize = 7) {
@@ -1230,6 +1283,10 @@
         vignette.addColorStop(1, "rgba(5, 8, 7, 0.42)");
         g.fillStyle = vignette;
         g.fillRect(0, 0, W, H);
+        if (activeThemeId === "hunting") {
+          drawDeerArt(g, photos.muleDeer, 30, 440, 180);
+          drawDeerArt(g, photos.whitetailBuck, 330, 492, 68, 0.01, 0.06);
+        }
 
         g.save();
         g.lineCap = "round";
@@ -1314,10 +1371,9 @@
         g.fillText(label, 0, 23);
         g.restore();
       };
-      const paletteHex = activeTheme.palette.map((color) => `#${color.toString(16).padStart(6, "0")}`);
-      drawShotInsert(108, 350, -0.18, paletteHex[(bankLevels.left - 1) % 5], activeTheme.shotLabels.leftLoop);
-      drawShotInsert(404, 350, 0.18, paletteHex[(bankLevels.right - 1) % 5], activeTheme.shotLabels.rightSpiral);
-      drawShotInsert(254, 438, Math.PI / 2, missionReady ? paletteHex[spinnerLevel % 5] : "#dcae68", activeTheme.shotLabels.cabin);
+      drawShotInsert(108, 350, -0.18, colorHex(progressionColor(bankProgressionLevel("left"), activeTheme.palette[0])), activeTheme.shotLabels.leftLoop);
+      drawShotInsert(404, 350, 0.18, colorHex(progressionColor(bankProgressionLevel("right"), activeTheme.palette[0])), activeTheme.shotLabels.rightSpiral);
+      drawShotInsert(254, 438, Math.PI / 2, missionReady ? colorHex(progressionColor(spinnerLevel, activeTheme.palette[0])) : "#dcae68", activeTheme.shotLabels.cabin);
 
       for (const rollover of rollovers) {
         g.save();
@@ -1645,6 +1701,262 @@
   );
   backglassMesh.position.set(0, 5.4, -H * SCALE / 2 + 0.04);
   tableGroup.add(backglassMesh);
+  const scorePanelCanvas = document.createElement("canvas");
+  scorePanelCanvas.width = 1024;
+  scorePanelCanvas.height = 160;
+  const scorePanelContext = scorePanelCanvas.getContext("2d");
+  const scorePanelTexture = new THREE.CanvasTexture(scorePanelCanvas);
+  scorePanelTexture.encoding = THREE.sRGBEncoding;
+  const scorePanelWidth = (W * SCALE + 0.6) * (484 / 1024);
+  const scorePanelHeight = scorePanelWidth * (160 / 1024);
+  const scorePanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(scorePanelWidth, scorePanelHeight),
+    new THREE.MeshBasicMaterial({ map: scorePanelTexture, depthWrite: false })
+  );
+  scorePanel.position.set(
+    0,
+    backglassMesh.position.y + (0.5 - 295 / 420) * 9.4,
+    backglassMesh.position.z + 0.045
+  );
+  scorePanel.renderOrder = 4;
+  tableGroup.add(scorePanel);
+  let scorePanelLastUpdate = -Infinity;
+  let scorePanelLastKey = "";
+  function updateBackglassScorePanel() {
+    const now = performance.now();
+    const displayHighScore = Math.max(score, highScore);
+    const flashVisible = now < highScoreFlashUntil && Math.floor(now / 260) % 2 === 0;
+    const key = `${score}|${displayHighScore}|${ballNum}|${flashVisible}`;
+    if (key === scorePanelLastKey || now - scorePanelLastUpdate < 100) return;
+    scorePanelLastKey = key;
+    scorePanelLastUpdate = now;
+
+    const g = scorePanelContext;
+    g.clearRect(0, 0, scorePanelCanvas.width, scorePanelCanvas.height);
+    g.fillStyle = "#070908";
+    g.fillRect(0, 0, scorePanelCanvas.width, scorePanelCanvas.height);
+    g.fillStyle = "rgba(255, 171, 44, 0.11)";
+    for (let y = 9; y < 160; y += 10) {
+      for (let x = 9; x < 1024; x += 10) {
+        g.beginPath();
+        g.arc(x, y, 1.25, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    g.strokeStyle = "rgba(241, 166, 54, 0.52)";
+    g.lineWidth = 3;
+    g.strokeRect(5, 5, 1014, 150);
+    g.strokeStyle = "rgba(241, 166, 54, 0.32)";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(512, 18);
+    g.lineTo(512, 142);
+    g.stroke();
+
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.shadowColor = "rgba(255, 173, 54, 0.7)";
+    g.shadowBlur = 10;
+    g.fillStyle = "#ffcf68";
+    g.font = "700 40px 'Courier New', monospace";
+    g.fillText("SCORE", 256, 34);
+    g.fillText("HIGH SCORE", 768, 34);
+    g.fillStyle = "#ff9b27";
+    g.font = "700 64px 'Courier New', monospace";
+    const fitScore = (value, centerX) => {
+      let fontSize = 64;
+      g.font = `700 ${fontSize}px 'Courier New', monospace`;
+      const text = value.toLocaleString("en-US");
+      while (g.measureText(text).width > 430 && fontSize > 30) {
+        fontSize -= 2;
+        g.font = `700 ${fontSize}px 'Courier New', monospace`;
+      }
+      g.fillText(text, centerX, 91);
+    };
+    fitScore(score, 256);
+    fitScore(displayHighScore, 768);
+    g.shadowBlur = 0;
+    g.fillStyle = "rgba(255, 204, 106, 0.78)";
+    g.font = "700 20px 'Courier New', monospace";
+    g.fillText(`BALL ${Math.min(ballNum, TOTAL_BALLS)} / ${TOTAL_BALLS}`, 512, 134);
+    if (flashVisible) {
+      g.shadowColor = "#ffbd43";
+      g.shadowBlur = 12;
+      g.fillStyle = "#fff0a3";
+      g.font = "700 22px 'Courier New', monospace";
+      g.fillText("NEW HIGH SCORE", 768, 130);
+      g.shadowBlur = 0;
+    }
+    scorePanelTexture.needsUpdate = true;
+  }
+  updateBackglassScorePanel();
+  const backglassFlyoverCanvas = document.createElement("canvas");
+  backglassFlyoverCanvas.width = 256;
+  backglassFlyoverCanvas.height = 80;
+  const backglassFlyoverContext = backglassFlyoverCanvas.getContext("2d");
+  function drawBackglassFlyover() {
+    const g = backglassFlyoverContext;
+    g.clearRect(0, 0, 256, 80);
+    g.save();
+    if (activeThemeId === "hunting") {
+      g.fillStyle = "#e1dccb";
+      g.strokeStyle = "#2a271f";
+      g.lineWidth = 1.6;
+      const geese = [[128, 12, 18], [84, 31, 15], [172, 31, 15], [44, 54, 12], [212, 54, 12]];
+      for (const [x, y, size] of geese) {
+        g.beginPath();
+        g.moveTo(x, y - size * 0.35);
+        g.quadraticCurveTo(x - size * 0.38, y - size * 0.15, x - size, y - size * 0.72);
+        g.quadraticCurveTo(x - size * 0.44, y + size * 0.24, x, y + size * 0.42);
+        g.quadraticCurveTo(x + size * 0.44, y + size * 0.24, x + size, y - size * 0.72);
+        g.quadraticCurveTo(x + size * 0.38, y - size * 0.15, x, y - size * 0.35);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      }
+    } else if (activeThemeId === "fishing") {
+      const fish = g.createLinearGradient(54, 22, 205, 64);
+      fish.addColorStop(0, "#9ed8c9");
+      fish.addColorStop(0.48, "#548f9d");
+      fish.addColorStop(1, "#254f60");
+      g.fillStyle = fish;
+      g.beginPath();
+      g.ellipse(128, 42, 62, 19, -0.18, 0, Math.PI * 2);
+      g.fill();
+      g.beginPath();
+      g.moveTo(70, 42); g.lineTo(43, 22); g.lineTo(49, 42); g.lineTo(43, 62); g.closePath();
+      g.fill();
+      g.beginPath();
+      g.moveTo(126, 26); g.lineTo(146, 8); g.lineTo(147, 29); g.closePath();
+      g.fill();
+      g.beginPath();
+      g.moveTo(122, 57); g.lineTo(143, 72); g.lineTo(147, 54); g.closePath();
+      g.fill();
+      g.fillStyle = "#e5d29a";
+      g.beginPath(); g.arc(174, 37, 3.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#07141a";
+      g.beginPath(); g.arc(175, 37, 1.5, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "rgba(164, 219, 222, 0.8)";
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(106, 61); g.quadraticCurveTo(126, 73, 152, 65); g.stroke();
+    } else if (activeThemeId === "space") {
+      g.shadowColor = "#43bcff";
+      g.shadowBlur = 10;
+      g.fillStyle = "#c4edff";
+      g.beginPath();
+      g.moveTo(127, 8); g.lineTo(139, 31); g.lineTo(180, 47); g.lineTo(137, 44);
+      g.lineTo(128, 71); g.lineTo(119, 44); g.lineTo(76, 47); g.lineTo(117, 31);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "#2d85c4";
+      g.beginPath(); g.moveTo(122, 34); g.lineTo(134, 34); g.lineTo(128, 53); g.closePath(); g.fill();
+      g.strokeStyle = "#ff5946";
+      g.lineWidth = 4;
+      g.beginPath(); g.moveTo(146, 39); g.lineTo(242, 17); g.stroke();
+      g.shadowBlur = 0;
+    } else {
+      g.fillStyle = "#34213c";
+      g.beginPath();
+      g.moveTo(128, 6); g.lineTo(115, 27); g.quadraticCurveTo(85, 29, 73, 53);
+      g.quadraticCurveTo(98, 69, 128, 67); g.quadraticCurveTo(158, 69, 183, 53);
+      g.quadraticCurveTo(171, 29, 141, 27); g.closePath(); g.fill();
+      g.fillStyle = "#8a6799";
+      g.beginPath(); g.moveTo(112, 39); g.lineTo(60, 24); g.lineTo(92, 56); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(144, 39); g.lineTo(196, 24); g.lineTo(164, 56); g.closePath(); g.fill();
+      g.fillStyle = "#e8ca76";
+      g.beginPath(); g.arc(119, 39, 4, 0, Math.PI * 2); g.arc(137, 39, 4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#17121a";
+      g.beginPath(); g.arc(119, 39, 1.6, 0, Math.PI * 2); g.arc(137, 39, 1.6, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+  drawBackglassFlyover();
+  const backglassFlyoverTexture = new THREE.CanvasTexture(backglassFlyoverCanvas);
+  backglassFlyoverTexture.encoding = THREE.sRGBEncoding;
+  const backglassFlyoverSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: backglassFlyoverTexture,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    opacity: 0,
+  }));
+  const flyoverCenterY = backglassMesh.position.y + (0.5 - 65 / 420) * 9.4;
+  backglassFlyoverSprite.position.set(-2.6, flyoverCenterY, backglassMesh.position.z + 0.075);
+  backglassFlyoverSprite.scale.set(5.5, 1.72, 1);
+  backglassFlyoverSprite.renderOrder = 6;
+  backglassFlyoverSprite.visible = false;
+  tableGroup.add(backglassFlyoverSprite);
+  let backglassFlyoverFrame = -1;
+  let backglassFlyoverWait = 18 * 60 + Math.floor(Math.random() * 7 * 60);
+  function startBackglassFlyover() {
+    backglassFlyoverFrame = 0;
+    backglassFlyoverSprite.visible = true;
+    backglassFlyoverSprite.material.opacity = 0;
+  }
+  function updateBackglassFlyover() {
+    if (backglassFlyoverFrame < 0) {
+      backglassFlyoverWait--;
+      if (backglassFlyoverWait <= 0) startBackglassFlyover();
+      return;
+    }
+    const duration = 360;
+    const progress = Math.min(1, backglassFlyoverFrame / duration);
+    backglassFlyoverSprite.position.x = -2.6 + progress * 5.2;
+    backglassFlyoverSprite.position.y = flyoverCenterY + (activeThemeId === "fishing" ? Math.sin(progress * Math.PI) * 0.5 : Math.sin(progress * Math.PI) * 0.12);
+    backglassFlyoverSprite.material.opacity = Math.min(1, progress * 7, (1 - progress) * 7) * 0.92;
+    backglassFlyoverFrame++;
+    if (progress >= 1) {
+      backglassFlyoverFrame = -1;
+      backglassFlyoverWait = 12 * 60 + Math.floor(Math.random() * 6 * 60);
+      backglassFlyoverSprite.visible = false;
+    }
+  }
+
+  const backglassBorderPositions = [];
+  const backglassBorderHalfWidth = (W * SCALE + 0.6) / 2 - 0.28;
+  const backglassBorderHalfHeight = 9.4 / 2 - 0.24;
+  const backglassBorderZ = backglassMesh.position.z + 0.065;
+  const borderDotsAcross = 32;
+  const borderDotsSide = 14;
+  for (let i = 0; i < borderDotsAcross; i++) {
+    const x = -backglassBorderHalfWidth + (2 * backglassBorderHalfWidth * i) / (borderDotsAcross - 1);
+    backglassBorderPositions.push(x, backglassMesh.position.y + backglassBorderHalfHeight, backglassBorderZ);
+  }
+  for (let i = 1; i <= borderDotsSide; i++) {
+    const y = backglassMesh.position.y + backglassBorderHalfHeight - (2 * backglassBorderHalfHeight * i) / (borderDotsSide + 1);
+    backglassBorderPositions.push(backglassBorderHalfWidth, y, backglassBorderZ);
+  }
+  for (let i = 0; i < borderDotsAcross; i++) {
+    const x = backglassBorderHalfWidth - (2 * backglassBorderHalfWidth * i) / (borderDotsAcross - 1);
+    backglassBorderPositions.push(x, backglassMesh.position.y - backglassBorderHalfHeight, backglassBorderZ);
+  }
+  for (let i = 1; i <= borderDotsSide; i++) {
+    const y = backglassMesh.position.y - backglassBorderHalfHeight + (2 * backglassBorderHalfHeight * i) / (borderDotsSide + 1);
+    backglassBorderPositions.push(-backglassBorderHalfWidth, y, backglassBorderZ);
+  }
+  const backglassBorderGeometry = new THREE.BufferGeometry();
+  backglassBorderGeometry.setAttribute("position", new THREE.Float32BufferAttribute(backglassBorderPositions, 3));
+  const backglassBorderColors = new Float32Array((borderDotsAcross * 2 + borderDotsSide * 2) * 3);
+  backglassBorderGeometry.setAttribute("color", new THREE.BufferAttribute(backglassBorderColors, 3));
+  const backglassBorderLights = new THREE.Points(
+    backglassBorderGeometry,
+    new THREE.PointsMaterial({ size: 0.13, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false })
+  );
+  backglassBorderLights.renderOrder = 5;
+  tableGroup.add(backglassBorderLights);
+  function updateBackglassLightChase() {
+    if (frameCount % 3 !== 0) return;
+    const colors = backglassBorderGeometry.attributes.color;
+    const count = colors.count;
+    const phase = frameCount * 0.055;
+    for (let i = 0; i < count; i++) {
+      const distance = Math.min((i - phase + count) % count, (phase - i + count) % count);
+      const brightness = 0.12 + 0.88 * Math.exp(-(distance * distance) / 7);
+      colors.setXYZ(i, 0.22 + brightness * 0.78, 0.1 + brightness * 0.56, 0.035 + brightness * 0.12);
+    }
+    colors.needsUpdate = true;
+  }
+  updateBackglassLightChase();
   const backboxTrim = new THREE.Mesh(new THREE.BoxGeometry(W * SCALE + 1.65, 0.2, 0.2), metalMat);
   backboxTrim.position.set(0, 10.72, -H * SCALE / 2 - 0.05);
   tableGroup.add(backboxTrim);
@@ -1823,11 +2135,14 @@
     const plate = new THREE.Mesh(new THREE.BoxGeometry(halfW * 1.75, 1.15, 0.12), plateMat);
     plate.position.set(0, -0.58, 0);
     plate.castShadow = true;
+    const glow = makeGlowSprite(sp.color, halfW * 3.8, 0.2);
+    glow.sprite.position.set(0, -0.58, -0.18);
+    flapperPivot.add(glow.sprite);
     flapperPivot.add(plate);
     group.add(flapperPivot);
 
     tableGroup.add(group);
-    spinnerMeshes.push({ pivot: flapperPivot, mat: plateMat });
+    spinnerMeshes.push({ pivot: flapperPivot, mat: plateMat, glow });
   }
 
   // 8. Dedicated Multiball Zone — 3D Montana "TROPHY CABIN BALL LOCK" Scoop!
@@ -1875,7 +2190,250 @@
     cabinGroup.add(led);
     lockLedMeshes.push(ledMat);
   }
+  const cabinChimney = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.54, 0.34), roofMat);
+  cabinChimney.position.set(-0.72, 1.94, -0.25);
+  cabinGroup.add(cabinChimney);
   tableGroup.add(cabinGroup);
+  const cabinMissionIntroCanvas = document.createElement("canvas");
+  cabinMissionIntroCanvas.width = 512;
+  cabinMissionIntroCanvas.height = 512;
+  const cabinMissionIntroContext = cabinMissionIntroCanvas.getContext("2d");
+  const cabinMissionIntroTexture = new THREE.CanvasTexture(cabinMissionIntroCanvas);
+  cabinMissionIntroTexture.encoding = THREE.sRGBEncoding;
+  const cabinMissionIntroSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: cabinMissionIntroTexture,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    opacity: 0,
+  }));
+  cabinMissionIntroSprite.position.set(toWX(cabinLock.x), 5.15, toWZ(188));
+  cabinMissionIntroSprite.scale.set(5.5, 5.5, 1);
+  cabinMissionIntroSprite.renderOrder = 12;
+  cabinMissionIntroSprite.visible = false;
+  tableGroup.add(cabinMissionIntroSprite);
+  let cabinMissionIntro = null;
+
+  function cabinMissionIntroTitle(mission) {
+    if (activeThemeId === "hunting") {
+      return ["WHITETAIL HUNT", "ELK HUNT", "GRIZZLY HUNT", "SQUIRREL HUNT"][mission.index] || mission.title.toUpperCase();
+    }
+    return mission.title.toUpperCase();
+  }
+
+  function drawCabinMissionIntro(frame, progress, mission, image) {
+    const g = cabinMissionIntroContext;
+    g.clearRect(0, 0, 512, 512);
+    const color = activeThemeId === "space" ? "#4cb8ff"
+      : activeThemeId === "fishing" ? "#68e0df"
+        : activeThemeId === "wizard" ? "#c792ff" : "#f2cb72";
+    const locked = progress > 0.58;
+    const driftScale = Math.max(0.035, 1 - progress * 1.35);
+    const crossX = 256 + Math.sin(frame * 0.055) * 76 * driftScale;
+    const crossY = 224 + Math.cos(frame * 0.043) * 54 * driftScale;
+    const pulse = locked ? 1 + Math.sin(frame * 0.42) * 0.11 : 1;
+
+    g.save();
+    g.globalAlpha = 0.92;
+    g.fillStyle = "rgba(4, 8, 12, 0.76)";
+    g.beginPath();
+    g.arc(256, 226, 218, 0, Math.PI * 2);
+    g.fill();
+    g.save();
+    g.beginPath();
+    g.arc(256, 226, 184 * pulse, 0, Math.PI * 2);
+    g.clip();
+    if (image?.complete && image.naturalWidth > 0) {
+      drawCover(g, image, 72, 42, 368, 368);
+      g.fillStyle = "rgba(3, 7, 9, 0.42)";
+      g.fillRect(72, 42, 368, 368);
+    } else {
+      const backdrop = g.createRadialGradient(256, 220, 18, 256, 220, 192);
+      backdrop.addColorStop(0, activeThemeId === "wizard" ? "#543d79" : "#375063");
+      backdrop.addColorStop(1, "#071016");
+      g.fillStyle = backdrop;
+      g.fillRect(64, 34, 384, 384);
+    }
+    if (activeThemeId === "fishing") {
+      g.strokeStyle = "rgba(108, 232, 222, 0.64)";
+      g.lineWidth = 3;
+      for (let i = 0; i < 3; i++) {
+        g.beginPath();
+        g.ellipse(256, 250, 50 + i * 30 + Math.sin(frame * 0.04 + i) * 5, 15 + i * 8, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.fillStyle = "#dfb75f";
+      g.beginPath();
+      g.ellipse(256, 226 + Math.sin(frame * 0.08) * 8, 11, 19, -0.2, 0, Math.PI * 2);
+      g.fill();
+    } else if (activeThemeId === "wizard") {
+      const glow = g.createRadialGradient(crossX, crossY, 6, crossX, crossY, 140);
+      glow.addColorStop(0, "rgba(231, 202, 255, 0.7)");
+      glow.addColorStop(0.42, "rgba(166, 102, 226, 0.3)");
+      glow.addColorStop(1, "rgba(122, 82, 190, 0)");
+      g.fillStyle = glow;
+      g.fillRect(64, 34, 384, 384);
+      for (let i = 0; i < 9; i++) {
+        const angle = frame * 0.035 + i * 2.4;
+        const radius = 58 + (i % 3) * 28;
+        const sx = 256 + Math.cos(angle) * radius;
+        const sy = 226 + Math.sin(angle * 1.2) * radius;
+        g.fillStyle = `rgba(244, 219, 255, ${0.45 + (i % 3) * 0.12})`;
+        g.beginPath();
+        g.arc(sx, sy, 2 + (i % 2), 0, Math.PI * 2);
+        g.fill();
+      }
+    } else if (activeThemeId === "space") {
+      g.strokeStyle = "rgba(69, 185, 255, 0.24)";
+      g.lineWidth = 1;
+      for (let i = 0; i < 6; i++) {
+        const radius = 48 + i * 24;
+        g.beginPath();
+        g.ellipse(256, 226, radius, radius * 0.45, frame * 0.002, 0, Math.PI * 2);
+        g.stroke();
+      }
+    }
+    g.restore();
+
+    g.strokeStyle = color;
+    g.lineWidth = locked ? 5 : 3;
+    g.shadowColor = color;
+    g.shadowBlur = locked ? 22 : 10;
+    g.beginPath();
+    g.arc(256, 226, 188 * pulse, 0, Math.PI * 2);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(crossX - 30, crossY); g.lineTo(crossX - 9, crossY);
+    g.moveTo(crossX + 9, crossY); g.lineTo(crossX + 30, crossY);
+    g.moveTo(crossX, crossY - 30); g.lineTo(crossX, crossY - 9);
+    g.moveTo(crossX, crossY + 9); g.lineTo(crossX, crossY + 30);
+    g.stroke();
+    g.beginPath();
+    g.arc(crossX, crossY, locked ? 13 * pulse : 9, 0, Math.PI * 2);
+    g.stroke();
+    if (locked) {
+      g.lineWidth = 8;
+      g.globalAlpha = 0.42;
+      g.beginPath();
+      g.arc(256, 226, 202 + Math.sin(frame * 0.42) * 5, 0, Math.PI * 2);
+      g.stroke();
+    }
+
+    g.globalAlpha = 1;
+    g.shadowBlur = 0;
+    g.fillStyle = "rgba(4, 7, 10, 0.88)";
+    g.fillRect(30, 430, 452, 56);
+    g.strokeStyle = color;
+    g.lineWidth = 2;
+    g.strokeRect(30, 430, 452, 56);
+    g.fillStyle = "#fff3d3";
+    g.font = "700 27px Georgia, serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(cabinMissionIntroTitle(mission), 256, 458, 430);
+    g.restore();
+    cabinMissionIntroTexture.needsUpdate = true;
+  }
+
+  function startCabinMissionIntro(mission) {
+    let image = null;
+    if (activeThemeId === "space") {
+      image = new Image();
+      image.src = createSpaceMissionEmblem(mission.index);
+    } else {
+      const missionPhotoKeys = activeThemeId === "hunting"
+        ? ["whitetail", "elk", "grizzly", "muleDeer"]
+        : activeThemeId === "fishing"
+          ? ["cutthroat", "bass", "walleye", "pike"]
+          : [activeTheme.art.left, activeTheme.art.right, "wizardCastle", "wizardCastle"];
+      image = photos[missionPhotoKeys[mission.index]] || photos.wizardCastle;
+    }
+    cabinMissionIntro = { mission, image, frame: 0, duration: 162 };
+    cabinMissionIntroSprite.visible = true;
+    cabinMissionIntroSprite.material.opacity = 1;
+    drawCabinMissionIntro(0, 0, mission, image);
+  }
+
+  function updateCabinMissionIntro() {
+    if (!cabinMissionIntro) return;
+    const intro = cabinMissionIntro;
+    intro.frame++;
+    const progress = Math.min(1, intro.frame / intro.duration);
+    if (intro.frame % 5 === 0) drawCabinMissionIntro(intro.frame, progress, intro.mission, intro.image);
+    cabinMissionIntroSprite.material.opacity = progress > 0.72 ? Math.max(0, (1 - progress) / 0.28) : 1;
+    cabinMissionIntroSprite.position.y = 5.15 + Math.sin(progress * Math.PI) * 0.08;
+    if (intro.frame >= intro.duration) {
+      cabinMissionIntroSprite.visible = false;
+      cabinMissionIntroSprite.material.opacity = 0;
+      cabinMissionIntro = null;
+    }
+  }
+  const cabinSmokeCanvas = document.createElement("canvas");
+  cabinSmokeCanvas.width = 128;
+  cabinSmokeCanvas.height = 128;
+  const cabinSmokeContext = cabinSmokeCanvas.getContext("2d");
+  const cabinSmokeGradient = cabinSmokeContext.createRadialGradient(64, 64, 2, 64, 64, 62);
+  cabinSmokeGradient.addColorStop(0, "rgba(239, 232, 216, 0.34)");
+  cabinSmokeGradient.addColorStop(0.46, "rgba(214, 211, 201, 0.2)");
+  cabinSmokeGradient.addColorStop(1, "rgba(195, 195, 189, 0)");
+  cabinSmokeContext.fillStyle = cabinSmokeGradient;
+  cabinSmokeContext.fillRect(0, 0, 128, 128);
+  const cabinSmokeTexture = new THREE.CanvasTexture(cabinSmokeCanvas);
+  cabinSmokeTexture.encoding = THREE.sRGBEncoding;
+  const cabinSmokeParticles = Array.from({ length: 10 }, () => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: cabinSmokeTexture,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    }));
+    sprite.scale.set(0.45, 0.45, 1);
+    sprite.visible = false;
+    tableGroup.add(sprite);
+    return { sprite, active: false, age: 0, life: 0, baseOpacity: 0, baseScale: 0, startX: 0, startY: 0, startZ: 0, phase: 0 };
+  });
+  let nextAmbientSmokeFrame = 80 + Math.floor(Math.random() * 80);
+  function spawnCabinSmoke(count = 1, lockBurst = false) {
+    for (let i = 0; i < count; i++) {
+      const particle = cabinSmokeParticles.find((candidate) => !candidate.active);
+      if (!particle) return;
+      particle.active = true;
+      particle.age = 0;
+      particle.life = lockBurst ? 72 : 150;
+      particle.baseOpacity = lockBurst ? 0.18 : 0.1;
+      particle.baseScale = 0.32 + Math.random() * 0.14;
+      particle.startX = cabinGroup.position.x - 0.72 + (Math.random() - 0.5) * 0.26;
+      particle.startY = 2.23;
+      particle.startZ = cabinGroup.position.z - 0.25 + (Math.random() - 0.5) * 0.2;
+      particle.phase = Math.random() * Math.PI * 2;
+      particle.sprite.visible = true;
+      particle.sprite.material.opacity = particle.baseOpacity;
+    }
+  }
+  function updateCabinSmoke() {
+    if ((activeThemeId === "hunting" || activeThemeId === "fishing") && frameCount >= nextAmbientSmokeFrame) {
+      spawnCabinSmoke();
+      nextAmbientSmokeFrame = frameCount + 170 + Math.floor(Math.random() * 140);
+    }
+    for (const particle of cabinSmokeParticles) {
+      if (!particle.active) continue;
+      particle.age++;
+      const progress = particle.age / particle.life;
+      if (progress >= 1) {
+        particle.active = false;
+        particle.sprite.visible = false;
+        particle.sprite.material.opacity = 0;
+        continue;
+      }
+      particle.sprite.position.set(
+        particle.startX + Math.sin(frameCount * 0.035 + particle.phase) * 0.13 * progress,
+        particle.startY + progress * 0.82,
+        particle.startZ - progress * 0.08
+      );
+      particle.sprite.scale.setScalar(particle.baseScale + progress * 0.62);
+      particle.sprite.material.opacity = particle.baseOpacity * Math.sin(progress * Math.PI);
+    }
+  }
 
   // 9. 7 Detailed 3D Illuminated Pop Bumpers (PIKE, BASS, BUCK, ELK, CAMP, MOOSE, TROUT)
   const bumperMeshes = [];
@@ -2908,57 +3466,105 @@
 
   function pumpAwardQueue() {
     if (!awardStackEl) return;
-    while (activeAwardToasts.size < 2 && awardQueue.length) {
-      const award = awardQueue.shift();
-      const toast = document.createElement("div");
-      toast.className = "award-toast";
-      toast.setAttribute("role", "status");
-      if (award.imageSrc) {
-        const image = document.createElement("img");
-        image.className = "award-image";
-        image.src = award.imageSrc;
-        image.alt = "";
-        toast.appendChild(image);
+    if (activeAwardRecord || !awardQueue.length) {
+      if (activeAwardRecord) {
+        const badge = activeAwardRecord.toast.querySelector(".award-queue-count");
+        if (awardQueue.length) {
+          const queueBadge = badge || document.createElement("span");
+          queueBadge.className = "award-queue-count";
+          queueBadge.textContent = `+${awardQueue.length}`;
+          if (!badge) activeAwardRecord.toast.appendChild(queueBadge);
+        } else if (badge) {
+          badge.remove();
+        }
       }
-      const content = document.createElement("div");
-      content.className = "award-content";
-      const title = document.createElement("strong");
-      title.className = "award-title";
-      title.textContent = award.title;
-      content.appendChild(title);
-      if (award.points !== null) {
-        const points = document.createElement("span");
-        points.className = "award-points";
-        points.textContent = `+${award.points.toLocaleString()}`;
-        content.appendChild(points);
-      }
-      toast.appendChild(content);
-      awardStackEl.appendChild(toast);
-      activeAwardToasts.add(toast);
-
-      const hideTimer = window.setTimeout(() => {
-        awardToastTimers.delete(hideTimer);
-        toast.classList.remove("visible");
-        toast.classList.add("leaving");
-        const removeTimer = window.setTimeout(() => {
-          awardToastTimers.delete(removeTimer);
-          toast.remove();
-          activeAwardToasts.delete(toast);
-          pumpAwardQueue();
-        }, 220);
-        awardToastTimers.add(removeTimer);
-      }, 2600);
-      awardToastTimers.add(hideTimer);
+      return;
     }
+
+    const award = awardQueue.shift();
+    const toast = document.createElement("div");
+    toast.className = "award-toast visible";
+    toast.setAttribute("role", "status");
+    if (award.imageSrc) {
+      const image = document.createElement("img");
+      image.className = "award-image";
+      image.src = award.imageSrc;
+      image.alt = "";
+      toast.appendChild(image);
+    }
+    const content = document.createElement("div");
+    content.className = "award-content";
+    const title = document.createElement("strong");
+    title.className = "award-title";
+    title.textContent = award.title;
+    content.appendChild(title);
+    let points = null;
+    if (award.points !== null) {
+      points = document.createElement("span");
+      points.className = "award-points";
+      points.textContent = `+${award.points.toLocaleString()}`;
+      content.appendChild(points);
+    }
+    toast.appendChild(content);
+    awardStackEl.appendChild(toast);
+    const record = { award, toast, points };
+    activeAwardRecord = record;
+    activeAwardToasts.add(toast);
+    pumpAwardQueue();
+
+    const displayMs = awardQueue.length >= 2 ? 1100 : 2600;
+    const hideTimer = window.setTimeout(() => {
+      awardToastTimers.delete(hideTimer);
+      if (activeAwardRecord !== record) return;
+      toast.classList.remove("visible");
+      toast.classList.add("leaving");
+      const removeTimer = window.setTimeout(() => {
+        awardToastTimers.delete(removeTimer);
+        toast.remove();
+        activeAwardToasts.delete(toast);
+        if (activeAwardRecord === record) activeAwardRecord = null;
+        pumpAwardQueue();
+      }, 180);
+      awardToastTimers.add(removeTimer);
+    }, displayMs);
+    awardToastTimers.add(hideTimer);
   }
 
-  function showAward(title, points = null, imageSrc = null) {
+  function showAward(title, points = null, imageSrc = null, mission = false) {
     if (!awardStackEl) return;
-    awardQueue.push({
+    const award = {
       title: String(title),
       points: Number.isFinite(points) ? Math.round(points) : null,
       imageSrc,
-    });
+      mission,
+    };
+    const mergeInto = activeAwardRecord && !awardQueue.length && activeAwardRecord.award.title === award.title
+      ? activeAwardRecord.award
+      : awardQueue[awardQueue.length - 1]?.title === award.title
+        ? awardQueue[awardQueue.length - 1]
+        : null;
+    if (mergeInto) {
+      if (mergeInto.points !== null || award.points !== null) {
+        mergeInto.points = (mergeInto.points || 0) + (award.points || 0);
+      }
+      if (award.imageSrc) mergeInto.imageSrc = award.imageSrc;
+      if (activeAwardRecord && mergeInto === activeAwardRecord.award) {
+        if (!activeAwardRecord.points && mergeInto.points !== null) {
+          activeAwardRecord.points = document.createElement("span");
+          activeAwardRecord.points.className = "award-points";
+          activeAwardRecord.toast.querySelector(".award-content").appendChild(activeAwardRecord.points);
+        }
+        if (activeAwardRecord.points) {
+          activeAwardRecord.points.textContent = `+${mergeInto.points.toLocaleString()}`;
+        }
+      }
+    } else {
+      awardQueue.push(award);
+      while (awardQueue.length > 6) {
+        const oldestNonMission = awardQueue.findIndex((queuedAward) => !queuedAward.mission);
+        awardQueue.splice(oldestNonMission >= 0 ? oldestNonMission : 0, 1);
+      }
+    }
     pumpAwardQueue();
   }
 
@@ -2968,6 +3574,7 @@
     awardToastTimers.clear();
     activeAwardToasts.forEach((toast) => toast.remove());
     activeAwardToasts.clear();
+    activeAwardRecord = null;
   }
 
   function showDrainBanner(message) {
@@ -3066,6 +3673,7 @@
     score += Math.round(pts * multiplier * wizardMult);
     if (score > highScore) {
       highScore = score;
+      highScoreFlashUntil = performance.now() + 2400;
       localStorage.setItem(`bigsky_pinball_hi_v3_${activeThemeId}`, String(highScore));
     }
     if (msg) setCallout(msg);
@@ -3088,7 +3696,7 @@
     if (activeThemeId === "space") {
       imageSrc = createSpaceMissionEmblem(mission.index);
     }
-    showAward(mission.title, null, imageSrc);
+    showAward(mission.title, null, imageSrc, true);
   }
 
   function startNextMission() {
@@ -3162,8 +3770,13 @@
     cabinLock.holdBall = ball;
     cabinLock.holdTimer = 46;
     cabinLock.flash = 46;
+    spawnCabinSmoke(3, true);
     if (missionReady && !activeMission) {
-      if (startNextMission()) setCallout(`${activeMission.title.toUpperCase()} — MISSION START!`);
+      if (startNextMission()) {
+        cabinLock.holdTimer = 165;
+        startCabinMissionIntro(activeMission);
+        setCallout(`${activeMission.title.toUpperCase()} — MISSION START!`);
+      }
       else missionReady = false;
     } else {
       recordMissionShot("cabin");
@@ -3209,7 +3822,8 @@
     const message = `${label} BANK COMPLETE — +${bonus.toLocaleString()}!`;
     const scoreBeforeAward = score;
     addScore(bonus, message);
-    showAward(`${label} BANK COMPLETE`, score - scoreBeforeAward);
+    const progressionLevel = bankProgressionLevel(side);
+    showAward(`${label} BANK LEVEL ${progressionLevel} — ${progressionColorName(progressionLevel)}`, score - scoreBeforeAward);
     sound.fanfare();
     if (missionReady) setCallout(`MISSION READY — SHOOT THE ${activeTheme.shotLabels.cabin}!`);
     refreshPlayfieldTexture();
@@ -3223,7 +3837,7 @@
     target.hit = true;
     target.flash = 16;
     sound.targetHit();
-    const color = activeTheme.palette[(bankLevels[side] - 1) % activeTheme.palette.length];
+    const color = progressionColor(bankProgressionLevel(side), activeTheme.palette[0]);
     spawnSparks(target.x, target.y, color, 10);
     if (side === "left") {
       puzzles.deerStep = targets.filter((item) => item.hit).length;
@@ -3237,8 +3851,9 @@
 
   function updateBumperPalette() {
     bumpers.forEach((bumper, index) => {
-      const paletteIndex = bumperLevel % activeTheme.palette.length;
-      bumper.color = activeTheme.palette[paletteIndex];
+      bumper.color = bumperLevel === 0
+        ? bumper.baseColor
+        : progressionColor(bumperLevel, bumper.baseColor);
       bumper.hex = `#${bumper.color.toString(16).padStart(6, "0")}`;
       const mesh = bumperMeshes[index];
       if (!mesh) return;
@@ -3251,14 +3866,26 @@
     });
   }
 
+  function updateSpinnerPalette() {
+    spinners.forEach((spinner, index) => {
+      spinner.color = progressionColor(spinnerLevel, spinner.baseColor);
+      const mesh = spinnerMeshes[index];
+      if (!mesh) return;
+      mesh.mat.color.setHex(spinner.color);
+      mesh.mat.emissive.setHex(spinner.color);
+      mesh.glow.material.color.setHex(spinner.color);
+    });
+  }
+
   function recordBumperHit(bumper) {
     bumper.flash = 15;
     bumperHits++;
     if (bumperHits % 25 === 0) {
       bumperLevel++;
       updateBumperPalette();
-      setCallout(`BUMPERS LEVEL ${bumperLevel}`);
-      showAward(`BUMPERS LEVEL ${bumperLevel}`);
+      const colorName = progressionColorName(bumperLevel);
+      setCallout(`BUMPERS LEVEL ${bumperLevel} — ${colorName}`);
+      showAward(`BUMPERS LEVEL ${bumperLevel} — ${colorName}`);
     }
     sound.bumper(bumper.pitch);
     const bumperAward = bumper.points + bumperLevel * 50;
@@ -3271,8 +3898,11 @@
     recordMissionProgress("spin");
     if (spinnerTotal % 40 === 0) {
       spinnerLevel++;
-      setCallout(`SPINNER LEVEL ${spinnerLevel}`);
-      showAward(`SPINNER LEVEL ${spinnerLevel}`);
+      updateSpinnerPalette();
+      refreshPlayfieldTexture();
+      const colorName = progressionColorName(spinnerLevel);
+      setCallout(`SPINNERS LEVEL ${spinnerLevel} — ${colorName}`);
+      showAward(`SPINNERS LEVEL ${spinnerLevel} — ${colorName}`);
     }
     sound.spinnerClick();
     addScore(150 * (1 + spinnerLevel));
@@ -3375,7 +4005,9 @@
         const label = document.createElement("strong");
         label.textContent = `${name} BANK`;
         const progress = document.createElement("span");
-        progress.textContent = `LEVEL ${bankLevels[side]} · ${targets.map((target) => target.hit ? "●" : "○").join("")}`;
+        const level = bankProgressionLevel(side);
+        const levelLabel = level === 0 ? "BASIC" : `LEVEL ${level} — ${progressionColorName(level)}`;
+        progress.textContent = `${levelLabel} · ${targets.map((target) => target.hit ? "●" : "○").join("")}`;
         row.append(label, progress);
         return row;
       });
@@ -3426,6 +4058,7 @@
   }
 
   function updateHUD() {
+    updateBackglassScorePanel();
     document.title = `${activeTheme.title} — ${activeTheme.subtitle}`;
     if (scoreEl) scoreEl.textContent = String(score).padStart(6, "0");
     if (highScoreEl) highScoreEl.textContent = String(highScore).padStart(6, "0");
@@ -4138,8 +4771,44 @@
     camera.lookAt(lookTarget);
   }
 
+  let lastProjectedPlayfieldTop = 0;
+  function updateMessageBandLayout() {
+    if (!awardStackEl || !drainBannerEl) return;
+    camera.updateMatrixWorld(true);
+    const railXs = [-W * SCALE / 2 - 0.45, 0, W * SCALE / 2 + 0.45];
+    const railY = Math.min(...railXs.map((x) => {
+      const point = new THREE.Vector3(x, 0.45, -H * SCALE / 2).project(camera);
+      return (1 - point.y) * window.innerHeight * 0.5;
+    }));
+    if (!Number.isFinite(railY)) return;
+    lastProjectedPlayfieldTop = railY;
+
+    const safeTop = Math.max(6, window.visualViewport?.offsetTop || 0);
+    const goalBottom = goalStripEl?.getBoundingClientRect().bottom || safeTop + 104;
+    const challengeVisible = challengeHudEl && !challengeHudEl.classList.contains("hidden");
+    const challengeBottom = challengeVisible ? challengeHudEl.getBoundingClientRect().bottom : 0;
+    const preferredTop = Math.max(goalBottom, challengeBottom, safeTop + 104) + 6;
+    const awardVisible = Boolean(activeAwardRecord || awardQueue.length);
+    const awardHeight = awardVisible ? Math.max(36, awardStackEl.getBoundingClientRect().height) : 0;
+    const drainVisible = drainBannerEl.classList.contains("visible");
+    const drainHeight = drainVisible ? Math.max(34, drainBannerEl.getBoundingClientRect().height) : 0;
+    const gap = awardVisible && drainVisible ? 4 : 0;
+    const totalHeight = awardHeight + drainHeight + gap;
+    const top = Math.min(preferredTop, railY - totalHeight - 6);
+    if (awardVisible) awardStackEl.style.top = `${top}px`;
+    if (drainVisible) {
+      const drainTop = top + awardHeight + gap;
+      drainBannerEl.style.top = `${drainTop}px`;
+    }
+  }
+
   function sync3DScene() {
     frameCount++;
+    updateBackglassScorePanel();
+    updateCabinMissionIntro();
+    updateCabinSmoke();
+    updateBackglassFlyover();
+    updateBackglassLightChase();
     const missionTrackHint = activeMission?.stage === 1 ? activeMission.track : null;
     const missionShotHint = activeMission?.stage === 2 ? activeMission.shot : null;
     const hintPulse = Math.sin(frameCount * 0.15) > 0;
@@ -4192,9 +4861,13 @@
     const spinnerMissionHint = missionTrackHint === "spin";
     spinners.forEach((sp, i) => {
       spinnerMeshes[i].pivot.rotation.x = sp.angle;
-      spinnerMeshes[i].mat.emissiveIntensity = Math.abs(sp.angVel) > 0.08
+      const spinning = Math.abs(sp.angVel) > 0.08;
+      spinnerMeshes[i].mat.emissiveIntensity = spinning
         ? 1.8
         : spinnerMissionHint ? (hintPulse ? 2.8 : 0.25) : 0.32;
+      spinnerMeshes[i].glow.material.opacity = spinning
+        ? 0.55
+        : spinnerMissionHint ? (hintPulse ? 0.5 : 0.08) : 0.12;
     });
 
     // Rotate the 3D Corkscrew Spiral Tower Vanes!
@@ -4207,14 +4880,18 @@
 
     // Sync Trophy Cabin Lock LEDs
     const cabinGoalHint = missionReady || missionShotHint === "cabin";
-    scoopRimMat.emissive.setHex(activeTheme.palette[(spinnerLevel + 1) % activeTheme.palette.length]);
+    const spinnerProgressionColor = progressionColor(spinnerLevel, activeTheme.palette[1 % activeTheme.palette.length]);
+    scoopRimMat.emissive.setHex(spinnerProgressionColor);
     scoopRimMat.emissiveIntensity = cabinGoalHint
       ? missionReady ? 2.8 + Math.sin(frameCount * 0.15) * 0.9 : (hintPulse ? 3.6 : 0.35)
       : 0.9;
-    scoopRimMat.color.setHex(cabinGoalHint ? activeTheme.palette[(spinnerLevel + 1) % activeTheme.palette.length] : 0xffc857);
+    scoopRimMat.color.setHex(cabinGoalHint ? spinnerProgressionColor : 0xffc857);
+    const lockPulse = cabinLock.flash > 0;
     lockLedMeshes.forEach((m, i) => {
-      const lit = i < cabinLocks || strobeTimer > 0 || cabinGoalHint;
-      m.emissiveIntensity = lit ? (2.5 + Math.sin(frameCount * 0.2 + i) * 0.8) : 0.12;
+      const lit = i < cabinLocks || strobeTimer > 0 || cabinGoalHint || lockPulse;
+      m.emissiveIntensity = lockPulse
+        ? 3.2 + Math.sin(frameCount * 0.62 + i) * 1.4
+        : lit ? (2.5 + Math.sin(frameCount * 0.2 + i) * 0.8) : 0.12;
     });
 
     // Sync Slingshots, Targets, Rollovers
@@ -4224,7 +4901,7 @@
     });
     for (const tm of targetMeshes) {
       const side = deerTargets.includes(tm.target) ? "left" : "right";
-      const color = activeTheme.palette[(bankLevels[side] - 1) % activeTheme.palette.length];
+      const color = progressionColor(bankProgressionLevel(side), activeTheme.palette[0]);
       tm.mat.emissive.setHex(tm.target.hit ? color : tm.baseColor);
       if (tm.target.hit) tm.mat.color.setHex(color);
       else tm.mat.color.setHex(0xd8d0bd);
@@ -4245,9 +4922,9 @@
       bobberGroup.position.y = 0.22 + Math.sin(frameCount * bobSpeed) * (puzzles.fishStep === 2 ? 0.16 : 0.06);
       const bobberMissionHint = missionTrackHint === "bobber";
       const bobberHintIntensity = bobberMissionHint && hintPulse ? 2.5 : 0;
-      bobTop.material.emissive.setHex(activeTheme.palette[(spinnerLevel + 1) % activeTheme.palette.length]);
+      bobTop.material.emissive.setHex(progressionColor(spinnerLevel, activeTheme.palette[1 % activeTheme.palette.length]));
       bobTop.material.emissiveIntensity = bobberHintIntensity;
-      bobBot.material.emissive.setHex(activeTheme.palette[(spinnerLevel + 1) % activeTheme.palette.length]);
+      bobBot.material.emissive.setHex(progressionColor(spinnerLevel, activeTheme.palette[1 % activeTheme.palette.length]));
       bobBot.material.emissiveIntensity = bobberHintIntensity * 0.45;
       const rippleScale = 1 + ((frameCount % 60) / 60) * 0.5;
       waterRing.scale.set(rippleScale, rippleScale, 1);
@@ -4373,6 +5050,7 @@
     }
 
     updateCamera();
+    updateMessageBandLayout();
   }
 
   // =========================================================================
@@ -4437,6 +5115,14 @@
     cabinLocks = 0;
     cabinLock.holdBall = null;
     cabinLock.holdTimer = 0;
+    cabinMissionIntro = null;
+    cabinMissionIntroSprite.visible = false;
+    cabinMissionIntroSprite.material.opacity = 0;
+    cabinSmokeParticles.forEach((particle) => {
+      particle.active = false;
+      particle.sprite.visible = false;
+      particle.sprite.material.opacity = 0;
+    });
     bankLevels.left = 1;
     bankLevels.right = 1;
     bumperLevel = 0;
@@ -4449,10 +5135,11 @@
     missionRemaining = 0;
     completedMissions.clear();
     bumpers.forEach((bumper, index) => {
-      bumper.color = activeTheme.palette[index % activeTheme.palette.length];
+      bumper.color = bumper.baseColor;
       bumper.hex = `#${bumper.color.toString(16).padStart(6, "0")}`;
     });
     updateBumperPalette();
+    updateSpinnerPalette();
     gameOver = false;
     tilted = false;
     tiltWarnings = 0;
@@ -4722,6 +5409,32 @@
         const targets = side === "left" ? deerTargets : rightTargets;
         targets.forEach((target) => { target.hit = true; });
         completeTargetBank(side);
+      },
+      forceFlyover() {
+        startBackglassFlyover();
+        backglassFlyoverFrame = 180;
+        return true;
+      },
+      flyoverState() {
+        return {
+          frame: backglassFlyoverFrame,
+          visible: backglassFlyoverSprite.visible,
+          opacity: backglassFlyoverSprite.material.opacity,
+          x: backglassFlyoverSprite.position.x,
+          y: backglassFlyoverSprite.position.y,
+        };
+      },
+      showDrainBanner,
+      messageBounds() {
+        const awardRect = awardStackEl?.getBoundingClientRect();
+        const drainRect = drainBannerEl?.getBoundingClientRect();
+        return {
+          playfieldTop: lastProjectedPlayfieldTop,
+          awardBottom: activeAwardRecord ? awardRect.bottom : null,
+          drainBottom: drainBannerEl?.classList.contains("visible") ? drainRect.bottom : null,
+          queuedAwards: awardQueue.length,
+          visibleToasts: activeAwardToasts.size,
+        };
       },
       enterCabin() {
         const ball = balls.find((item) => !item.inShooter) || balls[0];

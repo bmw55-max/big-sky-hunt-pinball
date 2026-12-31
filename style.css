@@ -192,34 +192,37 @@ html, body {
 .drain-banner {
   position: fixed;
   z-index: 24;
-  top: 50%;
+  top: calc(max(6px, env(safe-area-inset-top)) + 170px);
   left: 50%;
   width: max-content;
-  max-width: min(92vw, 760px);
-  padding: clamp(14px, 3vw, 24px) clamp(20px, 5vw, 48px);
-  border: 2px solid rgba(248, 215, 151, 0.95);
-  border-radius: 14px;
+  max-width: min(90vw, 760px);
+  padding: 6px clamp(10px, 2.5vw, 20px);
+  border: 1px solid rgba(248, 215, 151, 0.95);
+  border-radius: 10px;
   background: linear-gradient(145deg, rgba(32, 24, 18, 0.96), rgba(7, 10, 13, 0.94));
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.72), 0 0 30px rgba(219, 163, 82, 0.34);
+  box-shadow: 0 7px 22px rgba(0, 0, 0, 0.62), 0 0 18px rgba(219, 163, 82, 0.28);
   color: #fff0c7;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(21px, 6vw, 52px);
+  font-size: clamp(13px, 3.6vw, 20px);
   font-weight: 700;
   letter-spacing: 0.035em;
-  line-height: 1.15;
+  line-height: 1.1;
   text-align: center;
   text-shadow: 0 2px 3px #000, 0 0 18px rgba(244, 194, 108, 0.42);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transform: translate(-50%, -46%) scale(0.96);
+  transform: translate(-50%, -8px) scale(0.96);
   transition: opacity 160ms ease, transform 160ms ease, visibility 160ms;
 }
 
 .drain-banner.visible {
   opacity: 1;
   visibility: visible;
-  transform: translate(-50%, -50%) scale(1);
+  transform: translate(-50%, 0) scale(1);
 }
 
 .drain-banner.hidden {
@@ -230,31 +233,32 @@ html, body {
 .award-stack {
   position: fixed;
   z-index: 23;
-  top: calc(max(6px, env(safe-area-inset-top)) + 102px);
+  top: calc(max(6px, env(safe-area-inset-top)) + 122px);
   left: 50%;
   display: flex;
   width: min(90vw, 480px);
   flex-direction: column;
-  gap: 7px;
+  gap: 4px;
   transform: translateX(-50%);
   pointer-events: none;
 }
 
 .award-stack.challenge-layout {
-  top: calc(max(6px, env(safe-area-inset-top)) + 126px);
+  top: calc(max(6px, env(safe-area-inset-top)) + 144px);
 }
 
 .award-toast {
+  position: relative;
   display: flex;
-  min-height: 46px;
+  min-height: 34px;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  padding: 7px 12px;
+  gap: 6px;
+  padding: 3px 8px;
   border: 1px solid rgba(248, 215, 151, 0.94);
-  border-radius: 12px;
+  border-radius: 9px;
   background: linear-gradient(145deg, rgba(32, 24, 18, 0.96), rgba(7, 10, 13, 0.95));
-  box-shadow: 0 7px 22px rgba(0, 0, 0, 0.66), 0 0 22px rgba(219, 163, 82, 0.32);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.62), 0 0 16px rgba(219, 163, 82, 0.3);
   color: #fff0c7;
   opacity: 1;
   transform: translateY(0) scale(1);
@@ -273,10 +277,10 @@ html, body {
 }
 
 .award-image {
-  width: 43px;
-  height: 43px;
-  flex: 0 0 43px;
-  border: 2px solid #d7b66d;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border: 1px solid #d7b66d;
   border-radius: 50%;
   object-fit: cover;
   box-shadow: 0 0 12px rgba(242, 194, 93, 0.5);
@@ -292,7 +296,7 @@ html, body {
 }
 
 .award-title {
-  font: 700 clamp(16px, 4.5vw, 26px)/1.1 Georgia, "Times New Roman", serif;
+  font: 700 clamp(13px, 3.6vw, 20px)/1.05 Georgia, "Times New Roman", serif;
   letter-spacing: 0.025em;
   text-align: center;
   text-shadow: 0 2px 3px #000, 0 0 14px rgba(244, 194, 108, 0.42);
@@ -300,9 +304,23 @@ html, body {
 
 .award-points {
   color: #ffd45d;
-  font: 900 clamp(21px, 5.5vw, 30px)/1 "Courier New", monospace;
+  font: 900 clamp(10px, 2.8vw, 14px)/1 "Courier New", monospace;
   letter-spacing: 0.02em;
   text-shadow: 0 2px 3px #000, 0 0 14px rgba(255, 199, 64, 0.56);
+}
+
+.award-queue-count {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 23px;
+  padding: 2px 5px;
+  border: 1px solid #f8d797;
+  border-radius: 999px;
+  background: #49270b;
+  color: #ffe08a;
+  font: 800 10px/1.1 "Courier New", monospace;
+  text-align: center;
 }
 
 /* Overlays */

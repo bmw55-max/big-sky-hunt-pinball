@@ -502,6 +502,11 @@
     { x: 282, y: 88, r: 15, label: "N", lit: false, cooldown: 0 },
     { x: 347, y: 88, r: 15, label: "T", lit: false, cooldown: 0 },
   ];
+  const starRollovers = [
+    { x: 254, y: 590, r: 11, lit: false, cooldown: 0 },
+    { x: 254, y: 635, r: 11, lit: false, cooldown: 0 },
+    { x: 254, y: 680, r: 11, lit: false, cooldown: 0 },
+  ];
   rollovers.forEach((rollover, index) => {
     rollover.label = activeTheme.rolloverLetters[index];
   });
@@ -511,13 +516,13 @@
 
   // 7 3D Illuminated Montana Pop Bumpers
   const bumpers = [
-    { x: 196, y: 152, r: 20, points: 300, label: "PIKE",  color: 0x1a7fa0, hex: "#1a7fa0", rim: 0xbcefff, flash: 0, pitch: 0 },
-    { x: 312, y: 152, r: 20, points: 300, label: "BASS",  color: 0x228c6e, hex: "#228c6e", rim: 0xbff5e6, flash: 0, pitch: 1 },
-    { x: 155, y: 318, r: 23, points: 250, label: "BUCK",  color: 0xd9641e, hex: "#d9641e", rim: 0xffe17d, flash: 0, pitch: 2 },
-    { x: 353, y: 318, r: 23, points: 250, label: "ELK",   color: 0x2088cc, hex: "#2088cc", rim: 0xb5f4ff, flash: 0, pitch: 3 },
-    { x: 254, y: 365, r: 25, points: 350, label: "CAMP",  color: 0xd42c3c, hex: "#d42c3c", rim: 0xffd27d, flash: 0, pitch: 4 },
-    { x: 156, y: 406, r: 20, points: 300, label: "MOOSE", color: 0x2e944e, hex: "#2e944e", rim: 0xc4f5d2, flash: 0, pitch: 5 },
-    { x: 352, y: 406, r: 20, points: 300, label: "TROUT", color: 0x1c94a3, hex: "#1c94a3", rim: 0xbff4fa, flash: 0, pitch: 6 },
+    { x: 70, y: 140, r: 20, points: 300, label: "PIKE",  color: 0x1a7fa0, hex: "#1a7fa0", rim: 0xbcefff, flash: 0, pitch: 0 },
+    { x: 420, y: 105, r: 20, points: 300, label: "BASS",  color: 0x228c6e, hex: "#228c6e", rim: 0xbff5e6, flash: 0, pitch: 1 },
+    { x: 175, y: 350, r: 23, points: 250, label: "BUCK",  color: 0xd9641e, hex: "#d9641e", rim: 0xffe17d, flash: 0, pitch: 2 },
+    { x: 335, y: 350, r: 23, points: 250, label: "ELK",   color: 0x2088cc, hex: "#2088cc", rim: 0xb5f4ff, flash: 0, pitch: 3 },
+    { x: 190, y: 164, r: 25, points: 350, label: "CAMP",  color: 0xd42c3c, hex: "#d42c3c", rim: 0xffd27d, flash: 0, pitch: 4 },
+    { x: 125, y: 204, r: 20, points: 300, label: "MOOSE", color: 0x2e944e, hex: "#2e944e", rim: 0xc4f5d2, flash: 0, pitch: 5 },
+    { x: 298, y: 157, r: 20, points: 300, label: "TROUT", color: 0x1c94a3, hex: "#1c94a3", rim: 0xbff4fa, flash: 0, pitch: 6 },
   ];
   bumpers.forEach((bumper, index) => {
     bumper.label = activeTheme.bumperLabels[index];
@@ -632,10 +637,12 @@
         toWZ(sCz + Math.sin(angle) * sR)
       ));
     }
-    // Sweeping elevated chrome wireform habitrail down right side to right inlane
+    // Sweeping elevated chrome wireform habitrail down to the right inlane
     pts.push(new THREE.Vector3(toWX(476), toWY(36), toWZ(310)));
     pts.push(new THREE.Vector3(toWX(476), toWY(28), toWZ(470)));
-    pts.push(new THREE.Vector3(toWX(462), toWY(18), toWZ(545)));
+    pts.push(new THREE.Vector3(toWX(450), toWY(26), toWZ(485)));
+    pts.push(new THREE.Vector3(toWX(440), toWY(20), toWZ(500)));
+    pts.push(new THREE.Vector3(toWX(440), toWY(18), toWZ(545)));
     pts.push(new THREE.Vector3(toWX(444), toWY(10), toWZ(585)));
     return new THREE.CatmullRomCurve3(pts);
   }
@@ -658,9 +665,9 @@
     {
       side: "right",
       upper: true,
-      x: 444, y: 520, len: 46, radius: 7.5,
-      restAngle: Math.PI - 0.5, activeAngle: Math.PI + 0.5,
-      angle: Math.PI - 0.5, prevAngle: Math.PI - 0.5, angVel: 0,
+      x: 479, y: 520, len: 28, radius: 7.5,
+      restAngle: 4.2, activeAngle: 4.4,
+      angle: 4.2, prevAngle: 4.2, angVel: 0,
     },
   ];
 
@@ -3089,6 +3096,25 @@
     rolloverMeshes.push({ r, mat, glow });
   }
 
+  const starRolloverMeshes = starRollovers.map((r, index) => {
+    const color = activeTheme.palette[(index + 1) % activeTheme.palette.length];
+    const hex = `#${color.toString(16).padStart(6, "0")}`;
+    const mat = new THREE.MeshStandardMaterial({
+      map: makeCapTexture("★", hex),
+      color: 0xffffff,
+      emissive: color,
+      emissiveIntensity: 0.18,
+      roughness: 0.24,
+    });
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r.r * SCALE, r.r * SCALE, 0.08, 20), mat);
+    mesh.position.set(toWX(r.x), 0.04, toWZ(r.y));
+    tableGroup.add(mesh);
+    const glow = makeGlowSprite(color, 0.58, 0.08);
+    glow.sprite.position.set(toWX(r.x), 0.18, toWZ(r.y));
+    tableGroup.add(glow.sprite);
+    return { r, mat, glow };
+  });
+
   // 12. Theme-specific center target on the shared fishingSpot sensor
   const centerRoot = new THREE.Group();
   centerRoot.position.set(toWX(fishingSpot.x), 0, toWZ(fishingSpot.y));
@@ -4547,6 +4573,24 @@
     spawnSparks(bumper.x, bumper.y, bumper.color, 10, 18);
   }
 
+  function recordStarRolloverHit(rollover, index) {
+    if (!rollover || rollover.lit || rollover.cooldown > 0) return false;
+    rollover.lit = true;
+    rollover.cooldown = 24;
+    const points = 100 * (bumperLevel + 1);
+    addScore(points, `STAR ROLLOVER +${points}!`);
+    if (starRollovers.every((star) => star.lit)) {
+      starRollovers.forEach((star) => {
+        star.lit = false;
+        star.cooldown = Math.max(star.cooldown, 24);
+      });
+      sound.fanfare();
+      addScore(2500, "★ ALL 3 STARS LIT — +2,500! ★");
+    }
+    sound.rollover(index);
+    return true;
+  }
+
   function recordSpinnerSpin() {
     spinnerTotal++;
     recordMissionProgress("spin");
@@ -5149,6 +5193,7 @@
     for (const t of deerTargets) if (t.flash > 0) t.flash--;
     for (const t of rightTargets) if (t.flash > 0) t.flash--;
     for (const r of rollovers) if (r.cooldown > 0) r.cooldown--;
+    for (const r of starRollovers) if (r.cooldown > 0) r.cooldown--;
     if (leftLoopGate.flash > 0) leftLoopGate.flash--;
     if (rightRampGate.flash > 0) rightRampGate.flash--;
 
@@ -5320,6 +5365,12 @@
             sound.fanfare();
             addScore(1500, `★ ${activeTheme.title} MULTIPLIER NOW ${multiplier}X! ★`);
           }
+        }
+      });
+
+      starRollovers.forEach((r, idx) => {
+        if (!r.lit && r.cooldown === 0 && Math.hypot(ball.x - r.x, ball.y - r.y) < r.r + BALL_R) {
+          recordStarRolloverHit(r, idx);
         }
       });
 
@@ -5793,6 +5844,10 @@
       rm.mat.emissiveIntensity = rm.r.lit ? 2.2 : 0.22;
       rm.glow.material.opacity = rm.r.lit ? 0.8 : 0.08;
     }
+    for (const rm of starRolloverMeshes) {
+      rm.mat.emissiveIntensity = rm.r.lit ? 2.4 : 0.16;
+      rm.glow.material.opacity = rm.r.lit ? 0.88 : 0.06;
+    }
 
     if (activeThemeId === "fishing") {
       const bobSpeed = puzzles.fishStep === 2 ? 0.38 : 0.09;
@@ -6071,6 +6126,7 @@
     rightTargets.forEach((t) => { t.hit = false; t.flash = 0; });
     bumpers.forEach((bumper) => { bumper.flash = 0; });
     rollovers.forEach((r) => (r.lit = false));
+    starRollovers.forEach((r) => { r.lit = false; r.cooldown = 0; });
     gameoverOverlay.classList.add("hidden");
     tiltOverlay.classList.add("hidden");
     hideDrainBanner();
@@ -6389,6 +6445,8 @@
     },
     get themePalette() { return [...activeTheme.palette]; },
     get bumperColors() { return bumpers.map((bumper) => bumper.color); },
+    get bumperLayout() { return bumpers.map(({ x, y, r, label }) => ({ x, y, r, label })); },
+    get starRolloverState() { return starRollovers.map(({ x, y, lit }) => ({ x, y, lit })); },
     get bumperLevel() { return bumperLevel; },
     get bumperHits() { return bumperHits; },
     get spinnerLevel() { return spinnerLevel; },
@@ -6485,6 +6543,9 @@
         bumper.flash = 0;
         recordBumperHit(bumper);
         return true;
+      },
+      hitStarRollover(index) {
+        return recordStarRolloverHit(starRollovers[index], index);
       },
       spinnerSpin(amount = 1) {
         for (let spin = 0; spin < amount; spin++) recordSpinnerSpin();

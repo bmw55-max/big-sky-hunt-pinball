@@ -2922,6 +2922,7 @@
       fish: options.fish === true,
       baseY: options.baseY ?? 0.04,
       tiltX: options.tiltX ?? 0,
+      landscapeTiltX: options.landscapeTiltX ?? options.tiltX ?? 0,
       phase: Math.random() * Math.PI * 2,
       reaction: 0,
       hitState: false,
@@ -2962,7 +2963,8 @@
     const leap = creature.fish && leapFrame < 38 ? Math.sin(leapFrame / 38 * Math.PI) : 0;
     creature.root.position.y = creature.baseY + idle * 0.018 + pulse * 0.2 + leap * 0.42;
     creature.root.scale.setScalar(1 + idle * 0.015);
-    creature.root.rotation.x = creature.tiltX;
+    const portraitView = window.innerWidth / window.innerHeight < 0.85;
+    creature.root.rotation.x = portraitView ? creature.tiltX : creature.landscapeTiltX;
     creature.root.rotation.z = idle * 0.012 + pulse * 0.2 + leap * 0.32;
     creature.anchor.getWorldPosition(animalWorldPosition);
     creature.root.rotation.y = Math.atan2(camera.position.x - animalWorldPosition.x, camera.position.z - animalWorldPosition.z);
@@ -2990,11 +2992,11 @@
 
   if (activeThemeId === "hunting") {
     bossBearCreature = createPhotoStandee(grizzlyGroup, [0, 0, 0.32], "grizzly_bear", 2.75, 2.1, { baseY: 0.42 });
-    decorativeCreatures.push(createPhotoStandee(tableGroup, [toWX(78.5), 0.925, toWZ(830) + 0.1], "whitetail_buck", 6.8, 6.0, { bankSide: "left", tiltX: -0.3 }));
-    decorativeCreatures.push(createPhotoStandee(tableGroup, [toWX(421), 0.925, toWZ(830) + 0.1], "bull_elk", 5.1, 6.0, { bankSide: "right", flip: true, tiltX: -0.3 }));
+    decorativeCreatures.push(createPhotoStandee(tableGroup, [toWX(78.5), 0.925, toWZ(860) + 0.3], "whitetail_buck", 6.8, 6.0, { bankSide: "left", tiltX: -0.3, landscapeTiltX: 0 }));
+    decorativeCreatures.push(createPhotoStandee(tableGroup, [toWX(421), 0.925, toWZ(860) + 0.3], "bull_elk", 5.1, 6.0, { bankSide: "right", flip: true, tiltX: -0.3, landscapeTiltX: 0 }));
   } else if (activeThemeId === "fishing") {
-    decorativeCreatures.push(createPhotoStandee(tableGroup, [toWX(78.5), 0.925, toWZ(830) + 0.1], "rainbow_trout", 3.2, 6.0, { bankSide: "left", fish: true, flip: true, tiltX: -0.3 }));
-    decorativeCreatures.push(createPhotoStandee(tableGroup, [toWX(421), 0.925, toWZ(830) + 0.1], "largemouth_bass", 2.65, 6.0, { bankSide: "right", fish: true, flip: true, tiltX: -0.3 }));
+    decorativeCreatures.push(createPhotoStandee(tableGroup, [toWX(78.5), 0.925, toWZ(860) + 0.3], "rainbow_trout", 3.2, 6.0, { bankSide: "left", fish: true, flip: true, tiltX: -0.3, landscapeTiltX: 0 }));
+    decorativeCreatures.push(createPhotoStandee(tableGroup, [toWX(421), 0.925, toWZ(860) + 0.3], "largemouth_bass", 2.65, 6.0, { bankSide: "right", fish: true, flip: true, tiltX: -0.3, landscapeTiltX: 0 }));
   }
 
   // 11. 3D Standup Targets (W-T-M & R-A-M) + M-O-N-T Rollover Inserts

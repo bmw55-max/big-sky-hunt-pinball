@@ -210,39 +210,40 @@
     },
     wizard: {
       title: "WIZARD ACADEMY",
-      subtitle: "SPELLBOUND PINBALL",
-      gameOverTitle: "TERM COMPLETE",
+      subtitle: "STARFALL CONSERVATORY",
+      story: "At Starfall Conservatory, apprentices must restore the Moon-lantern before dawn: distill aurora glass, align the star orrery, wake a clockwork familiar, and guide the light home.",
+      gameOverTitle: "DAWN RESTORED",
       finalModeName: "GRAND ARCANE TRIAL",
       backglassTitle: "WIZARD ACADEMY",
-      backglassSubtitle: "SPELLBOUND PINBALL",
-      palette: [0xd2944d, 0x6c92d1, 0x66b39a, 0xb372c1, 0xd3bb69],
+      backglassSubtitle: "STARFALL CONSERVATORY",
+      palette: [0x9c63e7, 0x57d1c3, 0xf2c55a, 0x83a8ff, 0xe184f0],
       art: { backdrop: "wizardCastle", secondary: "wizardCastle", left: "wizardCastle", right: "wizardCastle", preview: "wizard_castle.jpg" },
-      bumperLabels: ["EMBER", "FROST", "STORM", "RUNE", "OWL", "POTION", "STAR"],
-      targetLabels: { left: ["R", "U", "N"], right: ["E", "S", "T"] },
-      bankNames: { left: "RUNE", right: "SPELL" },
-      bossName: "DRAGON",
-      spinnerNames: ["RUNE SPINNER", "ORRERY SPINNER"],
-      shotLabels: { leftLoop: "SPELL LOOP", rightSpiral: "ORRERY SPIRAL", cabin: "TOWER CHAMBER" },
-      rolloverLetters: ["R", "U", "N", "E"],
-      puzzleHeading: "WIZARD ACADEMY LESSONS",
+      bumperLabels: ["EMBER", "GLASS", "GALE", "SIGIL", "OWL", "MOON", "STAR"],
+      targetLabels: { left: ["S", "I", "G"], right: ["L", "U", "N"] },
+      bankNames: { left: "SIGIL", right: "LANTERN" },
+      bossName: "CLOCKWORK FAMILIAR",
+      spinnerNames: ["ARCANE GEAR", "STAR ORRERY"],
+      shotLabels: { leftLoop: "AURORA LOOP", rightSpiral: "STAR ORRERY", cabin: "LANTERN TOWER" },
+      rolloverLetters: ["L", "U", "N", "A"],
+      puzzleHeading: "STARFALL CONSERVATORY",
       callouts: {
-        newGame: "LESSON READY — LAUNCH TO BEGIN",
-        leftLoop: "SPELL LOOP — CAST INTO THE ORRERY!",
-        rightSpiral: "ORRERY SPIRAL ACTIVATED!",
-        cabin: "TOWER CHAMBER LOCK",
+        newGame: "STARFALL CONSERVATORY — LANTERN RITE AWAITS",
+        leftLoop: "AURORA LOOP — GUIDE THE GLASS LIGHT!",
+        rightSpiral: "STAR ORRERY — ALIGN THE CONSTELLATION!",
+        cabin: "LANTERN TOWER LOCK",
       },
       puzzles: [
-        ["1. RUNE BANK", "Light all three rune targets in any order."],
-        ["2. ORRERY LESSON", "Ride the spell loop, then clear the orrery spiral."],
-        ["3. DRAGON DUEL", "Strike the guardian five times."],
-        ["4. POTION BREWING", "Hit the potion marker three times."],
-        ["5. SPELLBOUND GRAND SLAM", "Complete all four academy lessons."],
+        ["1. SIGIL CHARGERS", "Light all three crystal sigils in any order."],
+        ["2. ORRERY ALIGNMENT", "Ride the AURORA LOOP, then clear the STAR ORRERY."],
+        ["3. CLOCKWORK FAMILIAR", "Strike the familiar five times."],
+        ["4. MOONLANTERN BREW", "Hit the Moon-lantern vessel three times."],
+        ["5. RITE OF FIRST LIGHT", "Complete all four Starfall Conservatory lessons."],
       ],
       missions: [
-        { id: "potion", title: "Brew the Potion", track: "leftTarget", required: 3, trackText: "Light the runes {n}/3", guideTrack: "3 rune targets", shot: "leftLoop", shotText: "Shoot the SPELL LOOP!", banner: "POTION BREWED!", bonus: 70000 },
-        { id: "dragon", title: "Dragon Duel", track: "spin", required: 20, trackText: "Turn the runes {n}/20", guideTrack: "20 rune spins", shot: "rightSpiral", shotText: "Shoot the ORRERY SPIRAL!", banner: "DUEL WON!", bonus: 90000 },
-        { id: "broom", title: "Broom Race", track: "boss", required: 4, trackText: "Strike the guardian {n}/4", guideTrack: "4 guardian hits", shot: "cabin", shotText: "Shoot the TOWER CHAMBER!", banner: "RACE WON!", bonus: 110000 },
-        { id: "tournament", title: "Spell Tournament", track: "bobber", required: 2, trackText: "Hit potion markers {n}/2", guideTrack: "2 potion markers", shot: "leftLoop", shotText: "Shoot the SPELL LOOP!", banner: "TOURNAMENT WON!", bonus: 80000 },
+        { id: "auroraDistillation", title: "Aurora Distillation", track: "leftTarget", required: 3, trackText: "Charge the crystal sigils {n}/3", guideTrack: "3 crystal sigils", shot: "leftLoop", shotText: "Shoot the AURORA LOOP!", banner: "AURORA DISTILLED!", bonus: 70000 },
+        { id: "orreryAlignment", title: "Orrery Alignment", track: "spin", required: 20, trackText: "Turn the star orrery {n}/20", guideTrack: "20 orrery rotations", shot: "rightSpiral", shotText: "Shoot the STAR ORRERY!", banner: "ORRERY ALIGNED!", bonus: 90000 },
+        { id: "clockworkFamiliar", title: "Clockwork Familiar", track: "boss", required: 4, trackText: "Wake the owl familiar {n}/4", guideTrack: "4 familiar strikes", shot: "cabin", shotText: "Shoot the LANTERN TOWER!", banner: "FAMILIAR AWAKENED!", bonus: 110000 },
+        { id: "moonLantern", title: "Moon-lantern Rescue", track: "bobber", required: 2, trackText: "Charge the Moon-lantern {n}/2", guideTrack: "2 Moon-lantern hits", shot: "leftLoop", shotText: "Shoot the AURORA LOOP!", banner: "FIRST LIGHT RETURNED!", bonus: 80000 },
       ],
     },
   };
@@ -262,8 +263,8 @@
     { id: "hunt-missions", themeId: "hunting", kind: "missions", target: 2, hud: "BIG SKY HUNT · MISSIONS", title: "Finish 2 missions on one ball in Big Sky Hunt" },
     { id: "hunt-frenzy", themeId: "hunting", kind: "frenzy", target: 2, hud: "BIG SKY HUNT · FRENZIES", title: "Start FRENZY twice in Big Sky Hunt" },
     { id: "raiders-score", themeId: "space", kind: "score", target: 450000, hud: "STAR RAIDERS · SCORE", title: "Score 450,000 in Star Raiders" },
-    { id: "academy-frenzy", themeId: "wizard", kind: "frenzy", target: 2, hud: "WIZARD ACADEMY · FRENZIES", title: "Start FRENZY twice in Wizard Academy" },
-    { id: "academy-lessons", themeId: "wizard", kind: "missions", target: 2, hud: "WIZARD ACADEMY · LESSONS", title: "Complete 2 Academy lessons on one ball" },
+    { id: "academy-frenzy", themeId: "wizard", kind: "frenzy", target: 2, hud: "STARFALL · FRENZIES", title: "Start FRENZY twice at Starfall Conservatory" },
+    { id: "academy-lessons", themeId: "wizard", kind: "missions", target: 2, hud: "STARFALL · LESSONS", title: "Complete 2 Conservatory lessons on one ball" },
   ];
   const validDailySeed = (value) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ""))) return null;
@@ -554,7 +555,7 @@
     hunting: 0x38e4ff,
     space: 0x48a9ee,
     fishing: 0x2f7fa8,
-    wizard: 0xb372c1,
+    wizard: 0x9c63e7,
   }[activeThemeId] || 0x38e4ff;
 
   // 3D Vertical 360° Big Sky Loop-de-Loop Ramp (Left Entrance)
@@ -1326,6 +1327,75 @@
     drawSpaceLaser(g, 470, 442, 406, 422, "#ff554d", 1.5);
   }
 
+  function drawStarfallSigil(g, x, y, radius, opacity = 1) {
+    g.save();
+    g.globalAlpha *= opacity;
+    g.translate(x, y);
+    g.strokeStyle = "#9e72ef";
+    g.fillStyle = "#d9c4ff";
+    g.lineWidth = Math.max(1, radius * 0.012);
+    g.shadowColor = "#7c58d8";
+    g.shadowBlur = radius * 0.14;
+    g.beginPath();
+    g.arc(0, 0, radius, 0, Math.PI * 2);
+    g.arc(0, 0, radius * 0.72, 0, Math.PI * 2);
+    g.stroke();
+    g.strokeStyle = "#62d7cb";
+    g.beginPath();
+    g.ellipse(0, 0, radius * 0.84, radius * 0.34, -Math.PI / 5, 0, Math.PI * 2);
+    g.ellipse(0, 0, radius * 0.84, radius * 0.34, Math.PI / 5, 0, Math.PI * 2);
+    g.stroke();
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      const inner = radius * 0.72;
+      const outer = radius * (i % 2 ? 0.9 : 1);
+      g.beginPath();
+      g.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+      g.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+      g.stroke();
+      g.beginPath();
+      g.arc(Math.cos(angle) * outer, Math.sin(angle) * outer, Math.max(1.5, radius * 0.025), 0, Math.PI * 2);
+      g.fill();
+    }
+    g.rotate(Math.PI / 4);
+    g.beginPath();
+    g.moveTo(0, -radius * 0.38);
+    g.lineTo(radius * 0.12, 0);
+    g.lineTo(0, radius * 0.38);
+    g.lineTo(-radius * 0.12, 0);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+
+  function drawStarfallBackglassMagic(g) {
+    const veil = g.createRadialGradient(512, 150, 12, 512, 150, 360);
+    veil.addColorStop(0, "rgba(157, 104, 235, 0.38)");
+    veil.addColorStop(0.48, "rgba(87, 209, 195, 0.12)");
+    veil.addColorStop(1, "rgba(24, 16, 54, 0)");
+    g.fillStyle = veil;
+    g.fillRect(138, 20, 748, 246);
+    drawStarfallSigil(g, 512, 140, 126, 0.42);
+    const stars = [[302, 86], [342, 126], [378, 72], [656, 84], [686, 132], [722, 76], [441, 74], [586, 68]];
+    g.strokeStyle = "rgba(193, 231, 227, 0.44)";
+    g.lineWidth = 1.5;
+    g.beginPath();
+    for (let i = 0; i < stars.length - 1; i++) {
+      g.moveTo(stars[i][0], stars[i][1]);
+      g.lineTo(stars[i + 1][0], stars[i + 1][1]);
+    }
+    g.stroke();
+    for (const [sx, sy] of stars) {
+      g.fillStyle = "#dbfff1";
+      g.shadowColor = "#62d7cb";
+      g.shadowBlur = 12;
+      g.beginPath();
+      g.arc(sx, sy, 3.5, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.shadowBlur = 0;
+  }
+
   function createPlayfieldTexture() {
     const texCanvas = document.createElement("canvas");
     const textureHeight = isPhoneViewport() ? 1536 : 2048;
@@ -1364,6 +1434,10 @@
         vignette.addColorStop(1, "rgba(5, 8, 7, 0.42)");
         g.fillStyle = vignette;
         g.fillRect(0, 0, W, H);
+        if (activeThemeId === "wizard") {
+          drawStarfallSigil(g, 254, 312, 105, 0.2);
+          drawStarfallSigil(g, 254, 472, 62, 0.13);
+        }
         if (activeThemeId === "hunting") {
           drawDeerArt(g, photos.muleDeer, 30, 440, 180);
           drawDeerArt(g, photos.whitetailBuck, 330, 492, 68, 0.01, 0.06);
@@ -1497,7 +1571,7 @@
           472,
           56,
           38,
-          activeThemeId === "hunting" ? "SQUIRREL" : activeThemeId === "fishing" ? "RAINBOW TROUT" : "POTION",
+          activeThemeId === "hunting" ? "SQUIRREL" : activeThemeId === "fishing" ? "RAINBOW TROUT" : "MOON BREW",
           activeThemeId === "fishing" ? 6 : 7,
         );
       }
@@ -1729,6 +1803,7 @@
         shade.addColorStop(1, "rgba(10, 12, 10, 0.82)");
         g.fillStyle = shade;
         g.fillRect(0, 0, c.width, c.height);
+        if (activeThemeId === "wizard") drawStarfallBackglassMagic(g);
       }
       g.strokeStyle = "rgba(221, 187, 123, 0.95)";
       g.lineWidth = 5;
@@ -1738,6 +1813,10 @@
       } else {
         drawFramedPhoto(photos[activeTheme.art.left], 58, 220, 186, 142);
         drawFramedPhoto(photos[activeTheme.art.right], 780, 220, 186, 142);
+        if (activeThemeId === "wizard") {
+          drawStarfallSigil(g, 151, 291, 54, 0.72);
+          drawStarfallSigil(g, 873, 291, 54, 0.72);
+        }
       }
       g.save();
       g.textAlign = "center";
@@ -2359,6 +2438,7 @@
       glow.addColorStop(1, "rgba(122, 82, 190, 0)");
       g.fillStyle = glow;
       g.fillRect(64, 34, 384, 384);
+      drawStarfallSigil(g, 256, 226, 136, 0.38);
       for (let i = 0; i < 9; i++) {
         const angle = frame * 0.035 + i * 2.4;
         const radius = 58 + (i % 3) * 28;
@@ -2833,6 +2913,7 @@
   let beaconCrystal = null;
   let beaconOrbitRing = null;
   let potionLiquidMat = null;
+  const wizardPotionBubbles = [];
   const centerHintMaterials = [];
   const addCenterHintMaterial = (material, baseIntensity, hintBoost = 2.4) => {
     centerHintMaterials.push({ material, baseIntensity, hintBoost });
@@ -3399,8 +3480,8 @@
     addCenterHintMaterial(glassMat, 0.08, 1.5);
 
     potionLiquidMat = new THREE.MeshPhysicalMaterial({
-      color: 0x30d66f,
-      emissive: 0x0a9f45,
+      color: 0x4de0c7,
+      emissive: 0x168b8b,
       emissiveIntensity: 0.85,
       roughness: 0.2,
       metalness: 0.05,
@@ -3410,6 +3491,19 @@
     potionLiquid.position.y = 0.38;
     centerModel.add(potionLiquid);
     addCenterHintMaterial(potionLiquidMat, 0.85, 2.6);
+    if (activeThemeId === "wizard") {
+      for (let i = 0; i < 6; i++) {
+        const bubbleMaterial = new THREE.MeshBasicMaterial({
+          color: i % 3 === 0 ? 0xf2c55a : i % 2 ? 0xb987ff : 0x72f1da,
+          transparent: true,
+          opacity: 0.5,
+          depthWrite: false,
+        });
+        const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.055 + (i % 2) * 0.018, 8, 6), bubbleMaterial);
+        centerModel.add(bubble);
+        wizardPotionBubbles.push({ mesh: bubble, phase: i / 6, radius: 0.2 + (i % 3) * 0.06 });
+      }
+    }
 
     const flaskNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.32, 14), glassMat);
     flaskNeck.position.y = 1.1;
@@ -4053,7 +4147,7 @@
   function centerTargetLabel() {
     return activeThemeId === "hunting" ? "SQUIRREL"
       : activeThemeId === "fishing" ? "TROUT"
-        : activeThemeId === "space" ? "BEACON" : "POTION";
+        : activeThemeId === "space" ? "BEACON" : "MOON BREW";
   }
 
   function startFrenzy() {
@@ -4243,7 +4337,8 @@
     if (!howToThemeEl || !howToPadsEl || !howToMissionsIntroEl || !howToMissionListEl || !howToExtrasEl) return;
     howToThemeEl.textContent = `${activeTheme.title} · ${activeTheme.subtitle}`;
     howToPadsEl.textContent = `Hit all 3 ${activeTheme.bankNames.left} or all 3 ${activeTheme.bankNames.right} pads. A complete bank scores 5,000 × its level; pads change color and the bonus grows.`;
-    howToMissionsIntroEl.textContent = `Clear either bank to light MISSION READY, then shoot the ${activeTheme.shotLabels.cabin}. Finish Step 1 and Step 2 within 45 seconds.`;
+    const missionGuide = `Clear either bank to light MISSION READY, then shoot the ${activeTheme.shotLabels.cabin}. Finish Step 1 and Step 2 within 45 seconds.`;
+    howToMissionsIntroEl.textContent = activeTheme.story ? `${activeTheme.story} ${missionGuide}` : missionGuide;
     const grandSlamText = activeTheme.grandSlamText || "GRAND SLAM";
     howToExtrasEl.textContent = `Bumpers level up every 25 hits; spinners level up every 40 spins. Complete all 4 missions on one ball for ${grandSlamText} +250,000 and ${activeTheme.finalModeName}: 60 seconds of 2-ball multiball, with lit shots starting at 250,000 and growing by 50,000. Hit the center target 5 times on one ball for a 20-second FRENZY; all scoring doubles.`;
     howToMissionListEl.replaceChildren();
@@ -4379,7 +4474,7 @@
     }
     if (pFishItem) {
       pFishItem.classList.toggle("beaten", puzzles.fishBeaten);
-      const centerTargetLabel = activeThemeId === "hunting" ? "SQUIRREL" : activeThemeId === "fishing" ? "TROUT" : activeThemeId === "space" ? "BEACON" : "POTION";
+      const centerTargetLabel = activeThemeId === "hunting" ? "SQUIRREL" : activeThemeId === "fishing" ? "TROUT" : activeThemeId === "space" ? "BEACON" : "MOON BREW";
       sFish.textContent = puzzles.fishBeaten
         ? `${centerTargetLabel} ${fishCaught}`
         : puzzles.fishStep === 2 ? `${centerTargetLabel} HIT!` : `${puzzles.fishStep}/3`;
@@ -5347,7 +5442,20 @@
         beaconCrystal.rotation.y = frameCount * (centerJumpActive ? 0.2 : 0.018);
         beaconOrbitRing.rotation.z = 0.46 + frameCount * (centerJumpActive ? 0.065 : 0.01);
       } else if (potionLiquidMat) {
-        potionLiquidMat.emissiveIntensity = 0.85 + (Math.sin(frameCount * 0.09) + 1) * 0.18;
+        const brewPulse = (Math.sin(frameCount * 0.09) + 1) * 0.18;
+        potionLiquidMat.emissiveIntensity = 0.85 + brewPulse + (centerJumpActive ? 0.8 : 0);
+        wizardPotionBubbles.forEach((bubble, i) => {
+          const rate = centerJumpActive ? 0.095 : 0.026;
+          const phase = (frameCount * rate / (Math.PI * 2) + bubble.phase) % 1;
+          const angle = frameCount * rate + i * Math.PI / 3;
+          bubble.mesh.position.set(
+            Math.cos(angle) * bubble.radius,
+            0.22 + phase * (centerJumpActive ? 1.24 : 0.72),
+            Math.sin(angle) * bubble.radius * 0.72,
+          );
+          bubble.mesh.scale.setScalar(0.65 + Math.sin(phase * Math.PI) * (centerJumpActive ? 1.2 : 0.65));
+          bubble.mesh.material.opacity = (0.3 + brewPulse) * (centerJumpActive ? 1 : 1 - phase * 0.48);
+        });
       }
 
       const hintGlow = centerMissionHint ? (hintPulse ? 1 : 0.08) : 0;

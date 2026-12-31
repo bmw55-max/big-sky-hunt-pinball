@@ -496,10 +496,9 @@ html, body {
 }
 
 .howto-mission-line {
-  overflow-x: auto;
+  overflow-wrap: anywhere;
   color: #cfdbd6;
   font: 700 clamp(9px, 2.55vw, 11px)/1.25 "Trebuchet MS", sans-serif;
-  white-space: nowrap;
 }
 
 .howto-actions {

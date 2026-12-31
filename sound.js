@@ -559,22 +559,31 @@ class PinballSound {
     if (!ctx) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
+    const vibrato = ctx.createOscillator();
     const gain = ctx.createGain();
+    const vibratoGain = ctx.createGain();
     const filter = ctx.createBiquadFilter();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(250, now);
-    osc.frequency.exponentialRampToValueAtTime(820, now + 0.34);
-    osc.frequency.exponentialRampToValueAtTime(460, now + 0.82);
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(390, now);
+    osc.frequency.exponentialRampToValueAtTime(1120, now + 0.4);
+    osc.frequency.exponentialRampToValueAtTime(760, now + 0.88);
+    vibrato.type = "sine";
+    vibrato.frequency.setValueAtTime(5.4, now);
+    vibratoGain.gain.setValueAtTime(16, now);
+    vibrato.connect(vibratoGain);
+    vibratoGain.connect(osc.frequency);
     filter.type = "bandpass";
-    filter.frequency.setValueAtTime(900, now);
-    filter.Q.value = 2.2;
-    gain.gain.setValueAtTime(0.18, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.84);
+    filter.frequency.setValueAtTime(1450, now);
+    filter.Q.value = 1.15;
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
     osc.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
+    vibrato.start(now);
+    vibrato.stop(now + 0.92);
     osc.start(now);
-    osc.stop(now + 0.86);
+    osc.stop(now + 0.92);
   }
 
   turkeyGobble() {

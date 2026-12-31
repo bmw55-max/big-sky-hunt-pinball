@@ -2822,183 +2822,177 @@
   grizzlyGroup.add(bossRing);
   tableGroup.add(grizzlyGroup);
 
-  function addAnimalMesh(parent, geometry, material, position, scale = null) {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(...position);
-    if (scale) mesh.scale.set(...scale);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
-  }
+  const animalShadowTexture = (() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const context = canvas.getContext("2d");
+    const gradient = context.createRadialGradient(64, 64, 4, 64, 64, 62);
+    gradient.addColorStop(0, "rgba(0,0,0,0.38)");
+    gradient.addColorStop(0.58, "rgba(0,0,0,0.2)");
+    gradient.addColorStop(1, "rgba(0,0,0,0)");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(canvas);
+  })();
+  const animalRippleTexture = (() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 64;
+    const context = canvas.getContext("2d");
+    for (let index = 0; index < 3; index++) {
+      context.beginPath();
+      context.ellipse(64, 32, 18 + index * 15, 9 + index * 4, 0, 0, Math.PI * 2);
+      context.strokeStyle = `rgba(116,207,225,${0.42 - index * 0.1})`;
+      context.lineWidth = 2;
+      context.stroke();
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.encoding = THREE.sRGBEncoding;
+    return texture;
+  })();
+  animalShadowTexture.encoding = THREE.sRGBEncoding;
+  const animalWorldPosition = new THREE.Vector3();
 
-  function addAnimalSegment(parent, start, end, radius, material) {
-    const from = new THREE.Vector3(...start);
-    const to = new THREE.Vector3(...end);
-    const direction = to.clone().sub(from);
-    const segment = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.78, radius, direction.length(), 7),
-      material
+  function createPhotoStandee(parent, position, assetName, height, maxWidth, options = {}) {
+    const anchor = new THREE.Group();
+    anchor.position.set(...position);
+    parent.add(anchor);
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ map: animalShadowTexture, transparent: true, opacity: 0.32, depthWrite: false })
     );
-    segment.position.copy(from.add(to).multiplyScalar(0.5));
-    segment.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
-    segment.castShadow = true;
-    segment.receiveShadow = true;
-    parent.add(segment);
-    return segment;
-  }
-
-  function createDeerFigure(x, y, scale, bankSide, kind, facingLeft = false) {
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.025;
+    anchor.add(shadow);
     const root = new THREE.Group();
-    root.position.set(toWX(x), 0.04, toWZ(y));
-    root.scale.set(facingLeft ? -scale : scale, scale, scale);
-    const coat = new THREE.MeshStandardMaterial({ color: kind === "elk" ? 0x59402d : 0x98623c, roughness: 0.86 });
-    const lightCoat = new THREE.MeshStandardMaterial({ color: kind === "elk" ? 0xb78b5d : 0xd7b98c, roughness: 0.9 });
-    const hoof = new THREE.MeshStandardMaterial({ color: 0x30231b, roughness: 0.92 });
-    const antler = new THREE.MeshStandardMaterial({ color: 0xd6c6a1, roughness: 0.8 });
-    const eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x140e0b, roughness: 0.1, clearcoat: 1 });
-    const body = addAnimalMesh(root, new THREE.SphereGeometry(0.56, 12, 8), coat, [0, 0.64, 0], [1.2, 0.54, 0.55]);
-    addAnimalMesh(root, new THREE.SphereGeometry(0.34, 10, 8), lightCoat, [0.03, 0.43, 0], [0.84, 0.48, 0.5]);
-    addAnimalMesh(root, new THREE.SphereGeometry(0.36, 10, 8), coat, [0.39, 0.79, 0], [0.7, 0.82, 0.66]);
-    const neck = addAnimalMesh(root, new THREE.SphereGeometry(0.26, 10, 8), coat, [0.48, 1.03, 0], [0.58, 1.1, 0.62]);
-    neck.rotation.z = -0.28;
-    const head = new THREE.Group();
-    head.position.set(0.66, 1.32, 0);
-    root.add(head);
-    addAnimalMesh(head, new THREE.SphereGeometry(0.27, 12, 9), coat, [0.06, 0.03, 0], [1, 0.78, 0.76]);
-    addAnimalMesh(head, new THREE.SphereGeometry(0.16, 10, 8), lightCoat, [0.26, -0.08, 0], [1.2, 0.72, 0.75]);
-    addAnimalMesh(head, new THREE.SphereGeometry(0.065, 10, 8), hoof, [0.42, -0.04, 0]);
-    for (const side of [-1, 1]) {
-      addAnimalMesh(head, new THREE.SphereGeometry(0.045, 8, 6), eyeMat, [0.13, 0.08, side * 0.19]);
-      addAnimalMesh(head, new THREE.SphereGeometry(0.12, 8, 6), coat, [-0.12, 0.19, side * 0.2], [0.55, 0.38, 0.42]);
-      addAnimalSegment(root, [0.37, 0.63, side * 0.21], [0.38, 0.09, side * 0.23], 0.055, coat);
-      addAnimalSegment(root, [-0.39, 0.6, side * 0.2], [-0.46, 0.09, side * 0.22], 0.06, coat);
-      addAnimalMesh(root, new THREE.CylinderGeometry(0.075, 0.07, 0.11, 7), hoof, [0.38, 0.06, side * 0.23]);
-      addAnimalMesh(root, new THREE.CylinderGeometry(0.075, 0.07, 0.11, 7), hoof, [-0.46, 0.06, side * 0.22]);
-    }
-    const tail = new THREE.Group();
-    tail.position.set(-0.61, 0.83, 0);
-    addAnimalMesh(tail, new THREE.SphereGeometry(0.15, 8, 6), lightCoat, [-0.05, 0.02, 0], [0.75, 0.6, 0.7]);
-    root.add(tail);
-    for (const side of [-1, 1]) {
-      const start = [0, 0.2, side * 0.1];
-      const crown = [0.01, 0.49, side * 0.19];
-      const tip = [0.12, kind === "elk" ? 0.82 : 0.72, side * (kind === "elk" ? 0.45 : 0.37)];
-      addAnimalSegment(head, start, crown, 0.045, antler);
-      addAnimalSegment(head, crown, tip, 0.032, antler);
-      addAnimalSegment(head, crown, [-0.18, 0.63, side * 0.33], 0.027, antler);
-      addAnimalSegment(head, tip, [0.2, tip[1] + 0.12, side * 0.48], 0.023, antler);
-      if (kind === "elk") addAnimalSegment(head, [0.04, 0.53, side * 0.2], [-0.02, 0.72, side * 0.35], 0.025, antler);
-    }
-    tableGroup.add(root);
-    return { root, body, head, tail, bankSide, baseY: 0.04, baseRotationY: 0, phase: Math.random() * Math.PI * 2, reaction: 0 };
-  }
+    root.position.y = options.baseY ?? 0.04;
+    anchor.add(root);
+    const imageMaterial = new THREE.MeshStandardMaterial({
+      transparent: true,
+      alphaTest: 0.4,
+      roughness: 0.8,
+      side: THREE.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+      emissive: 0x140c04,
+      emissiveIntensity: 0.12,
+    });
+    const rimMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffd28a,
+      transparent: true,
+      opacity: 0.22,
+      alphaTest: 0.25,
+      side: THREE.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const image = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), imageMaterial);
+    const rim = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), rimMaterial);
+    image.position.z = 0.015;
+    rim.position.z = -0.01;
+    image.renderOrder = 51;
+    rim.renderOrder = 50;
+    root.add(rim, image);
+    textureLoader.load(`assets/cutout_${assetName}.png`, (texture) => {
+      texture.encoding = THREE.sRGBEncoding;
+      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      imageMaterial.map = texture;
+      rimMaterial.map = texture;
+      imageMaterial.needsUpdate = true;
+      rimMaterial.needsUpdate = true;
+      const aspect = texture.image.width / texture.image.height;
+      const displayHeight = Math.min(height, maxWidth / aspect);
+      const width = displayHeight * aspect;
+      const direction = options.flip ? -1 : 1;
+      image.scale.set(width * direction, displayHeight, 1);
+      rim.scale.set(width * 1.045 * direction, displayHeight * 1.035, 1);
+      image.position.y = displayHeight / 2;
+      rim.position.y = displayHeight / 2;
+      shadow.scale.set(width * 0.88, 0.7, 1);
+    });
 
-  function createFishFigure(x, y, scale, bankSide, kind, facingLeft = false) {
-    const root = new THREE.Group();
-    root.position.set(toWX(x), 0.05, toWZ(y));
-    root.scale.set(facingLeft ? -scale : scale, scale, scale);
-    const baseRotationY = facingLeft ? -Math.PI / 2 : Math.PI / 2;
-    root.rotation.y = baseRotationY;
-    const fishMat = new THREE.MeshStandardMaterial({ color: kind === "bass" ? 0x82934f : 0xb98758, roughness: 0.68, metalness: 0.08 });
-    const paleMat = new THREE.MeshStandardMaterial({ color: kind === "bass" ? 0xc1b274 : 0xe1d2aa, roughness: 0.8 });
-    const finMat = new THREE.MeshStandardMaterial({ color: kind === "bass" ? 0x3f512d : 0x784536, roughness: 0.78, side: THREE.DoubleSide });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x252018, roughness: 0.82 });
-    const eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x0b1110, roughness: 0.08, clearcoat: 1 });
-    const body = addAnimalMesh(root, new THREE.SphereGeometry(0.51, 12, 8), fishMat, [0, 0.58, 0], [1.38, 0.58, 0.55]);
-    addAnimalMesh(root, new THREE.SphereGeometry(0.42, 10, 8), paleMat, [0.04, 0.36, 0], [1.1, 0.34, 0.47]);
-    const tail = new THREE.Group();
-    tail.position.set(-0.7, 0.58, 0);
-    const tailShape = new THREE.Shape();
-    tailShape.moveTo(0, 0);
-    tailShape.lineTo(-0.42, 0.3);
-    tailShape.lineTo(-0.3, 0.04);
-    tailShape.lineTo(-0.42, -0.3);
-    tailShape.closePath();
-    addAnimalMesh(tail, new THREE.ShapeGeometry(tailShape), finMat, [0, 0, 0]);
-    root.add(tail);
-    const dorsalShape = new THREE.Shape();
-    dorsalShape.moveTo(-0.42, 0.25);
-    dorsalShape.quadraticCurveTo(-0.12, 0.62, 0.22, 0.28);
-    dorsalShape.lineTo(0.04, 0.2);
-    dorsalShape.closePath();
-    addAnimalMesh(root, new THREE.ShapeGeometry(dorsalShape), finMat, [0, 0, 0.01]);
-    for (const side of [-1, 1]) {
-      addAnimalMesh(root, new THREE.SphereGeometry(0.075, 10, 8), eyeMat, [0.55, 0.68, side * 0.25]);
-      addAnimalMesh(root, new THREE.SphereGeometry(0.025, 6, 5), paleMat, [0.57, 0.7, side * 0.31]);
-      const pectoral = new THREE.Shape();
-      pectoral.moveTo(0.12, 0.02);
-      pectoral.quadraticCurveTo(0.35, -0.08, 0.32, -0.3);
-      pectoral.lineTo(-0.02, -0.1);
-      pectoral.closePath();
-      addAnimalMesh(root, new THREE.ShapeGeometry(pectoral), finMat, [0.02, 0.53, side * 0.29]);
-      if (kind === "bass") {
-        addAnimalMesh(root, new THREE.SphereGeometry(0.11, 8, 6), darkMat, [-0.34, 0.63, side * 0.28], [0.45, 1.2, 0.28]);
-        addAnimalMesh(root, new THREE.SphereGeometry(0.1, 8, 6), darkMat, [0.02, 0.63, side * 0.3], [0.42, 1.15, 0.28]);
-      } else {
-        for (const [sx, sy] of [[-0.4, 0.7], [-0.18, 0.78], [0.04, 0.72]]) {
-          addAnimalMesh(root, new THREE.SphereGeometry(0.035, 6, 5), darkMat, [sx, sy, side * 0.3]);
-        }
+    const creature = {
+      anchor,
+      root,
+      image,
+      imageMaterial,
+      rimMaterial,
+      shadow,
+      bankSide: options.bankSide,
+      fish: options.fish === true,
+      baseY: options.baseY ?? 0.04,
+      phase: Math.random() * Math.PI * 2,
+      reaction: 0,
+      hitState: false,
+      splashTimer: 0,
+      splashParticles: [],
+    };
+    if (creature.fish) {
+      creature.ripple = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({ map: animalRippleTexture, transparent: true, opacity: 0.36, depthWrite: false })
+      );
+      creature.ripple.rotation.x = -Math.PI / 2;
+      creature.ripple.position.y = 0.032;
+      creature.ripple.position.z = -0.08;
+      creature.ripple.scale.set(2.0, 0.72, 1);
+      anchor.add(creature.ripple);
+      const splashMaterial = new THREE.MeshBasicMaterial({ color: 0x8fe9ff, transparent: true, opacity: 0.85 });
+      for (let index = 0; index < 6; index++) {
+        const particle = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 4), splashMaterial.clone());
+        particle.visible = false;
+        anchor.add(particle);
+        creature.splashParticles.push(particle);
       }
     }
-    tableGroup.add(root);
-    return { root, body, head: root, tail, bankSide, baseY: 0.05, baseRotationY, phase: Math.random() * Math.PI * 2, reaction: 0 };
-  }
-
-  function createBearFigure(parent, position, scale) {
-    const root = new THREE.Group();
-    root.position.set(...position);
-    root.scale.setScalar(scale);
-    const coat = new THREE.MeshStandardMaterial({ color: 0x4b3023, roughness: 0.88 });
-    const muzzleMat = new THREE.MeshStandardMaterial({ color: 0x88634a, roughness: 0.9 });
-    const noseMat = new THREE.MeshPhysicalMaterial({ color: 0x17110d, roughness: 0.14, clearcoat: 1 });
-    const eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x100d0b, roughness: 0.08, clearcoat: 1 });
-    const body = addAnimalMesh(root, new THREE.SphereGeometry(0.62, 12, 9), coat, [0, 0.58, 0], [1.34, 0.76, 0.84]);
-    addAnimalMesh(root, new THREE.SphereGeometry(0.45, 10, 8), coat, [0.32, 0.9, 0], [1.05, 0.9, 0.88]);
-    const head = new THREE.Group();
-    head.position.set(0.73, 0.88, 0);
-    root.add(head);
-    addAnimalMesh(head, new THREE.SphereGeometry(0.34, 12, 9), coat, [0.02, 0.04, 0], [1, 0.88, 0.86]);
-    addAnimalMesh(head, new THREE.SphereGeometry(0.2, 10, 8), muzzleMat, [0.25, -0.09, 0], [1.2, 0.72, 0.78]);
-    addAnimalMesh(head, new THREE.SphereGeometry(0.075, 10, 8), noseMat, [0.43, -0.05, 0]);
-    for (const side of [-1, 1]) {
-      addAnimalMesh(head, new THREE.SphereGeometry(0.055, 8, 6), eyeMat, [0.12, 0.12, side * 0.23]);
-      addAnimalMesh(head, new THREE.SphereGeometry(0.13, 8, 6), coat, [-0.2, 0.27, side * 0.22], [0.72, 0.82, 0.75]);
-      addAnimalSegment(root, [0.44, 0.54, side * 0.4], [0.51, 0.1, side * 0.43], 0.13, coat);
-      addAnimalSegment(root, [-0.43, 0.52, side * 0.38], [-0.5, 0.1, side * 0.41], 0.14, coat);
-    }
-    const tail = new THREE.Group();
-    tail.position.set(-0.72, 0.72, 0);
-    addAnimalMesh(tail, new THREE.SphereGeometry(0.11, 8, 6), coat, [-0.1, 0, 0], [1.2, 0.8, 0.8]);
-    root.add(tail);
-    parent.add(root);
-    return { root, body, head, tail, baseY: position[1], baseRotationY: 0, phase: Math.random() * Math.PI * 2, reaction: 0 };
+    return creature;
   }
 
   function animateAnimal(creature, hit = false) {
-    if (hit) creature.reaction = Math.max(creature.reaction, 18);
+    if (hit && !creature.hitState) {
+      creature.reaction = 18;
+      if (creature.fish) creature.splashTimer = 24;
+    }
+    creature.hitState = hit;
     if (creature.reaction > 0) creature.reaction--;
     const pulse = creature.reaction > 0 ? Math.sin((18 - creature.reaction) / 18 * Math.PI) : 0;
     const idle = Math.sin(frameCount * 0.035 + creature.phase);
-    creature.root.position.y = creature.baseY + idle * 0.025 + pulse * 0.22;
-    creature.root.rotation.z = pulse * 0.18 + idle * 0.012;
-    creature.body.userData.baseScaleY ??= creature.body.scale.y;
-    creature.body.scale.y = creature.body.userData.baseScaleY * (1 + idle * 0.025 + pulse * 0.04);
-    if (creature.head === creature.root) {
-      creature.root.rotation.y = creature.baseRotationY + Math.sin(frameCount * 0.021 + creature.phase) * 0.14 + pulse * 0.12;
-    } else {
-      creature.head.rotation.y = Math.sin(frameCount * 0.021 + creature.phase) * 0.16 + pulse * 0.14;
+    const leapFrame = (frameCount + creature.phase * 100) % 660;
+    const leap = creature.fish && leapFrame < 38 ? Math.sin(leapFrame / 38 * Math.PI) : 0;
+    creature.root.position.y = creature.baseY + idle * 0.018 + pulse * 0.2 + leap * 0.42;
+    creature.root.scale.setScalar(1 + idle * 0.015);
+    creature.root.rotation.z = idle * 0.012 + pulse * 0.2 + leap * 0.32;
+    creature.anchor.getWorldPosition(animalWorldPosition);
+    creature.root.rotation.y = Math.atan2(camera.position.x - animalWorldPosition.x, camera.position.z - animalWorldPosition.z);
+    creature.rimMaterial.opacity = 0.22 + pulse * 0.62 + leap * 0.12;
+    creature.imageMaterial.emissiveIntensity = 0.12 + pulse * 0.7;
+    creature.shadow.material.opacity = 0.32 - leap * 0.12;
+    if (creature.ripple) {
+      creature.ripple.material.opacity = 0.3 + leap * 0.4;
+      creature.ripple.scale.set(2 + leap * 0.35, 0.72 + leap * 0.16, 1);
     }
-    creature.tail.rotation.y = Math.sin(frameCount * 0.06 + creature.phase) * 0.18 + pulse * 0.32;
+    if (creature.splashTimer > 0) {
+      const progress = 1 - creature.splashTimer / 24;
+      creature.splashParticles.forEach((particle, index) => {
+        const angle = index / creature.splashParticles.length * Math.PI * 2;
+        particle.visible = true;
+        particle.position.set(Math.cos(angle) * progress * 0.62, 0.08 + Math.sin(progress * Math.PI) * (0.18 + (index % 3) * 0.08), Math.sin(angle) * 0.24);
+        particle.material.opacity = 0.85 * (1 - progress);
+        particle.scale.setScalar(1 - progress * 0.45);
+      });
+      creature.splashTimer--;
+    } else if (creature.splashParticles.length) {
+      creature.splashParticles.forEach((particle) => { particle.visible = false; });
+    }
   }
 
   if (activeThemeId === "hunting") {
-    bossBearCreature = createBearFigure(grizzlyGroup, [0, 0.48, 0.32], 1.36);
-    decorativeCreatures.push(createDeerFigure(46, 436, 0.98, "left", "buck"));
-    decorativeCreatures.push(createDeerFigure(466, 436, 0.98, "right", "elk", true));
+    bossBearCreature = createPhotoStandee(grizzlyGroup, [0, 0, 0.32], "grizzly_bear", 2.75, 2.1, { baseY: 0.42 });
+    decorativeCreatures.push(createPhotoStandee(tableGroup, [toWX(46), 0, toWZ(436) + 0.1], "whitetail_buck", 2.55, 2, { bankSide: "left", flip: true }));
+    decorativeCreatures.push(createPhotoStandee(tableGroup, [toWX(466), 0, toWZ(436) + 0.1], "bull_elk", 2.2, 2.5, { bankSide: "right", flip: true }));
   } else if (activeThemeId === "fishing") {
-    decorativeCreatures.push(createFishFigure(46, 436, 1.08, "left", "trout"));
-    decorativeCreatures.push(createFishFigure(466, 436, 1.08, "right", "bass", true));
+    decorativeCreatures.push(createPhotoStandee(tableGroup, [toWX(46), 0, toWZ(436) + 0.1], "rainbow_trout", 1.7, 2.5, { bankSide: "left", fish: true, flip: true }));
+    decorativeCreatures.push(createPhotoStandee(tableGroup, [toWX(466), 0, toWZ(436) + 0.1], "largemouth_bass", 1.6, 3, { bankSide: "right", fish: true }));
   }
 
   // 11. 3D Standup Targets (W-T-M & R-A-M) + M-O-N-T Rollover Inserts

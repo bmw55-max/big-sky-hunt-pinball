@@ -4,10 +4,13 @@
   const GAMES = Object.freeze({
     pinball: Object.freeze({ title: "Big Sky Pinball", path: "./" }),
   });
+  const PUBLIC_BASE = "https://bmw55-max.github.io/big-sky-hunt-pinball/";
   const SALT = "big-sky-static-match-v1";
   const MAX_PAYLOAD_LENGTH = 8192;
   const MAX_GAMES = 40;
   const deviceStorageKey = "bsh-device-id";
+  const seatStorageKey = "bsh-match-seats";
+  const seatOrderStorageKey = "bsh-match-seat-order";
 
   function randomId(length = 8) {
     const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -114,6 +117,13 @@
     }
   }
 
+  function usesPublicBase() {
+    const current = new URL(window.location.href);
+    return current.hostname.endsWith(".devinapps.com")
+      || ((current.hostname === "localhost" || current.hostname === "127.0.0.1")
+        && current.searchParams.get("publicLinks") === "1");
+  }
+
   function fromSearch(search = window.location.search) {
     const params = new URLSearchParams(search);
     if (!params.has("m")) return null;
@@ -127,8 +137,61 @@
     return clean;
   }
 
-  function playerIndex(state, id = deviceId()) {
-    return state.p.findIndex((player) => player.id === id);
+  function readSeats() {
+    try {
+      const rawSeats = JSON.parse(localStorage.getItem(seatStorageKey) || "{}");
+      if (!rawSeats || typeof rawSeats !== "object" || Array.isArray(rawSeats)) return { seats: {}, order: [] };
+      const seats = Object.fromEntries(
+        Object.entries(rawSeats).filter(([id, index]) =>
+          /^[a-z0-9]{8}$/.test(id) && Number.isInteger(index) && (index === 0 || index === 1)),
+      );
+      let storedOrder = [];
+      try {
+        storedOrder = JSON.parse(localStorage.getItem(seatOrderStorageKey) || "[]");
+      } catch {
+        storedOrder = [];
+      }
+      const order = [];
+      if (Array.isArray(storedOrder)) {
+        for (const id of storedOrder) {
+          if (typeof id === "string" && Object.hasOwn(seats, id) && !order.includes(id)) order.push(id);
+        }
+      }
+      for (const id of Object.keys(seats)) {
+        if (!order.includes(id)) order.push(id);
+      }
+      const recent = order.slice(-30);
+      return {
+        seats: Object.fromEntries(recent.map((id) => [id, seats[id]])),
+        order: recent,
+      };
+    } catch {
+      return { seats: {}, order: [] };
+    }
+  }
+
+  function claimSeat(state, index) {
+    const clean = cleanState(state);
+    if (!clean || clean.p.length !== 2 || !Number.isInteger(index) || index < 0 || index >= clean.p.length) return false;
+    const stored = readSeats();
+    const seats = { ...stored.seats };
+    const order = stored.order.filter((id) => id !== clean.id);
+    seats[clean.id] = index;
+    order.push(clean.id);
+    while (order.length > 30) {
+      delete seats[order.shift()];
+    }
+    localStorage.setItem(seatStorageKey, JSON.stringify(seats));
+    localStorage.setItem(seatOrderStorageKey, JSON.stringify(order));
+    return true;
+  }
+
+  function playerIndex(state, id) {
+    const seats = readSeats().seats;
+    const assigned = state?.id ? seats[state.id] : undefined;
+    if (Number.isInteger(assigned) && state?.p?.[assigned]) return assigned;
+    const device = id === undefined ? deviceId() : id;
+    return state?.p?.findIndex((player) => player.id === device) ?? -1;
   }
 
   function nextPlayer(state) {
@@ -182,7 +245,7 @@
     return clean;
   }
 
-  function matchUrl(state, base = window.location.href) {
+  function buildMatchUrl(state, base) {
     const url = new URL(GAMES[state.g].path, base);
     const encoded = encode(state);
     url.searchParams.set("m", encoded.m);
@@ -193,6 +256,31 @@
     url.searchParams.delete("from");
     url.searchParams.delete("daily");
     return url.toString();
+  }
+
+  function matchUrl(state, base = window.location.href) {
+    return buildMatchUrl(state, usesPublicBase() ? PUBLIC_BASE : base);
+  }
+
+  function localMatchUrl(state, base = window.location.href) {
+    const url = new URL(buildMatchUrl(state, base));
+    const current = new URL(window.location.href);
+    if (
+      (current.hostname === "localhost" || current.hostname === "127.0.0.1")
+      && current.searchParams.get("publicLinks") === "1"
+    ) {
+      url.searchParams.set("publicLinks", "1");
+    }
+    return url.toString();
+  }
+
+  function shareUrl(url) {
+    const source = new URL(url, window.location.href);
+    if (!usesPublicBase()) return source.toString();
+    const target = new URL(PUBLIC_BASE);
+    target.search = source.search;
+    target.hash = source.hash;
+    return target.toString();
   }
 
   function readInbox() {
@@ -262,6 +350,7 @@
 
   window.BigSkyMatch = Object.freeze({
     GAMES,
+    PUBLIC_BASE,
     MAX_GAMES,
     deviceId,
     safeName,
@@ -270,6 +359,7 @@
     decode,
     fromSearch,
     join,
+    claimSeat,
     playerIndex,
     nextPlayer,
     status,
@@ -277,6 +367,8 @@
     latestRound,
     record,
     matchUrl,
+    localMatchUrl,
+    shareUrl,
     readInbox,
     saveInbox,
     share,

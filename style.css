@@ -1000,6 +1000,44 @@ html, body {
   white-space: pre-line;
 }
 
+.match-seat-claim {
+  margin: 0 0 13px;
+  padding: 11px;
+  border: 1px solid rgba(220, 181, 112, 0.45);
+  border-radius: 7px;
+  background: rgba(9, 17, 22, 0.8);
+}
+
+.match-seat-claim.hidden {
+  display: none;
+}
+
+.match-seat-claim h3 {
+  margin: 0 0 8px;
+  color: #f2c56e;
+  font: 800 11px "Courier New", monospace;
+  letter-spacing: 0.1em;
+}
+
+.match-seat-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.match-seat-choice {
+  min-height: 42px;
+  padding: 7px 5px;
+  border: 1px solid #72bba9;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #204d4b, #153236);
+  color: #d7fff2;
+  font: 800 11px "Trebuchet MS", sans-serif;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
 .match-lobby-rounds {
   max-height: 31vh;
   margin: 0 0 14px;

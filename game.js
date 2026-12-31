@@ -44,6 +44,8 @@
   const matchLobbyTitleEl = document.getElementById("match-lobby-title");
   const matchLobbySummaryEl = document.getElementById("match-lobby-summary");
   const matchLobbyRoundsEl = document.getElementById("match-lobby-rounds");
+  const matchLobbySeatClaimEl = document.getElementById("match-lobby-seat-claim");
+  const matchLobbySeatButtonsEl = document.getElementById("match-lobby-seat-buttons");
   const matchLobbyOwnGameEl = document.getElementById("match-lobby-own-game");
   const matchLobbyLinkBoxEl = document.getElementById("match-link-box");
   const matchLobbySmsButtonEl = document.getElementById("match-lobby-sms-button");
@@ -4010,7 +4012,7 @@
     }
     const round = window.BigSkyMatch.latestRound(state, index);
     if (round) lines.push(round.result);
-    lines.push(`${player.n.toUpperCase()} ${tally.wins} – ${tally.losses} ${(opponent?.n || "FRIEND").toUpperCase()} · ${tally.ties} TIE${tally.ties === 1 ? "" : "S"}`);
+    lines.push(`${player.n} ${tally.wins} – ${tally.losses} ${opponent?.n || "FRIEND"} · ${tally.ties} TIE${tally.ties === 1 ? "" : "S"}`);
     return lines.join("\n");
   }
 
@@ -4033,6 +4035,25 @@
     }
   }
 
+  function renderMatchSeatClaims(state, index) {
+    if (!matchLobbySeatClaimEl || !matchLobbySeatButtonsEl) return;
+    matchLobbySeatButtonsEl.replaceChildren();
+    const canClaimSeat = index < 0 && state.p.length === 2;
+    matchLobbySeatClaimEl.classList.toggle("hidden", !canClaimSeat);
+    if (!canClaimSeat) return;
+    state.p.forEach((player, playerIndex) => {
+      const button = document.createElement("button");
+      button.className = "match-seat-choice";
+      button.type = "button";
+      button.textContent = player.n;
+      button.setAttribute("aria-label", `Play as ${player.n}`);
+      button.addEventListener("click", () => {
+        if (window.BigSkyMatch.claimSeat(state, playerIndex)) handleIncomingMatch();
+      });
+      matchLobbySeatButtonsEl.appendChild(button);
+    });
+  }
+
   function showMatchLobby(state, mode) {
     if (!matchLobbyEl) return;
     const index = window.BigSkyMatch.playerIndex(state);
@@ -4042,9 +4063,10 @@
         ? "MATCH SCOREBOARD"
         : state.p.length < 2 && state.games.length > 0
           ? "WAITING FOR A FRIEND"
-          : `WAITING ON ${(nextName || "YOUR FRIEND").toUpperCase()}`;
+          : `WAITING ON ${nextName || "YOUR FRIEND"}`;
     }
     if (matchLobbySummaryEl) matchLobbySummaryEl.textContent = getMatchSummary(state, index);
+    renderMatchSeatClaims(state, index);
     renderMatchRounds(state);
     matchResendButtonEl?.classList.toggle("hidden", index < 0);
     matchLobbySmsButtonEl?.classList.toggle("hidden", index < 0);
@@ -4097,7 +4119,7 @@
     activeMatchState = state;
     const stateUrl = window.BigSkyMatch.matchUrl(state);
     window.BigSkyMatch.saveInbox(state, stateUrl);
-    window.history.replaceState(null, "", stateUrl);
+    window.history.replaceState(null, "", window.BigSkyMatch.localMatchUrl(state));
     const themeButton = document.getElementById("btn-theme");
     if (themeButton) themeButton.hidden = true;
     const dailyButton = document.getElementById("daily-open");
@@ -4143,7 +4165,7 @@
     if (result.shared) window.BigSkyMatch.saveInbox(activeMatchState, result.url);
     if (gameoverTitleEl) {
       const opponent = matchOpponent(activeMatchState);
-      gameoverTitleEl.textContent = `WAITING ON ${(opponent?.n || "YOUR FRIEND").toUpperCase()}`;
+      gameoverTitleEl.textContent = `WAITING ON ${opponent?.n || "YOUR FRIEND"}`;
     }
     const challengeButton = document.getElementById("challenge-btn");
     if (challengeButton) {
@@ -4255,7 +4277,7 @@
     url.searchParams.set("challenge", String(Math.max(1, Math.min(1_000_000_000, Math.trunc(score)))));
     url.searchParams.set("from", safeChallengeName(name));
     if (includeDaily && dailyChallenge) url.searchParams.set("daily", dailyChallenge.seed);
-    return url.toString();
+    return window.BigSkyMatch.shareUrl(url.toString());
   }
 
   async function shareChallenge(includeDaily = dailyMode) {

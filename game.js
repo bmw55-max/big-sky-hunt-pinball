@@ -19,6 +19,7 @@
   const multEl = document.getElementById("mult-display");
   const lockEl = document.getElementById("lock-display");
   const calloutEl = document.getElementById("callout-text");
+  const slowMotionVignetteEl = document.getElementById("slow-motion-vignette");
   const drainBannerEl = document.getElementById("drain-banner");
   const awardStackEl = document.getElementById("award-stack");
   const goalStripEl = document.getElementById("goal-strip");
@@ -288,6 +289,14 @@
   let frameCount = 0;
   let strobeTimer = 0;
   let shakeTimer = 0;
+  let shakeDuration = 1;
+  let shakeStrength = 0;
+  let slowMotionRemainingMs = 0;
+  let slowMotionDurationMs = 900;
+  let slowMotionFlashRemainingMs = 0;
+  const prefersReducedMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    : false;
   let cameraMode = 0; // 0 = 3D Dynamic, 1 = 3D Low Action, 2 = Overhead Pro
   let cameraTestView = null;
   const bankLevels = { left: 1, right: 1 };
@@ -3730,6 +3739,8 @@
 
   function completeMission() {
     if (!activeMission) return;
+    triggerCameraShake(0.12, 20);
+    startSlowMotion(900);
     const mission = activeMission;
     const scoreBeforeAward = score;
     addScore(mission.bonus, `${mission.banner} +${mission.bonus.toLocaleString()}!`);
@@ -3777,6 +3788,7 @@
     cabinLock.holdBall = ball;
     cabinLock.holdTimer = 46;
     cabinLock.flash = 46;
+    triggerCameraShake(0.1, 16);
     spawnCabinSmoke(3, true);
     if (missionReady && !activeMission) {
       if (startNextMission()) {
@@ -3811,6 +3823,7 @@
   function completeTargetBank(side) {
     const targets = side === "left" ? deerTargets : rightTargets;
     if (!targets.every((target) => target.hit)) return;
+    triggerCameraShake(0.08, 14);
     const level = bankLevels[side];
     const bonus = 5000 * level;
     targets.forEach((target) => {
@@ -3915,9 +3928,41 @@
     addScore(150 * (1 + spinnerLevel));
   }
 
+  function triggerCameraShake(strength = 0.1, duration = 16) {
+    if (prefersReducedMotion) return;
+    const safeDuration = Math.max(1, Math.round(duration));
+    if (safeDuration >= shakeTimer) shakeDuration = safeDuration;
+    shakeTimer = Math.max(shakeTimer, safeDuration);
+    shakeDuration = Math.max(shakeDuration, shakeTimer);
+    shakeStrength = Math.max(shakeStrength, Math.min(0.15, Math.max(0, strength)));
+  }
+
+  function isBallNearFlipper() {
+    const safeDistance = BALL_R * 4;
+    return balls.some((ball) => flippers.some((flipper) => {
+      const endX = flipper.x + Math.cos(flipper.angle) * flipper.len;
+      const endY = flipper.y + Math.sin(flipper.angle) * flipper.len;
+      const dx = endX - flipper.x;
+      const dy = endY - flipper.y;
+      const lengthSq = dx * dx + dy * dy;
+      const t = lengthSq > 0
+        ? Math.max(0, Math.min(1, ((ball.x - flipper.x) * dx + (ball.y - flipper.y) * dy) / lengthSq))
+        : 0;
+      return Math.hypot(ball.x - (flipper.x + t * dx), ball.y - (flipper.y + t * dy)) <= safeDistance;
+    }));
+  }
+
+  function startSlowMotion(durationMs = 900) {
+    if (isBallNearFlipper()) return false;
+    slowMotionRemainingMs = Math.max(slowMotionRemainingMs, durationMs);
+    slowMotionDurationMs = Math.max(slowMotionDurationMs, durationMs);
+    slowMotionFlashRemainingMs = 180;
+    return true;
+  }
+
   function triggerMultiball(title) {
     strobeTimer = 180;
-    shakeTimer = 18;
+    triggerCameraShake(0.14, 24);
     sound.fanfare();
     setCallout(title);
     const toSpawn = Math.max(0, Math.min(2, 4 - balls.length));
@@ -3930,6 +3975,7 @@
 
   function checkGrandSlam() {
     if (!puzzles.grandBeaten && puzzles.deerBeaten && puzzles.elkBeaten && puzzles.bearBeaten && puzzles.fishBeaten) {
+      startSlowMotion(900);
       puzzles.grandBeaten = true;
       puzzles.grandActive = true;
       puzzles.grandTimer = 60 * 25;
@@ -4252,7 +4298,10 @@
       }
     }
     if (strobeTimer > 0) strobeTimer--;
-    if (shakeTimer > 0) shakeTimer--;
+    if (shakeTimer > 0) {
+      shakeTimer--;
+      if (shakeTimer === 0) shakeStrength = 0;
+    }
     if (puzzles.elkComboTimer > 0) puzzles.elkComboTimer--;
     if (puzzles.grandActive && puzzles.grandTimer > 0) {
       puzzles.grandTimer--;
@@ -4440,7 +4489,7 @@
           if (grizzlyBoss.flash < 10) {
             grizzlyBoss.flash = 20;
             grizzlyBoss.shake = 18;
-            shakeTimer = 10;
+            triggerCameraShake(0.09, 12);
             if (activeThemeId === "fishing") sound.fishReel();
             else sound.bearRoar();
             recordMissionProgress("boss");
@@ -4456,6 +4505,7 @@
                 addScore(1000, `${activeTheme.bossName} HIT! ${puzzles.bearHits}/5!`);
               }
             } else {
+              triggerCameraShake(0.12, 18);
               addScore(1500, `${activeTheme.bossName} JACKPOT +1,500!`);
             }
           }
@@ -4802,9 +4852,11 @@
     }
 
     // Subtle cabinet shake on Grizzly hits / Multiball
-    if (shakeTimer > 0) {
-      targetPos.x += (Math.random() - 0.5) * 0.45;
-      targetPos.y += (Math.random() - 0.5) * 0.35;
+    if (!prefersReducedMotion && shakeTimer > 0) {
+      const envelope = Math.min(1, shakeTimer / shakeDuration);
+      const amplitude = Math.min(0.15, shakeStrength * envelope);
+      targetPos.x += Math.sin(frameCount * 1.9) * amplitude * 0.7;
+      targetPos.y += Math.cos(frameCount * 2.3) * amplitude * 0.7;
     }
 
     if (frameCount <= 2) camera.position.copy(targetPos);
@@ -5120,7 +5172,7 @@
 
   function nudgeTable() {
     if (gameOver || tilted) return;
-    shakeTimer = 10;
+    triggerCameraShake(0.12, 14);
     tiltWarnings++;
     tiltDecayTimer = 240;
     sound.slingshot();
@@ -5185,6 +5237,15 @@
     tilted = false;
     tiltWarnings = 0;
     strobeTimer = 0;
+    shakeTimer = 0;
+    shakeDuration = 1;
+    shakeStrength = 0;
+    slowMotionRemainingMs = 0;
+    slowMotionFlashRemainingMs = 0;
+    if (slowMotionVignetteEl) {
+      slowMotionVignetteEl.classList.remove("active", "flash");
+      slowMotionVignetteEl.style.opacity = "0";
+    }
     puzzles.deerStep = 0; puzzles.deerBeaten = false;
     puzzles.elkComboTimer = 0; puzzles.elkBeaten = false;
     puzzles.bearHits = 0; puzzles.bearBeaten = false;
@@ -5457,6 +5518,8 @@
         shot: activeMission.shot,
       } : null;
     },
+    get slowMotionRemainingMs() { return slowMotionRemainingMs; },
+    get cameraShakeState() { return { remaining: shakeTimer, strength: shakeStrength }; },
     get missionsCompleted() { return [...completedMissions]; },
     challenge: { score: incomingChallenge, name: challengerName },
     parseChallenge(raw, from = "FRIEND") {
@@ -5469,6 +5532,22 @@
     test: {
       reset: resetGame,
       syncScene: sync3DScene,
+      startSlowMotion() { return startSlowMotion(900); },
+      triggerCameraShake() {
+        triggerCameraShake(0.12, 18);
+        return { remaining: shakeTimer, strength: shakeStrength };
+      },
+      setBallPosition(x, y) {
+        const ball = balls[0];
+        if (!ball) return false;
+        ball.inShooter = false;
+        ball.rampMode = null;
+        ball.x = x;
+        ball.y = y;
+        ball.vx = 0;
+        ball.vy = 0;
+        return true;
+      },
       hitTarget(side, index) {
         const targets = side === "left" ? deerTargets : rightTargets;
         const target = targets[index];
@@ -5630,7 +5709,18 @@
       FIXED_STEP_MS * MAX_FRAME_STEPS,
     );
     lastFrameTime = now;
-    accumulator += elapsed;
+    const slowMotionActive = slowMotionRemainingMs > 0 && !isBallNearFlipper();
+    accumulator += elapsed * (slowMotionActive ? 0.35 : 1);
+    slowMotionRemainingMs = Math.max(0, slowMotionRemainingMs - elapsed);
+    slowMotionFlashRemainingMs = Math.max(0, slowMotionFlashRemainingMs - elapsed);
+    if (slowMotionVignetteEl) {
+      const vignetteOpacity = slowMotionActive
+        ? Math.min(0.48, 0.48 * slowMotionRemainingMs / slowMotionDurationMs)
+        : 0;
+      slowMotionVignetteEl.style.opacity = String(vignetteOpacity);
+      slowMotionVignetteEl.classList.toggle("active", slowMotionActive);
+      slowMotionVignetteEl.classList.toggle("flash", slowMotionFlashRemainingMs > 0);
+    }
     let steps = 0;
     while (accumulator >= FIXED_STEP_MS && steps < MAX_FRAME_STEPS) {
       if (!passwordGateActive) stepPhysics();

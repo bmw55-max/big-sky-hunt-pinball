@@ -1078,3 +1078,30 @@ kbd {
   font-weight: 700;
   cursor: pointer;
 }
+
+.slow-motion-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(255, 246, 222, 0) 44%, rgba(63, 31, 78, 0.48) 100%);
+  transition: opacity 120ms linear;
+}
+
+.slow-motion-vignette::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(255, 246, 204, 0.52), transparent 62%);
+  opacity: 0;
+}
+
+.slow-motion-vignette.flash::after {
+  animation: slow-motion-flash 180ms ease-out both;
+}
+
+@keyframes slow-motion-flash {
+  from { opacity: 0.7; }
+  to { opacity: 0; }
+}

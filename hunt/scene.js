@@ -1,4 +1,4 @@
-import { ART_WIDTH, FOCUS_SECONDS, planShot, zoneAt } from "./course.js";
+import { ART_WIDTH, FOCUS_SECONDS, WALK_STRIDE, bodyShift, planShot, zoneAt } from "./course.js";
 import { HABITATS, elevation } from "./terrain.js";
 
 const TAU = Math.PI * 2;
@@ -23,12 +23,13 @@ export function loadAnimal(target) {
 }
 
 export async function loadStand(stand) {
-  const [landscape, cover, animals] = await Promise.all([
+  const [landscape, cover, animals, down] = await Promise.all([
     load(stand.scene),
     load(stand.scene + "-cover"),
     Promise.all(stand.targets.map(loadAnimal)),
+    Promise.all(stand.targets.map(target => load(target.sprite + "-down"))),
   ]);
-  return { landscape, cover, animals };
+  return { landscape, cover, animals, down };
 }
 
 // Match the fur to the light falling on each hillside. Keep the original
@@ -54,31 +55,60 @@ function circle(ctx, x, y, radius) {
   ctx.arc(x, y, radius, 0, TAU);
 }
 
-// Attach each leg to its hip. Shear swings the foot without opening a seam
-// along the belly. Stretch to keep the planted hooves on the ground as it bobs.
+// The first part of each step is planted. Advance the foot by exactly the
+// distance the body travels, then lift and flex the joint on the return.
+function stepAt(pose, index) {
+  const sprint = pose.sprint ?? 0;
+  const phase = (pose.stride / TAU + (index % 2) * 0.5 + (index >= 2 ? 0.25 : 0)) % 1;
+  const contact = 0.62 - 0.31 * sprint;
+  const reach = ART_WIDTH * (WALK_STRIDE + (1 - WALK_STRIDE) * sprint);
+  const swing = Math.max(0, (phase - contact) / (1 - contact));
+  const offset = swing ? 0.5 * contact * Math.cos(swing * Math.PI) : phase - contact / 2;
+  const flex = Math.sin(swing * Math.PI);
+  const fold = pose.fold ?? 0;
+  const bend = (index < 2 ? -1 : 1) * (flex * 39 + fold * 72);
+  return { offset: offset * reach * (1 - fold), lift: flex * (46 + 32 * sprint) * (1 - fold), bend };
+}
+
+function legSegment(ctx, image, sx, sy, length, x, y, dx, dy) {
+  const strip = ART_WIDTH / 4;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.transform(1, 0, dx / length, dy / length, 0, 0);
+  ctx.drawImage(image, sx, sy, strip, length, -112, 0, strip, length);
+  ctx.restore();
+}
+
 export function drawAnimal(ctx, target, pose, animal) {
   const { cut, height, hips } = target;
   const strip = ART_WIDTH / 4;
   const length = height - cut;
   const ground = -pose.top / pose.scale;
   for (let i = 0; i < hips.length; i++) {
-    const angle = pose.stride + (i % 2) * Math.PI + (i >= 2 ? 1.1 : 0);
-    const swing = -Math.cos(angle) * 75 + (i % 2 ? 14 : -14);
-    const lift = Math.max(0, -Math.sin(angle)) * 30;
-    let foot = ground;
+    const { offset, lift, bend } = stepAt(pose, i);
+    let foot = ground - lift;
     if (pose.angle !== undefined) {
-      const along = -pose.direction * (hips[i] + swing - ART_WIDTH / 2) * pose.scale;
+      const along = -pose.direction * (hips[i] + offset - ART_WIDTH / 2) * pose.scale;
       const x = pose.x + along * Math.cos(pose.angle);
       const slopeY = pose.y + along * Math.sin(pose.angle);
       foot += (elevation(target.heights, x) - slopeY) / pose.scale;
     }
+    const hip = cut - 2 + bodyShift(target, pose, hips[i]);
+    const knee = offset * 0.5 + bend;
+    const mid = (hip + foot) / 2;
+    legSegment(ctx, animal, i * strip, cut, length / 2 + 1, hips[i], hip, knee, mid - hip + 1);
+    legSegment(ctx, animal, i * strip, cut + length / 2, length / 2, hips[i] + knee, mid, offset - knee, foot - mid);
+  }
+
+  const shoulder = target.heart[0];
+  for (const [left, right] of [[0, shoulder + 1], [shoulder, ART_WIDTH]]) {
+    const shift = bodyShift(target, pose, left);
+    const tilt = (bodyShift(target, pose, right) - shift) / (right - left);
     ctx.save();
-    ctx.translate(hips[i], cut - 1);
-    ctx.transform(1, 0, swing / length, (foot - cut - lift + 1) / length, 0, 0);
-    ctx.drawImage(animal, i * strip, cut, strip, length, -112, 0, strip, length);
+    ctx.transform(1, tilt, 0, 1, left, shift);
+    ctx.drawImage(animal, left, 0, right - left, cut, 0, 0, right - left, cut);
     ctx.restore();
   }
-  ctx.drawImage(animal, 0, 0, ART_WIDTH, cut, 0, 0, ART_WIDTH, cut);
 }
 
 function drawWeather(ctx, scene, pose, w, h) {
@@ -236,8 +266,33 @@ function drawCover(ctx, art, layer) {
   ctx.drawImage(art.cover, 0, layer * strip, art.cover.width, strip, 210, top, 420, 280);
 }
 
-function drawTarget(ctx, target, pose, image) {
+function drawFall(ctx, target, pose, image, down) {
+  // The forelegs give way first. Pitch the shoulders toward the ground,
+  // then settle onto the matching side-on pose along the original slope.
+  const fold = Math.min(1, pose.fall / 0.78) ** 1.6;
+  const blend = Math.max(0, Math.min(1, (pose.fall - 0.67) / 0.1));
+  if (blend < 1) {
+    const top = pose.top + (target.height - target.cut) * pose.scale * 0.68 * fold;
+    ctx.save();
+    ctx.globalAlpha *= 1 - blend ** 2;
+    ctx.translate(-ART_WIDTH / 2, top / pose.scale);
+    drawAnimal(ctx, target, { ...pose, top, fold }, image);
+    ctx.restore();
+  }
+  if (blend > 0) {
+    const width = ART_WIDTH * 1.05;
+    const height = width * down.height / down.width;
+    const settle = Math.min(1, (pose.fall - 0.61) / 0.39);
+    ctx.globalAlpha *= Math.sqrt(blend);
+    ctx.translate(-width / 2, 0);
+    ctx.rotate(-0.16 * (1 - settle) ** 2);
+    ctx.drawImage(down, 0, -height, width, height);
+  }
+}
+
+function drawTarget(ctx, target, pose, image, down) {
   ctx.save();
+  ctx.globalAlpha *= pose.opacity ?? 1;
   ctx.translate(pose.x, pose.y);
   ctx.rotate(pose.angle);
   ctx.scale(-pose.direction * pose.scale, pose.scale);
@@ -250,14 +305,18 @@ function drawTarget(ctx, target, pose, image) {
   ctx.fillStyle = shadow;
   ctx.fillRect(-370, -420, 850, 840);
   ctx.restore();
-  ctx.translate(-ART_WIDTH / 2, pose.top / pose.scale);
   ctx.globalAlpha *= target.range > 160 ? 0.95 : 0.99;
   ctx.imageSmoothingQuality = "high";
-  drawAnimal(ctx, target, pose, image);
+  if (pose.fall !== undefined) {
+    drawFall(ctx, target, pose, image, down);
+  } else {
+    ctx.translate(-ART_WIDTH / 2, pose.top / pose.scale);
+    drawAnimal(ctx, target, pose, image);
+  }
   ctx.restore();
 }
 
-function lakeReflection(ctx, target, pose, image) {
+function lakeReflection(ctx, target, pose, image, down) {
   ctx.save();
   ctx.beginPath();
   ctx.rect(210, 272, 420, 98);
@@ -266,7 +325,7 @@ function lakeReflection(ctx, target, pose, image) {
   ctx.translate(0, 272);
   ctx.scale(1, -0.75);
   ctx.translate(0, -272);
-  drawTarget(ctx, target, pose, image);
+  drawTarget(ctx, target, pose, image, down);
   ctx.restore();
 }
 
@@ -311,7 +370,7 @@ export class Scene {
     ctx.clearRect(0, 0, 1, 1);
     ctx.translate(0.5 - local.x, 0.5 - local.y);
     drawAnimal(ctx, target, arrival, art.animals[target.layer]);
-    const zone = zoneAt(target, local, ctx.getImageData(0, 0, 1, 1).data[3] > 100);
+    const zone = zoneAt(target, local, ctx.getImageData(0, 0, 1, 1).data[3] > 100, arrival);
     if (zone === "miss") return zone;
 
     ctx.setTransform(1, 0, 0, 1, 0.5 - impact.x, 0.5 - impact.y);
@@ -364,19 +423,21 @@ export class Scene {
     const { ctx, w, h, unit } = this;
     if (this.art !== art) {
       this.art = art;
-      this.animals = art.animals.map(image => lightAnimal(image, HABITATS[stand.scene].light));
+      const { light } = HABITATS[stand.scene];
+      this.animals = art.animals.map(image => lightAnimal(image, light));
+      this.down = art.down.map(image => lightAnimal(image, light));
     }
     ctx.save();
     ctx.translate(this.left, this.top);
     ctx.scale(unit, unit);
     this.landscape(art.landscape);
     for (let i = stand.targets.length - 1; i >= 0; i--) {
-      const pose = frame.poses[i];
+      const pose = frame.poses[i] ?? frame.scenery[i];
       if (pose) {
         if (stand.scene === "marsh" && i === 1) {
-          lakeReflection(ctx, stand.targets[i], pose, this.animals[i]);
+          lakeReflection(ctx, stand.targets[i], pose, this.animals[i], this.down[i]);
         }
-        drawTarget(ctx, stand.targets[i], pose, this.animals[i]);
+        drawTarget(ctx, stand.targets[i], pose, this.animals[i], this.down[i]);
       }
       drawCover(ctx, art, i);
     }

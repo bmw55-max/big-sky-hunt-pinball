@@ -70,6 +70,7 @@ function nextStand() {
   run.stand = stand;
   run.images = run.art[i];
   run.shots = [];
+  run.reactions = [];
   run.active = stand.targets;
   run.time = 0;
   run.motionTime = 0;
@@ -125,34 +126,48 @@ function draw() {
   if (run.feedbackTime === null) {
     const only = run.active.length === 1 ? run.active[0] : undefined;
     showTarget(shot?.target ?? sight?.projection.target ?? only);
+  } else {
+    ui("feedback").hidden = run.feedbackTime < run.revealAt;
+    ui("tip").hidden = !ui("feedback").hidden;
   }
   const timeLeft = Math.max(0, stand.duration - run.time);
   ui("time-left").style.transform = "scaleX(" + (timeLeft / stand.duration) + ")";
   ui("remaining").textContent = Math.ceil(timeLeft) + "s";
   ui("breeze").textContent = (frame.wind < 0 ? "← " : "→ ") + Math.round(Math.abs(frame.wind)) + " mph";
+  if (run.effect) {
+    run.effect.elapsed = run.effect.travelTime + frame.time - run.effect.landsAt;
+    if (run.effect.elapsed >= run.effect.travelTime + 0.4) run.effect = null;
+  }
   scene.draw(stand, images, frame, sight, shot ?? run.effect);
 }
 
 function record(target, result, shot = null) {
   const pose = shot?.arrival ?? run.frame.poses[target.layer];
+  if (result.points || result.zone === "timeout") {
+    run.reactions[target.layer] = { target, pose, kill: result.kill, start: run.time };
+  }
   run.shots.push({ ...result, target, pose, shot });
   run.score += result.points;
   run.streak = result.streak;
 }
 
 function finishArea() {
+  const timedOut = run.active.length > 0;
   for (const target of run.active) {
     record(target, scoreShot(target, "timeout", run.streak));
   }
+  run.active = [];
   const kills = run.shots.filter(result => result.kill).length;
+  const escaped = run.stand.targets.length - kills;
   const points = run.shots.reduce((total, result) => total + result.points, 0);
   run.reports.push({ stand: run.stand, shots: run.shots, points, kills });
   run.feedbackTime = 0;
+  run.revealAt = timedOut ? 0 : escaped ? 0.9 : 0.45;
   run.sight = null;
   ui("goal").textContent = "";
   ui("left").textContent = "";
-  ui("readout").hidden = ui("tip").hidden = true;
-  ui("verdict").textContent = run.active.length ? "Time’s up" : "Area cleared";
+  ui("readout").hidden = true;
+  ui("verdict").textContent = timedOut ? "Time’s up" : escaped ? escaped + " escaped" : "Area cleared";
   ui("awarded").textContent = "+" + points.toLocaleString();
   const outcomes = run.shots.filter(result => result.points || result.zone === "timeout");
   ui("detail").replaceChildren(...outcomes.map(result => {
@@ -160,7 +175,7 @@ function finishArea() {
     line.textContent = result.target.animal + " · " + ZONES[result.zone].label + " +" + result.points.toLocaleString();
     return line;
   }));
-  ui("feedback").hidden = false;
+  run.frame = frameAt(run.stand, run.time, run);
 }
 
 function landShot() {
@@ -204,10 +219,6 @@ function advanceArea(now) {
   if (run.sight) run.sight.focus = run.focus;
   run.motionTime += run.speed * (elapsed - 0.68 * focused);
   run.time = time;
-  if (run.effect) {
-    run.effect.elapsed += elapsed;
-    if (run.effect.elapsed >= run.effect.travelTime + 0.4) run.effect = null;
-  }
   run.frame = frameAt(run.stand, run.time, run);
   if (!run.shot && (!run.active.length || run.time >= run.stand.duration)) {
     finishArea();
@@ -224,7 +235,12 @@ function frame(now) {
   lastFrame = Math.max(now, lastFrame);
   if (run.feedbackTime !== null) {
     run.feedbackTime += dt;
-    if (run.feedbackTime >= 2.8) nextStand();
+    if (run.feedbackTime >= 2.8) {
+      nextStand();
+    } else {
+      run.frame = frameAt(run.stand, run.time + run.feedbackTime, run);
+      draw();
+    }
   } else {
     advanceArea(lastFrame);
   }
@@ -278,7 +294,7 @@ function updateAim(event) {
 canvas.addEventListener("pointerdown", event => {
   if (run?.phase !== "playing" || !event.isPrimary || event.button !== 0) return;
   if (run.feedbackTime !== null) {
-    if (run.feedbackTime > 0.55) nextStand();
+    if (run.feedbackTime > Math.max(0.55, run.revealAt)) nextStand();
     return;
   }
   if (!acceptingAim() || run.sight?.held) return;

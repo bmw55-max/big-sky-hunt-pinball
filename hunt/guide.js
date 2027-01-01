@@ -61,7 +61,7 @@ function mapZones(target, animal, pose, frame) {
       x: flipped ? ART_WIDTH - localX : localX,
       y: (Math.floor(i / canvas.width) + 0.5 - y) / scale,
     };
-    labels[i] = zones.indexOf(zoneAt(target, point, true)) + 1;
+    labels[i] = zones.indexOf(zoneAt(target, point, true, pose)) + 1;
   }
   return { image, labels };
 }

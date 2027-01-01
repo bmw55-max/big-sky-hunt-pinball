@@ -2,6 +2,7 @@ import { HABITATS, elevation } from "./terrain.js";
 
 export const FOCUS_SECONDS = 2;
 export const ART_WIDTH = 900;
+export const WALK_STRIDE = 0.34;
 export const AREAS_PER_HUNT = 8;
 export const AREA_SECONDS = 15;
 
@@ -142,30 +143,66 @@ export function courseFor(seed, round = 0) {
 // The field, motion and shot all use the same scene coordinates, including
 // after an orientation change. The screen camera only scales and translates.
 export function poseAt(target, motionTime) {
-  const progress = motionTime / target.duration;
-  const phase = target.phase + progress * Math.PI * 2;
-  const travel = progress + 0.035 * (Math.sin(phase) - Math.sin(target.phase));
+  const span = 294 - target.width * 0.65;
+  const pace = (14 + target.width * 0.11) * (target.pace ?? 1);
+  const progress = motionTime * pace / span;
+  const phase = progress * Math.PI * 2;
+  // Ease into each turn, with an independent cadence for each animal.
+  const travel = progress - 0.074 * Math.sin(phase)
+    + 0.017 * (Math.sin(phase + target.phase) - Math.sin(target.phase));
   // A spooked animal can traverse the same ledge several times. Reverse its
   // facing at each end so it stays on the visible trail for the whole area.
   const crossing = Math.floor(travel);
   const direction = crossing % 2 ? -target.direction : target.direction;
-  const span = 294 - target.width * 0.65;
   const x = 420 + direction * (travel - crossing - 0.5) * span;
+  const stride = travel * span / (target.width * WALK_STRIDE) * 2 * Math.PI + target.phase;
+  const bob = 9 * Math.sin(2 * stride) + 3 * Math.sin(motionTime * 2.5);
+  const pitch = 0.026 * Math.cos(2 * stride);
+  const nod = 0.065 + 0.07 * Math.sin(2 * stride - 0.7) + 0.04 * Math.cos(motionTime * 1.7);
+  return { ...trailPose(target, x, direction, stride, bob), pitch, nod };
+}
+
+function trailPose(target, x, direction, stride, bob) {
   const y = elevation(target.heights, x);
   // Average the slope between the feet so the torso eases over changes of grade.
   const half = target.width * 0.23;
   const rise = elevation(target.heights, x + half) - elevation(target.heights, x - half);
   const angle = Math.atan2(rise, 2 * half);
-  const stride = travel * span / (target.width * 0.48) * 2 * Math.PI + target.phase;
   const scale = target.width / ART_WIDTH;
-  const bob = 5 * Math.sin(2 * stride) + 2.5 * Math.sin(motionTime * 3);
   return { x, y, angle, direction, top: (bob - target.height) * scale, scale, stride };
 }
 
-export function frameAt(stand, time, { active = stand.targets, motionTime = time, speed = 1 } = {}) {
+// Hinge the neck at the shoulder. The art, leg joints, scoring mask and
+// replay diagram must all use the same vertical displacement.
+export function bodyShift(target, pose, x) {
+  const pitch = (pose.pitch ?? 0) + (pose.fold ?? 0) * 0.24;
+  return (ART_WIDTH / 2 - x) * pitch + Math.max(0, target.heart[0] - x) * (pose.nod ?? 0);
+}
+
+// Scored animals are scenery. Keep the impact pose for review and animate
+// a separate copy, independent of focus and subsequent shots.
+function reactionAt({ target, pose, kill, start }, time) {
+  const elapsed = Math.max(0, time - start);
+  if (kill) return { ...pose, fall: Math.min(1, elapsed / 0.38) };
+
+  // Break into a gallop and follow the same hillside past the normal turn.
+  const sprint = Math.min(1, elapsed / 0.12);
+  const distance = (100 + 2 * target.width) * (elapsed - 0.06 * sprint * (2 - sprint));
+  const x = pose.x + pose.direction * distance;
+  const opacity = Math.min(1, (280 - Math.abs(x - 420)) / 90);
+  if (opacity <= 0) return null;
+  const stride = pose.stride + distance / target.width * Math.PI * 2;
+  const bob = (pose.top / pose.scale + target.height) * (1 - sprint) - 26 * sprint * Math.sin(stride);
+  const pitch = pose.pitch * (1 - sprint) + 0.055 * sprint * Math.cos(stride);
+  const nod = pose.nod * (1 - sprint);
+  return { ...trailPose(target, x, pose.direction, stride, bob), sprint, opacity, pitch, nod };
+}
+
+export function frameAt(stand, time, { active = stand.targets, motionTime = time, speed = 1, reactions = [] } = {}) {
   const wind = stand.wind * (1 + stand.gust * Math.sin(1.9 * time + stand.phase));
   const poses = stand.targets.map(target => active.includes(target) ? poseAt(target, motionTime) : null);
-  return { time, motionTime, speed, wind, poses };
+  const scenery = reactions.map(reaction => reactionAt(reaction, time));
+  return { time, motionTime, speed, wind, poses, scenery };
 }
 
 export function drift(target, wind) {
@@ -203,8 +240,9 @@ function inside(point, [x, y, rx = 53, ry = 48]) {
   return ((point.x - x) / rx) ** 2 + ((point.y - y) / ry) ** 2 <= 1;
 }
 
-export function zoneAt(target, point, onAnimal) {
+export function zoneAt(target, point, onAnimal, pose) {
   if (!onAnimal) return "miss";
+  if (pose) point = { x: point.x, y: point.y - bodyShift(target, pose, point.x) };
   if (inside(point, target.heart)) return "heart";
   if (inside(point, target.lungs)) return "lungs";
   if (inside(point, target.head)) return "head";

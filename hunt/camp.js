@@ -1,12 +1,16 @@
-import { CHAPTERS, GEAR, RARITY, UPGRADES, equip, hideValue, loadout, money, progress, sessionOnly } from "./campaign.js";
-import { AREA_SECONDS, SPECIES } from "./course.js";
+import { GEAR, RARITY, UPGRADES, chaptersFor, equip, hideValue, loadout, money, progress, sessionOnly, unlocked } from "./campaign.js";
+import { AREA_SECONDS, speciesFor } from "./course.js";
 import { playSound } from "./sound.js";
 
 const ui = id => document.getElementById(id);
-const species = sprite => SPECIES.find(animal => animal.sprite === sprite);
 const camp = ui("camp");
+let small;
 let chapter;
 let upgrades = false;
+
+function completed(profile) {
+  return small ? profile.smallCompleted : profile.completed;
+}
 
 function kitLabel(weapon) {
   const parts = [weapon.name, weapon.zoom + "×"];
@@ -16,30 +20,32 @@ function kitLabel(weapon) {
 }
 
 function renderChapter(profile) {
-  const route = CHAPTERS[chapter];
-  const animal = species(route.trophy);
+  const chapters = chaptersFor(small);
+  const route = chapters[chapter];
+  const animal = speciesFor(small).find(entry => entry.sprite === route.trophy);
   const weapon = loadout(profile);
-  const locked = chapter > profile.completed;
-  const complete = chapter < profile.completed;
+  const cleared = completed(profile);
+  const locked = chapter > cleared;
+  const complete = chapter < cleared;
   ui("chapter-photo").src = "hunt/art/chapter-" + route.trophy + ".webp";
-  ui("chapter-number").textContent = "Chapter " + (chapter + 1) + " / " + CHAPTERS.length;
+  ui("chapter-number").textContent = "Chapter " + (chapter + 1) + " / " + chapters.length;
   ui("chapter-title").textContent = route.title;
   ui("previous").disabled = chapter === 0;
-  ui("next").disabled = chapter === CHAPTERS.length - 1;
-  ui("chapters").replaceChildren(...CHAPTERS.map((entry, index) => {
+  ui("next").disabled = chapter === chapters.length - 1;
+  ui("chapters").replaceChildren(...chapters.map((entry, index) => {
     const button = document.createElement("button");
-    const state = index < profile.completed ? "Complete" : index > profile.completed ? "Locked" : "Open";
+    const state = index < cleared ? "Complete" : index > cleared ? "Locked" : "Open";
     button.setAttribute("aria-label", entry.title + " · " + state);
     button.setAttribute("aria-current", String(index === chapter));
-    button.classList.toggle("complete", index < profile.completed);
+    button.classList.toggle("complete", index < cleared);
     button.onclick = () => selectChapter(index);
     return button;
   }));
   ui("objective").textContent = "Hunt the " + animal.animal.toLowerCase();
   const pristine = hideValue({ ...animal, weapon }, "heart");
   ui("prize").textContent = locked
-    ? "Finish " + CHAPTERS[chapter - 1].title + " to unlock."
-    : RARITY[animal.sprite].name + " · " + money(pristine.cash) + " for a pristine hide";
+    ? "Finish " + chapters[chapter - 1].title + " to unlock."
+    : RARITY[animal.sprite].name + " · " + money(pristine.cash) + (animal.wing ? " for pristine plumage" : " for a pristine hide");
   ui("loadout").textContent = kitLabel(weapon);
   const start = ui("hunt-chapter");
   start.disabled = locked;
@@ -49,7 +55,7 @@ function renderChapter(profile) {
 function gearRow(id, profile) {
   const item = GEAR[id] ?? UPGRADES[id];
   const owned = profile.owned.includes(id);
-  const locked = item.requires && !profile.trophies.includes(item.requires) && !owned;
+  const locked = !owned && !unlocked(item, profile);
   const installed = profile.installed.includes(id);
   const incompatible = item.slot && (item.slot === "bow") !== Boolean(GEAR[profile.equipped].draw);
   const equipped = id === profile.equipped;
@@ -63,8 +69,10 @@ function gearRow(id, profile) {
   info.append(title, description);
   if (locked || incompatible || (!owned && profile.cash < item.price)) {
     const requirement = document.createElement("small");
-    if (locked) requirement.textContent = "Kill a " + species(item.requires).animal.toLowerCase() + " to unlock";
-    else if (incompatible) requirement.textContent = item.slot === "bow" ? "Equip a bow first" : "Equip a gun first";
+    if (locked) {
+      const trophy = speciesFor(small).find(entry => item.requires.includes(entry.sprite));
+      requirement.textContent = "Kill a " + trophy.animal.toLowerCase() + " to unlock";
+    } else if (incompatible) requirement.textContent = item.slot === "bow" ? "Equip a bow first" : "Equip a gun first";
     else requirement.textContent = "Need " + money(item.price - profile.cash) + " more";
     info.append(requirement);
   }
@@ -110,13 +118,14 @@ function showShop(open) {
   camp.scrollTop = 0;
 }
 
-export function openCamp(startHunt, selected = progress().completed) {
-  chapter = Math.min(selected, CHAPTERS.length - 1);
+export function openCamp(startHunt, smallGame) {
+  small = smallGame;
+  chapter = Math.min(completed(progress()), chaptersFor(small).length - 1);
   ui("campaign-rules").open = false;
   showShop(false);
   ui("hunt-chapter").onclick = () => {
     const profile = progress();
-    if (chapter > profile.completed) return;
+    if (chapter > completed(profile)) return;
     camp.close();
     startHunt({ chapter, weapon: loadout(profile) });
   };

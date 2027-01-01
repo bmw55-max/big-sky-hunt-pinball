@@ -1,5 +1,5 @@
 import { ART_WIDTH, FOCUS_SECONDS, WALK_STRIDE, bodyShift, planShot, zoneAt } from "./course.js";
-import { HABITATS, elevation } from "./terrain.js";
+import { elevation } from "./terrain.js";
 
 const TAU = Math.PI * 2;
 const amber = "#ff932e";
@@ -57,7 +57,26 @@ function circle(ctx, x, y, radius) {
 
 // The first part of each step is planted. Advance the foot by exactly the
 // distance the body travels, then lift and flex the joint on the return.
-function stepAt(pose, index) {
+function stepAt(target, pose, index) {
+  if (target.small) {
+    const phase = pose.stride + (index % 2) * Math.PI;
+    if (target.wing) {
+      const flight = pose.flight ?? 0;
+      const swing = Math.sin(phase);
+      return {
+        offset: Math.cos(phase) * 53 * (1 - flight) + flight * 127,
+        lift: Math.max(0, swing) * 36 * (1 - flight) + flight * (target.height - target.cut) * 0.73,
+        bend: -18 * Math.max(0, swing),
+      };
+    }
+    const front = index < target.hips.length / 2;
+    const reach = front ? -1 : 1;
+    return {
+      offset: reach * (43 + 80 * Math.sin(pose.stride)) + 18 * Math.cos(phase),
+      lift: Math.max(0, reach * Math.cos(pose.stride)) * 30,
+      bend: reach * 15,
+    };
+  }
   const sprint = pose.sprint ?? 0;
   const phase = (pose.stride / TAU + (index % 2) * 0.5 + (index >= 2 ? 0.25 : 0)) % 1;
   const contact = 0.62 - 0.31 * sprint;
@@ -68,6 +87,18 @@ function stepAt(pose, index) {
   const fold = pose.fold ?? 0;
   const bend = (index < 2 ? -1 : 1) * (flex * 39 + fold * 72);
   return { offset: offset * reach * (1 - fold), lift: flex * (46 + 32 * sprint) * (1 - fold), bend };
+}
+
+function drawWing(ctx, target, pose, image, far) {
+  const [x, y, size] = target.wing;
+  const spread = Math.sin(2 * pose.stride + (far ? 0.42 : 0));
+  ctx.save();
+  ctx.translate(x, y + bodyShift(target, pose, x));
+  ctx.scale(pose.flight, pose.flight);
+  ctx.rotate(far ? -0.88 : -0.23);
+  ctx.scale(far ? 0.72 : 1, 0.35 + 0.64 * spread);
+  ctx.drawImage(image, 0, target.height, 460, 460, -size * 0.15, -size * 0.82, size, size);
+  ctx.restore();
 }
 
 function legSegment(ctx, image, sx, sy, length, x, y, dx, dy) {
@@ -83,9 +114,10 @@ export function drawAnimal(ctx, target, pose, animal) {
   const { cut, height, hips } = target;
   const strip = ART_WIDTH / 4;
   const length = height - cut;
-  const ground = -pose.top / pose.scale;
+  const ground = -pose.top / pose.scale - (pose.lift ?? 0);
+  if (pose.flight) drawWing(ctx, target, pose, animal, true);
   for (let i = 0; i < hips.length; i++) {
-    const { offset, lift, bend } = stepAt(pose, i);
+    const { offset, lift, bend } = stepAt(target, pose, i);
     let foot = ground - lift;
     if (pose.angle !== undefined) {
       const along = -pose.direction * (hips[i] + offset - ART_WIDTH / 2) * pose.scale;
@@ -109,11 +141,12 @@ export function drawAnimal(ctx, target, pose, animal) {
     ctx.drawImage(animal, left, 0, right - left, cut, 0, 0, right - left, cut);
     ctx.restore();
   }
+  if (pose.flight) drawWing(ctx, target, pose, animal, false);
 }
 
 function drawWeather(ctx, scene, pose, w, h) {
   const rain = scene === "marsh";
-  const snow = scene === "pines" || scene === "summit" || scene === "river";
+  const snow = ["pines", "summit", "river", "spruce", "creek"].includes(scene);
   const dust = scene === "flats" || scene === "pass" || scene === "canyon";
   const count = rain ? 180 : snow ? 110 : 45;
   const wrap = (t, size) => ((t % size) + size) % size;
@@ -311,11 +344,13 @@ function drawFall(ctx, target, pose, image, down) {
   const fold = Math.min(1, pose.fall / 0.78) ** 1.6;
   const blend = Math.max(0, Math.min(1, (pose.fall - 0.67) / 0.1));
   if (blend < 1) {
-    const top = pose.top + (target.height - target.cut) * pose.scale * 0.68 * fold;
+    const lift = (pose.lift ?? 0) * (1 - fold);
+    const drop = (target.height - target.cut) * 0.68 + (pose.lift ?? 0);
+    const top = pose.top + drop * pose.scale * fold;
     ctx.save();
     ctx.globalAlpha *= 1 - blend ** 2;
     ctx.translate(-ART_WIDTH / 2, top / pose.scale);
-    drawAnimal(ctx, target, { ...pose, top, fold }, image);
+    drawAnimal(ctx, target, { ...pose, top, fold, lift, flight: (pose.flight ?? 0) * (1 - fold) }, image);
     ctx.restore();
   }
   if (blend > 0) {
@@ -336,6 +371,7 @@ function drawTarget(ctx, target, pose, image, down) {
   ctx.rotate(pose.angle);
   ctx.scale(-pose.direction * pose.scale, pose.scale);
   ctx.save();
+  ctx.globalAlpha *= 1 - 0.7 * (pose.flight ?? 0);
   ctx.translate(0, -22);
   ctx.scale(1.08, 0.17);
   const shadow = ctx.createRadialGradient(55, 0, 0, 55, 0, 420);
@@ -375,6 +411,14 @@ export class Scene {
     const mask = document.createElement("canvas");
     mask.width = mask.height = 1;
     this.mask = mask.getContext("2d", { willReadFrequently: true });
+  }
+
+  release() {
+    // Release the decoded landscapes and tinted atlases between hunts.
+    images.clear();
+    this.art = null;
+    this.animals = null;
+    this.down = null;
   }
 
   resize() {
@@ -434,7 +478,7 @@ export class Scene {
         nearest = shot;
         distance = gap;
       }
-      if (gap === 0 && this.resolve(art, shot) !== "miss") return shot;
+      if ((gap === 0 || shot.arrival.flight) && this.resolve(art, shot) !== "miss") return shot;
     }
     return nearest;
   }
@@ -481,7 +525,7 @@ export class Scene {
     const { ctx, w, h } = this;
     if (this.art !== art) {
       this.art = art;
-      const { light } = HABITATS[stand.scene];
+      const { light } = stand;
       this.animals = art.animals.map(image => lightAnimal(image, light));
       this.down = art.down.map(image => lightAnimal(image, light));
     }

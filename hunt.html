@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Ridgeline Hunt · Big Sky Arcade</title>
-  <meta name="description" content="Hunt eight locations across Montana. Read the wind, hit every moving animal in 15 seconds per area, and text a challenge to a friend.">
+  <meta name="description" content="Choose Big Game or Small Game across Montana. Read the wind, hit every moving animal in 15 seconds per area, and text a challenge to a friend.">
   <meta property="og:title" content="Ridgeline Hunt · Big Sky Arcade">
   <meta property="og:description" content="Eight Montana locations. Fifteen seconds each. Can you beat my score?">
   <meta property="og:type" content="website">
@@ -47,11 +47,12 @@
 
   <main id="home">
     <picture class="cover">
-      <source media="(max-aspect-ratio: 1/1)" srcset="hunt/art/mobile.webp">
-      <img src="hunt/art/cover.webp" alt="" fetchpriority="high">
+      <source id="mobile-cover" media="(max-aspect-ratio: 1/1)" srcset="hunt/art/mobile.webp">
+      <img id="wide-cover" src="hunt/art/cover.webp" alt="" fetchpriority="high">
     </picture>
     <header class="brandbar">
-      <div class="brand"><svg><use href="#mountain"/></svg>Big Sky Arcade</div>
+      <div class="brand" id="brand"><svg><use href="#mountain"/></svg>Big Sky Arcade</div>
+      <button class="tool" id="change-mode" aria-label="Change game" hidden><svg><use href="#chevron"/></svg><span id="mode-name"></span></button>
       <div class="tools" id="home-tools" hidden>
         <button class="tool" id="open-guide" aria-label="Shot guide and how to play"><svg><use href="#book"/></svg><span>Shot guide</span></button>
         <button class="tool" data-sound aria-label="Mute sound"><svg><use href="#volume"/></svg></button>
@@ -66,6 +67,16 @@
           <p id="password-gate-error" role="alert"></p>
           <button class="action primary" type="submit">Enter</button>
         </form>
+      </div>
+      <div class="choices" id="mode-picker" role="group" aria-label="Choose your hunt" hidden>
+        <button class="action" id="choose-big">
+          <span>Big Game<small>Deer, elk, bears &amp; more</small></span>
+          <svg><use href="#chevron"/></svg>
+        </button>
+        <button class="action" id="choose-small">
+          <span>Small Game<small>Birds, squirrels &amp; rabbits</small></span>
+          <svg><use href="#chevron"/></svg>
+        </button>
       </div>
       <div class="choices" id="hunt-menu" hidden>
         <button class="action primary" id="start"><svg><use href="#sight"/></svg>Start hunt<svg><use href="#chevron"/></svg></button>
@@ -111,9 +122,9 @@
         <details id="campaign-rules">
           <summary>How to earn cash</summary>
           <p>Kill the featured animal and finish three areas to advance. Replay any unlocked chapter to earn more cash.</p>
-          <p>Rarer animals move faster and have smaller scoring zones. Their hides sell for more. A heart hit earns the full price, lungs earn 75% and a head hit earns 50%. Escaped animals earn no cash.</p>
+          <p>Rarer animals move faster, have smaller scoring zones and pay more. A heart hit earns the full price, lungs earn 75% and a head hit earns 50%. Escaped animals earn no cash.</p>
           <p>Visit the outfitter after a kill to see what you can buy. Bows pay 25% extra. Hold to draw, lead the animal and release when the ring fills.</p>
-          <p>Cash and gear are saved in this browser. Friend challenges use the same gear for both players and award points only.</p>
+          <p>Both campaigns share cash and gear in this browser. Friend challenges use the same gear for both players and award points only.</p>
         </details>
       </div>
     </section>
@@ -167,11 +178,12 @@
     <h2 id="guide-heading">Shot guide</h2>
     <details id="instructions">
       <summary>How to play</summary>
-      <p>Hit every animal in each of eight areas. You have <b>15 seconds per area</b>. Every shot makes the others run faster. Missed or blocked shots can be retried until time runs out.</p>
+      <p>Hit every animal in <b>15 seconds per area</b>. Every shot makes the others move faster. Missed or blocked shots can be retried until time runs out.</p>
+      <p id="flush-rule" hidden>Birds take flight after the first shot. Pick a bird first for an easier ground shot, or lead it in the air. Watch for squirrels on logs and rabbits hopping through brush.</p>
       <p>Tap to shoot, or hold and drag to see the animal and its range. Your first two seconds in the scope slow the animals while the clock keeps ticking. Release to fire or slide to the bottom to cancel.</p>
       <p>Wind pushes the shot sideways. Distance and rain add drop. The <b>orange dot</b> shows where the shot will land. Aim ahead of a running animal and wait for a gap in the trees or rocks.</p>
       <p>Each animal scores once. A heart, lung or head hit drops it on the spot. A body, hindquarters or leg hit earns partial points and the animal runs away.</p>
-      <p>A kill on the farthest animal adds <b>200 points</b>. The middle animal adds 100 when there are three. Consecutive kills add 100 more each, up to 300. The final area's elk doubles the shot and all bonuses.</p>
+      <p>A kill on the farthest animal adds <b>200 points</b>. The middle animal adds 100 when there are three. Consecutive kills add 100 more each, up to 300. The final area's <span id="bonus-animal">elk</span> doubles the shot and all bonuses.</p>
     </details>
     <select id="guide-animal" aria-label="Choose an animal"></select>
     <select id="guide-shot" aria-label="Choose a shot to review" hidden></select>
@@ -220,7 +232,7 @@
 
   <dialog id="lobby" aria-labelledby="lobby-title">
     <button class="tool close" data-close aria-label="Close"><svg><use href="#close"/></svg></button>
-    <div class="eyebrow">Ridgeline Hunt · Play a friend</div>
+    <div class="eyebrow" id="lobby-mode">Ridgeline Hunt · Play a friend</div>
     <h2 id="lobby-title"></h2>
     <p id="lobby-summary"></p>
     <div id="rounds"></div>
@@ -236,7 +248,7 @@
 
   <dialog id="inbox" aria-labelledby="games-title">
     <button class="tool close" data-close aria-label="Close"><svg><use href="#close"/></svg></button>
-    <div class="eyebrow">Ridgeline Hunt</div>
+    <div class="eyebrow" id="inbox-mode">Ridgeline Hunt</div>
     <h2 id="games-title">My games</h2>
     <div id="history-list"></div>
     <button class="action primary" id="new-game">Play a friend</button>

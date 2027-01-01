@@ -1,4 +1,4 @@
-import { ART_WIDTH, SPECIES, ZONES, zoneAt } from "./course.js";
+import { ART_WIDTH, SPECIES, ZONES, scoreMultiplier, speciesFor, zoneAt, zoneLabel } from "./course.js";
 import { drawAnimal, loadAnimal, shotEffect } from "./scene.js";
 import { hideValue, money } from "./campaign.js";
 
@@ -31,7 +31,7 @@ function framing(target, shot, pose) {
   const aim = shot && pointOnDiagram(shot.localAim);
   const left = Math.min(-60, impact?.x ?? 0, aim?.x ?? 0);
   const right = Math.max(ART_WIDTH + 60, impact?.x ?? 0, aim?.x ?? 0);
-  const top = Math.min(0, impact?.y ?? 0, aim?.y ?? 0);
+  const top = Math.min(pose.flight ? -230 : 0, impact?.y ?? 0, aim?.y ?? 0);
   const bottom = Math.max(target.height, impact?.y ?? 0, aim?.y ?? 0);
   const scale = Math.min((canvas.width - 80) / (right - left), (canvas.height - 80) / (bottom - top));
   const x = (canvas.width - (right + left) * scale) / 2;
@@ -97,7 +97,7 @@ function highlight(zone, animate = false) {
   const hit = ZONES[zone];
   const points = (hit.points * multiplier).toLocaleString();
   const outcome = hit.kill ? "Kill" : hit.points ? "Escaped" : "No hit";
-  const description = [hit.label, points + " pts", outcome];
+  const description = [zoneLabel(target, zone), points + " pts", outcome];
   if (target.rarity && hit.kill && (!result || result.cash !== undefined)) {
     const hide = hideValue(target, zone);
     description.push(hide.grade + " " + money(hide.cash));
@@ -117,7 +117,7 @@ function highlight(zone, animate = false) {
 
 async function showAnimal(target, result) {
   cancelAnimationFrame(replayFrame);
-  const multiplier = target.multiplier ?? (target.sprite === "elk" ? 2 : 1);
+  const multiplier = target.multiplier ?? scoreMultiplier(target);
   const current = { target, result, multiplier };
   view = current;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -128,14 +128,14 @@ async function showAnimal(target, result) {
     button.style.setProperty("--zone", "rgb(" + colors[zone].join(",") + ")");
     const amount = document.createElement("strong");
     amount.textContent = (ZONES[zone].points * multiplier).toLocaleString();
-    button.append(ZONES[zone].label, amount);
+    button.append(zoneLabel(target, zone), amount);
     button.onclick = () => highlight(zone);
     button.disabled = true;
     return button;
   }));
   const tips = [];
   if (result?.shot) tips.push("Crosshair = aim. Orange dot = impact.");
-  if (multiplier > 1) tips.push("Elk values include ×2.");
+  if (multiplier > 1) tips.push(target.animal + " values include ×2.");
   if (result?.zone === "cover") tips.push("Cover blocked your shot at this point.");
   tips.push("Tap the animal or a zone for points before bonuses.");
   ui("guide-hint").textContent = tips.join(" ");
@@ -183,7 +183,12 @@ function showGuide(reviewing, onClose) {
 }
 
 export function openGuide(target = SPECIES[0]) {
-  ui("guide-mode").textContent = "Field guide";
+  const animals = speciesFor(target.small);
+  picker.replaceChildren(...animals.map(animal => new Option(animal.animal, animal.sprite)));
+  picker.onchange = () => showAnimal(animals[picker.selectedIndex]);
+  ui("guide-mode").textContent = target.small ? "Small Game" : "Big Game";
+  ui("flush-rule").hidden = !target.small;
+  ui("bonus-animal").textContent = target.small ? "ruffed grouse" : "elk";
   ui("guide-heading").textContent = "Shot guide";
   picker.value = target.sprite;
   showGuide(false);
@@ -193,7 +198,7 @@ export function openGuide(target = SPECIES[0]) {
 export function reviewShots(shots, onClose) {
   shotPicker.replaceChildren(...shots.map((result, index) => {
     const prefix = result.shot ? "Shot " + (index + 1) + " · " : "";
-    return new Option(prefix + result.target.animal + " · " + ZONES[result.zone].label, index);
+    return new Option(prefix + result.target.animal + " · " + zoneLabel(result.target, result.zone), index);
   }));
   const lastShot = shots.findLastIndex(result => result.shot);
   shotPicker.selectedIndex = Math.max(0, lastShot);
@@ -201,7 +206,7 @@ export function reviewShots(shots, onClose) {
     const result = shots[shotPicker.selectedIndex];
     const target = result.target;
     ui("guide-mode").textContent = target.animal + " · " + target.range + " yd";
-    ui("guide-heading").textContent = ZONES[result.zone].label + " +" + result.points.toLocaleString();
+    ui("guide-heading").textContent = zoneLabel(target, result.zone) + " +" + result.points.toLocaleString();
     ui("shot-math").textContent = breakdown(target, result);
     showAnimal(target, result);
   };
@@ -209,8 +214,6 @@ export function reviewShots(shots, onClose) {
   showGuide(true, onClose);
 }
 
-for (const target of SPECIES) picker.add(new Option(target.animal, target.sprite));
-picker.onchange = () => showAnimal(SPECIES[picker.selectedIndex]);
 canvas.onclick = event => {
   if (!view?.labels) return;
   const bounds = canvas.getBoundingClientRect();

@@ -9,6 +9,19 @@ export const CHAPTERS = [
   { title: "Sentinel Ridge", trophy: "elk", scenes: ["flats", "pass", "ridge"] },
 ];
 
+const SMALL_CHAPTERS = [
+  { title: "Bitterroot Orchard", trophy: "rabbit", scenes: ["orchard", "hollow", "sage"] },
+  { title: "Gallatin Fields", trophy: "pheasant", scenes: ["orchard", "sage", "barley"] },
+  { title: "Ross Creek Cedars", trophy: "squirrel", scenes: ["orchard", "spruce", "hollow"] },
+  { title: "Whitefish Pines", trophy: "hare", scenes: ["hollow", "creek", "spruce"] },
+  { title: "Stillwater Bend", trophy: "duck", scenes: ["barley", "slough", "creek"] },
+  { title: "Aspen Park", trophy: "grouse", scenes: ["sage", "hollow", "quaking"] },
+];
+
+export function chaptersFor(small) {
+  return small ? SMALL_CHAPTERS : CHAPTERS;
+}
+
 const common = { name: "Common", price: 40, pace: 1, vitalScale: 1 };
 const uncommon = { name: "Uncommon", price: 80, pace: 1.16, vitalScale: 0.94 };
 const rare = { name: "Rare", price: 150, pace: 1.32, vitalScale: 0.88 };
@@ -19,6 +32,9 @@ export const RARITY = {
   pronghorn: uncommon, moose: uncommon, goat: uncommon,
   bison: rare, wolf: rare, bear: rare, ram: rare,
   cougar: trophy, elk: trophy,
+  rabbit: common, partridge: common,
+  pheasant: uncommon, squirrel: uncommon,
+  hare: rare, duck: rare, grouse: trophy,
 };
 
 const HIDES = {
@@ -33,27 +49,27 @@ export const GEAR = {
     description: "All-round rifle with a 2.8× scope.",
   },
   recurve: {
-    name: "Recurve bow", price: 100, requires: "buck",
+    name: "Recurve bow", price: 100, requires: ["buck", "rabbit"],
     draw: 0.8, zoom: 1.6, flight: 1, wind: 1.25, drop: 1,
-    description: "Close stalk. Hold 0.8s to draw. Hides pay 25% more.",
+    description: "Close stalk. Hold 0.8s to draw. Kills pay 25% more.",
   },
   shotgun: {
-    name: "Pump shotgun", price: 280, requires: "pronghorn",
+    name: "Pump shotgun", price: 280, requires: ["pronghorn", "pheasant"],
     zoom: 2, flight: 0.85, wind: 1.3, drop: 1.6, spread: 1.3,
     description: "Wider scoring zones within 120 yd. More drop at range.",
   },
   m1: {
-    name: "M1 Garand", price: 480, requires: "moose",
+    name: "M1 Garand", price: 480, requires: ["moose", "squirrel"],
     zoom: 2.4, flight: 0.52, wind: 0.85, drop: 0.8,
     description: "Fastest follow-up shots. Nearly half the flight time.",
   },
   compound: {
-    name: "Compound bow", price: 700, requires: "ram",
+    name: "Compound bow", price: 700, requires: ["ram", "hare"],
     draw: 0.55, zoom: 2, flight: 0.78, wind: 0.9, drop: 0.65,
-    description: "Close stalk. Hold 0.55s for a flatter arc. Hides pay 25% more.",
+    description: "Close stalk. Hold 0.55s for a flatter arc. Kills pay 25% more.",
   },
   summit: {
-    name: "Summit .308", price: 1100, requires: "cougar",
+    name: "Summit .308", price: 1100, requires: ["cougar", "duck"],
     zoom: 4, flight: 0.7, wind: 0.5, drop: 0.55,
     description: "4× scope and half the wind drift for distant targets.",
   },
@@ -100,12 +116,12 @@ export function sharedWeapon(code) {
 export function campaignTarget(target, weapon) {
   const rarity = RARITY[target.sprite];
   // Close the distance on a stalk, keeping each silhouette on its own trail.
-  const range = weapon.draw ? Math.round(target.range / 5) : target.range;
+  const range = weapon.draw ? Math.round(target.range / (target.small ? 3 : 5)) : target.range;
   const width = weapon.draw ? Math.min(target.width * 1.2, 182 - 32 * target.layer) : target.width;
   const spread = range <= 120 ? weapon.spread ?? 1 : 1;
   return {
     ...target, range, width, rarity, weapon,
-    pace: rarity.pace,
+    pace: (target.pace ?? 1) * rarity.pace,
     vitalScale: rarity.vitalScale * spread,
   };
 }
@@ -123,6 +139,10 @@ export function money(amount) {
 
 const saveKey = "ridgeline-campaign-v1";
 let sessionSave;
+
+function chapterCount(count, chapters) {
+  return Number.isInteger(count) ? Math.max(0, Math.min(count, chapters.length)) : 0;
+}
 
 // Read immediately before each change so returning to a second tab doesn't
 // replace newer purchases. The balance and inventory share one save.
@@ -150,7 +170,8 @@ export function progress() {
     ? saved.trophies.filter(id => Object.hasOwn(RARITY, id)) : [];
   return {
     cash: Number.isSafeInteger(saved?.cash) && saved.cash > 0 ? saved.cash : 0,
-    completed: Number.isInteger(saved?.completed) ? Math.max(0, Math.min(saved.completed, CHAPTERS.length)) : 0,
+    completed: chapterCount(saved?.completed, CHAPTERS),
+    smallCompleted: chapterCount(saved?.smallCompleted, SMALL_CHAPTERS),
     owned: [...owned],
     equipped: owned.has(saved?.equipped) && Object.hasOwn(GEAR, saved.equipped) ? saved.equipped : "rifle",
     installed: [...installed.values()],
@@ -181,11 +202,16 @@ export function sellHide(target, zone) {
   return hide;
 }
 
-export function finishChapter(chapter) {
+export function finishChapter(chapter, small) {
   const profile = progress();
-  if (chapter !== profile.completed || chapter >= CHAPTERS.length) return;
-  profile.completed++;
+  const key = small ? "smallCompleted" : "completed";
+  if (chapter !== profile[key] || chapter >= chaptersFor(small).length) return;
+  profile[key]++;
   save(profile);
+}
+
+export function unlocked(item, profile) {
+  return !item.requires || item.requires.some(id => profile.trophies.includes(id));
 }
 
 export function equip(id, remove = false) {
@@ -194,7 +220,7 @@ export function equip(id, remove = false) {
   const item = GEAR[id] ?? UPGRADES[id];
   if (!profile.owned.includes(id)) {
     if (remove || profile.cash < item.price) return false;
-    if (item.requires && !profile.trophies.includes(item.requires)) return false;
+    if (!unlocked(item, profile)) return false;
     profile.cash -= item.price;
     profile.owned.push(id);
   }

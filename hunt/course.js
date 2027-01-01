@@ -1,5 +1,5 @@
-import { HABITATS, elevation } from "./terrain.js";
-import { CHAPTERS, RARITY, campaignTarget } from "./campaign.js";
+import { HABITATS, SMALL_HABITATS, elevation } from "./terrain.js";
+import { chaptersFor, RARITY, campaignTarget } from "./campaign.js";
 
 export const FOCUS_SECONDS = 2;
 export const ART_WIDTH = 900;
@@ -7,8 +7,8 @@ export const WALK_STRIDE = 0.34;
 export const AREAS_PER_HUNT = 8;
 export const AREA_SECONDS = 15;
 
-// Each wildlife atlas has a torso above "cut" and four equal leg strips
-// below it. The landing zones and the hip anchors use the original art pixels.
+// Wildlife atlases store the torso above "cut", followed by 225px leg
+// strips and, for birds, a wing. Anchors and scoring zones use art pixels.
 export const SPECIES = [
   {
     animal: "Whitetail buck", sprite: "buck",
@@ -72,6 +72,52 @@ export const SPECIES = [
   },
 ];
 
+export const SMALL_SPECIES = [
+  {
+    animal: "Ring-necked pheasant", sprite: "pheasant", size: 1.32,
+    height: 351, cut: 259, hips: [207, 312], wing: [202, 134, 322], rear: 368, tail: 503,
+    heart: [160, 167, 38, 35], lungs: [217, 135, 84, 51], head: [60, 38, 46, 37],
+  },
+  {
+    animal: "Red squirrel", sprite: "squirrel", size: 0.92,
+    height: 658, cut: 602, hips: [117, 242, 529, 658], rear: 458, tail: 696, ears: 312,
+    heart: [223, 495, 55, 48], lungs: [303, 433, 108, 76], head: [99, 389, 94, 69],
+  },
+  {
+    animal: "Gray partridge", sprite: "partridge", size: 0.96,
+    height: 676, cut: 542, hips: [335, 577], wing: [294, 238, 487], rear: 615, tail: 780,
+    heart: [231, 332, 63, 60], lungs: [328, 245, 148, 108], head: [127, 61, 93, 63],
+  },
+  {
+    animal: "Mallard duck", sprite: "duck", size: 1.09,
+    height: 636, cut: 521, hips: [290, 500], wing: [319, 287, 502], rear: 640, tail: 809,
+    heart: [232, 392, 61, 57], lungs: [323, 323, 141, 96], head: [209, 75, 97, 73],
+  },
+  {
+    animal: "Cottontail rabbit", sprite: "rabbit", size: 1,
+    height: 641, cut: 492, hips: [198, 797], rear: 532, tail: 798, ears: 127,
+    heart: [216, 383, 60, 53], lungs: [309, 321, 142, 95], head: [111, 212, 106, 76],
+  },
+  {
+    animal: "Snowshoe hare", sprite: "hare", size: 1.1,
+    height: 601, cut: 421, hips: [234, 765], rear: 526, tail: 727, ears: 95,
+    heart: [204, 316, 61, 51], lungs: [307, 247, 142, 104], head: [102, 155, 102, 69],
+  },
+  {
+    animal: "Ruffed grouse", sprite: "grouse", size: 1.06,
+    height: 758, cut: 615, hips: [273, 509], wing: [269, 351, 479], rear: 509, tail: 655,
+    heart: [192, 433, 61, 57], lungs: [280, 360, 134, 107], head: [109, 120, 89, 65],
+  },
+].map(animal => ({ ...animal, small: true, pace: 1.22 }));
+
+export function speciesFor(small) {
+  return small ? SMALL_SPECIES : SPECIES;
+}
+
+export function scoreMultiplier(target) {
+  return target.sprite === "elk" || target.sprite === "grouse" ? 2 : 1;
+}
+
 export const ZONES = {
   heart: { label: "Heart", points: 1000, kill: true },
   lungs: { label: "Lungs", points: 600, kill: true },
@@ -84,7 +130,25 @@ export const ZONES = {
   timeout: { label: "Got away", points: 0 },
 };
 
-function fullRoute(pick, random) {
+export function zoneLabel(target, zone) {
+  if (target.wing && zone === "rear") return "Rump";
+  if (target.wing && zone === "body") return "Body / wing";
+  return ZONES[zone].label;
+}
+
+function shuffle(values, random) {
+  for (let i = values.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [values[i], values[j]] = [values[j], values[i]];
+  }
+  return values;
+}
+
+function fullRoute(pick, random, small) {
+  if (small) {
+    const middle = Object.keys(SMALL_HABITATS).filter(scene => scene !== "orchard" && scene !== "quaking");
+    return ["orchard", ...shuffle(middle, random), "quaking"];
+  }
   // Include at least one alpine traverse, open range, shoreline and forest.
   const middle = [
     pick(["pass", "summit"]),
@@ -97,15 +161,10 @@ function fullRoute(pick, random) {
   while (middle.length < AREAS_PER_HUNT - 2) {
     middle.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
   }
-  for (let i = middle.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [middle[i], middle[j]] = [middle[j], middle[i]];
-  }
-
-  return ["valley", ...middle, "ridge"];
+  return ["valley", ...shuffle(middle, random), "ridge"];
 }
 
-export function courseFor(seed, round = 0, campaign) {
+export function courseFor(seed, round = 0, campaign, small = false) {
   // Both players use the same seed and round, including the chapter route
   // and equipped weapon when a campaign score is challenged.
   let state = seed + round * 2654435761;
@@ -114,35 +173,39 @@ export function courseFor(seed, round = 0, campaign) {
     return state / 4294967296;
   }
   const pick = values => values[Math.floor(random() * values.length)];
-  const route = campaign ? CHAPTERS[campaign.chapter].scenes : fullRoute(pick, random);
+  const chapters = chaptersFor(small);
+  const route = campaign ? chapters[campaign.chapter].scenes : fullRoute(pick, random, small);
+  const habitats = small ? SMALL_HABITATS : HABITATS;
   return route.map((scene, index) => {
-    const habitat = HABITATS[scene];
+    const habitat = habitats[scene];
     const progress = index / (route.length - 1);
-    const difficulty = campaign ? (campaign.chapter + progress) / CHAPTERS.length : progress;
+    const difficulty = campaign ? (campaign.chapter + progress) / chapters.length : progress;
     const duration = AREA_SECONDS;
     const direction = random() < 0.5 ? -1 : 1;
-    const nearRange = 80 + Math.round(54 * difficulty + random() * 12);
+    const nearRange = small ? 21 + Math.round(14 * difficulty + random() * 4)
+      : 80 + Math.round(54 * difficulty + random() * 12);
     const targets = habitat.trails.map(({ species, heights }, layer) => {
       const depth = layer / (habitat.trails.length - 1);
       // On shared trails favor the more common of the local species.
       const sprite = campaign && species.length > 1 && random() < 0.5
         ? species.reduce((a, b) => RARITY[a].price < RARITY[b].price ? a : b)
         : pick(species);
-      const animal = SPECIES.find(entry => entry.sprite === sprite);
-      const range = nearRange + Math.round(depth * (74 + random() * 14));
+      const animal = speciesFor(small).find(entry => entry.sprite === sprite);
+      const separation = small ? 24 + random() * 8 : 74 + random() * 14;
+      const range = nearRange + Math.round(depth * separation);
       const size = { bison: 1.1, moose: 1.1, elk: 1.15, coyote: 0.8, wolf: 0.9 }[sprite] ?? 1;
       const target = {
         ...animal, scene, heights, layer, range, duration,
-        width: size * 186 / (1 + (range - 70) / 104),
+        width: small ? animal.size * 134 / (1 + (range - 20) / 58) : size * 186 / (1 + (range - 70) / 104),
         direction: layer === 1 || scene === "prairie" && layer === 2 ? -direction : direction,
         phase: random() * Math.PI * 2,
         rangeBonus: depth * 200,
-        multiplier: sprite === "elk" ? 2 : 1,
+        multiplier: scoreMultiplier(animal),
       };
       return campaign ? campaignTarget(target, campaign.weapon) : target;
     });
     return {
-      scene, targets, duration, location: habitat.location,
+      scene, targets, duration, location: habitat.location, light: habitat.light,
       wind: (random() < 0.5 ? -1 : 1) * (3 + 9 * difficulty + random() * 3),
       gust: 0.2 + 0.25 * difficulty,
       phase: random() * Math.PI * 2,
@@ -152,7 +215,7 @@ export function courseFor(seed, round = 0, campaign) {
 
 // The field, motion and shot all use the same scene coordinates, including
 // after an orientation change. The screen camera only scales and translates.
-export function poseAt(target, motionTime) {
+export function poseAt(target, motionTime, flushAt) {
   const span = 294 - target.width * 0.65;
   const pace = (14 + target.width * 0.11) * (target.pace ?? 1);
   const progress = motionTime * pace / span;
@@ -165,11 +228,28 @@ export function poseAt(target, motionTime) {
   const crossing = Math.floor(travel);
   const direction = crossing % 2 ? -target.direction : target.direction;
   const x = 420 + direction * (travel - crossing - 0.5) * span;
-  const stride = travel * span / (target.width * WALK_STRIDE) * 2 * Math.PI + target.phase;
+  const step = target.small ? (target.wing ? 0.22 : 0.55) : WALK_STRIDE;
+  const stride = travel * span / (target.width * step) * 2 * Math.PI + target.phase;
+  if (target.small) {
+    const pose = trailPose(target, x, direction, stride, 0);
+    return smallPose(target, pose, motionTime - flushAt);
+  }
   const bob = 9 * Math.sin(2 * stride) + 3 * Math.sin(motionTime * 2.5);
   const pitch = 0.026 * Math.cos(2 * stride);
   const nod = 0.065 + 0.07 * Math.sin(2 * stride - 0.7) + 0.04 * Math.cos(motionTime * 1.7);
   return { ...trailPose(target, x, direction, stride, bob), pitch, nod };
+}
+
+// Movement uses the same focus-adjusted time for drawing and shot prediction.
+// Birds flush on the first impact. Mammals bound with both feet off the trail.
+function smallPose(target, pose, sinceShot) {
+  const flight = target.wing && sinceShot > 0 ? Math.min(1, sinceShot / 0.85) : 0;
+  const swing = Math.sin(pose.stride);
+  const lift = target.wing
+    ? flight * (296 + 55 * swing) : Math.max(0, swing) ** 2 * 108;
+  const pitch = target.wing ? 0.02 * swing - 0.09 * flight : -0.083 * Math.cos(pose.stride);
+  const nod = target.wing ? 0.09 * (1 + swing) * (1 - flight) : 0.05 * swing;
+  return { ...pose, top: pose.top - lift * pose.scale, pitch, nod, lift, flight };
 }
 
 function trailPose(target, x, direction, stride, bob) {
@@ -202,23 +282,29 @@ function reactionAt({ target, pose, kill, start }, time) {
   const opacity = Math.min(1, (280 - Math.abs(x - 420)) / 90);
   if (opacity <= 0) return null;
   const stride = pose.stride + distance / target.width * Math.PI * 2;
+  if (target.small) {
+    const running = trailPose(target, x, pose.direction, stride, 0);
+    return { ...smallPose(target, running, pose.flight * 0.85 + elapsed * 2), sprint, opacity };
+  }
   const bob = (pose.top / pose.scale + target.height) * (1 - sprint) - 26 * sprint * Math.sin(stride);
   const pitch = pose.pitch * (1 - sprint) + 0.055 * sprint * Math.cos(stride);
   const nod = pose.nod * (1 - sprint);
   return { ...trailPose(target, x, pose.direction, stride, bob), sprint, opacity, pitch, nod };
 }
 
-export function frameAt(stand, time, { active = stand.targets, motionTime = time, speed = 1, reactions = [] } = {}) {
+export function frameAt(stand, time, { active = stand.targets, motionTime = time, speed = 1, reactions = [], flushAt } = {}) {
   const wind = stand.wind * (1 + stand.gust * Math.sin(1.9 * time + stand.phase));
-  const poses = stand.targets.map(target => active.includes(target) ? poseAt(target, motionTime) : null);
+  const poses = stand.targets.map(target => active.includes(target) ? poseAt(target, motionTime, flushAt) : null);
   const scenery = reactions.map(reaction => reactionAt(reaction, time));
-  return { time, motionTime, speed, wind, poses, scenery };
+  return { time, motionTime, speed, wind, poses, scenery, flushAt };
 }
 
 export function drift(target, wind) {
   const weapon = target.weapon;
   const bow = weapon?.draw;
-  const distance = target.range / (bow ? 28 : 140);
+  const normalRange = target.small ? 50 : 140;
+  const bowRange = target.small ? 16 : 28;
+  const distance = target.range / (bow ? bowRange : normalRange);
   const flight = bow ? 0.23 + 0.23 * distance : 0.1 + 0.12 * distance;
   const drop = target.scene === "marsh" ? 5.8 : 4.2;
   return {
@@ -244,7 +330,7 @@ function onSprite(pose, point) {
 export function planShot(target, frame, aim) {
   const offset = drift(target, frame.wind);
   const impact = { x: aim.x + offset.x, y: aim.y + offset.y };
-  const arrival = poseAt(target, frame.motionTime + frame.speed * offset.flight);
+  const arrival = poseAt(target, frame.motionTime + frame.speed * offset.flight, frame.flushAt);
   const local = onSprite(arrival, impact);
   const localAim = onSprite(arrival, aim);
   return { target, aim, impact, local, localAim, arrival, offset };
@@ -260,7 +346,8 @@ export function zoneAt(target, point, onAnimal, pose) {
   if (inside(point, target.heart, target.vitalScale)) return "heart";
   if (inside(point, target.lungs, target.vitalScale)) return "lungs";
   if (inside(point, target.head, target.vitalScale)) return "head";
-  if (point.y < target.antlers) return "miss";
+  if (point.y < (target.antlers ?? target.ears)) return "miss";
+  if (target.wing && pose?.flight && point.y < 0) return "body";
   if (point.y >= target.cut) return "leg";
   if (point.x > target.tail) return "miss";
   if (point.x > (target.rear ?? 580)) return "rear";

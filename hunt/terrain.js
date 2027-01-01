@@ -90,6 +90,67 @@ export const HABITATS = {
   },
 };
 
+export const SMALL_HABITATS = {
+  orchard: {
+    location: "Bitterroot Orchard", light: "#ffbd72",
+    trails: [
+      { species: ["rabbit"], heights: [395, 386, 377, 368, 359, 349, 338] },
+      { species: ["pheasant", "partridge"], heights: [216, 217, 218, 220, 221, 222, 223] },
+    ],
+  },
+  barley: {
+    location: "Gallatin Fields", light: "#ffb578",
+    trails: [
+      { species: ["pheasant"], heights: [341, 350, 358, 368, 376, 387, 400] },
+      { species: ["partridge"], heights: [213, 208, 204, 201, 198, 196, 194] },
+    ],
+  },
+  slough: {
+    location: "Ninepipe Slough", light: "#ffbc77",
+    trails: [
+      { species: ["pheasant", "rabbit"], heights: [395, 389, 382, 375, 367, 362, 357] },
+      { species: ["duck"], heights: [215, 211, 207, 201, 196, 192, 189] },
+    ],
+  },
+  spruce: {
+    location: "Whitefish Pines", light: "#a5b8de",
+    trails: [
+      { species: ["hare"], heights: [368, 376, 386, 398, 409, 419, 431] },
+      { species: ["squirrel"], heights: [205, 208, 211, 215, 219, 221, 223] },
+    ],
+  },
+  hollow: {
+    location: "Ross Creek Cedars", light: "#b9d081",
+    trails: [
+      { species: ["rabbit"], heights: [404, 389, 371, 357, 346, 339, 326] },
+      { species: ["squirrel"], heights: [134, 132, 133, 136, 140, 143, 145] },
+    ],
+  },
+  creek: {
+    location: "Stillwater Bend", light: "#a1bfcf",
+    trails: [
+      { species: ["hare"], heights: [411, 401, 393, 385, 376, 368, 360] },
+      { species: ["duck"], heights: [211, 209, 207, 205, 202, 199, 196] },
+    ],
+  },
+  sage: {
+    location: "Sagebrush Basin", light: "#f7ca8e",
+    trails: [
+      { species: ["pheasant"], heights: [378, 384, 391, 399, 408, 418, 429] },
+      { species: ["rabbit"], heights: [268, 272, 277, 282, 286, 292, 296] },
+      { species: ["partridge"], heights: [179, 176, 173, 169, 164, 160, 156] },
+    ],
+  },
+  quaking: {
+    location: "Aspen Park", light: "#ffaf55",
+    trails: [
+      { species: ["squirrel"], heights: [399, 407, 413, 419, 427, 434, 440] },
+      { species: ["rabbit"], heights: [308, 314, 319, 325, 330, 337, 346] },
+      { species: ["grouse"], heights: [211, 213, 216, 219, 225, 228, 232] },
+    ],
+  },
+};
+
 export function elevation(heights, x) {
   const step = (x - 240) / 60;
   const left = Math.max(0, Math.min(heights.length - 2, Math.floor(step)));

@@ -1,7 +1,7 @@
-import { AREAS_PER_HUNT, AREA_SECONDS } from "./course.js";
+import { AREAS_PER_HUNT, AREA_SECONDS, speciesFor } from "./course.js";
 import { play, leave } from "./play.js";
 import { openGuide, reviewShots } from "./guide.js";
-import { CHAPTERS, GEAR, finishChapter, money, progress, sessionOnly, sharedWeapon } from "./campaign.js";
+import { chaptersFor, GEAR, finishChapter, money, progress, sessionOnly, sharedWeapon } from "./campaign.js";
 import { openCamp } from "./camp.js";
 
 const match = window.BigSkyMatch;
@@ -12,9 +12,12 @@ const inbox = ui("inbox");
 const send = ui("send");
 const form = ui("player-form");
 const nickname = ui("player-name");
-const bestKey = "ridgeline-best";
+let small = null;
 let soloResult;
 let sharedTurn;
+
+const modeName = () => small === null ? "Ridgeline Hunt" : small ? "Small Game" : "Big Game";
+const scoreKey = (kind, smallGame) => "ridgeline-" + (smallGame ? "small-" : "") + kind;
 
 function read(key) {
   try {
@@ -32,10 +35,28 @@ function save(key, value) {
   }
 }
 
-function refreshHome() {
-  const best = Number(read(bestKey)) || 0;
-  ui("personal").hidden = !best;
+function selectMode(smallGame) {
+  small = smallGame;
+  const choosing = small === null;
+  ui("mode-picker").hidden = !choosing;
+  ui("brand").hidden = !choosing;
+  ui("change-mode").hidden = choosing;
+  ui("mode-name").textContent = modeName();
+  ui("home-tools").hidden = choosing;
+  ui("hunt-menu").hidden = choosing;
+  ui("home").classList.toggle("small-game", small === true);
+  const cover = small ? "hunt/art/small-" : "hunt/art/";
+  if (ui("mobile-cover").srcset !== cover + "mobile.webp") {
+    ui("mobile-cover").srcset = cover + "mobile.webp";
+    ui("wide-cover").src = cover + "cover.webp";
+  }
+  const best = Number(read(scoreKey("best", small))) || 0;
+  ui("personal").hidden = choosing || !best;
   ui("best").textContent = best.toLocaleString();
+}
+
+function refreshHome() {
+  selectMode(small);
   const url = new URL(location.href);
   for (const key of ["m", "c", "theme", "play", "friend"]) url.searchParams.delete(key);
   history.replaceState(null, "", url);
@@ -51,11 +72,11 @@ function todaySeed() {
 
 function startSolo(daily = false) {
   const seed = daily ? todaySeed() : randomSeed();
-  play({ seed, daily }, showResults, refreshHome);
+  play({ seed, daily, small }, showResults, refreshHome);
 }
 
 function startCampaign(campaign) {
-  play({ seed: randomSeed(), campaign }, showResults, refreshHome);
+  play({ seed: randomSeed(), campaign, small }, showResults, refreshHome);
 }
 
 function row(tag, ...values) {
@@ -74,18 +95,20 @@ function showResults(game) {
   const kills = game.reports.reduce((total, report) => total + report.kills, 0);
   const hearts = game.reports.flatMap(report => report.shots).filter(shot => shot.zone === "heart").length;
   const campaign = game.earning;
+  const bestKey = scoreKey("best", game.small);
   const best = Math.max(Number(read(bestKey)) || 0, game.score);
   if (!game.campaign) save(bestKey, best);
   let record = game.campaign ? game.weapon.name : "Best " + best.toLocaleString();
   if (game.daily && game.seed === todaySeed()) {
-    const last = read("ridgeline-daily")?.split(":");
+    const dailyKey = scoreKey("daily", game.small);
+    const last = read(dailyKey)?.split(":");
     const previous = Number(last?.[0]) === game.seed ? Number(last[1]) : 0;
     const dailyBest = Math.max(previous, game.score);
-    save("ridgeline-daily", game.seed + ":" + dailyBest);
+    save(dailyKey, game.seed + ":" + dailyBest);
     record = "Daily best " + dailyBest.toLocaleString();
   }
 
-  ui("result-mode").textContent = game.daily ? "Daily hunt" : "Ridgeline Hunt";
+  ui("result-mode").textContent = modeName() + (game.daily ? " · Daily hunt" : "");
   ui("result-title").textContent = kills === animals ? "Clean sweep" : "Hunt complete";
   ui("total").textContent = game.score.toLocaleString();
   ui("stats").textContent = [kills + "/" + animals + " kills", hearts + (hearts === 1 ? " heart" : " hearts"), record].join(" · ");
@@ -108,7 +131,7 @@ function showResults(game) {
   if (game.state) {
     const state = match.record(game.state, game.score);
     remember(state);
-    ui("result-mode").textContent = "Play a friend · Round " + (game.round + 1);
+    ui("result-mode").textContent = modeName() + " · Round " + (game.round + 1);
     ui("result-title").textContent = "Turn complete";
     if (game.target != null) {
       ui("result-title").textContent = match.latestRound(state).result;
@@ -126,12 +149,13 @@ function showResults(game) {
 
 function showHarvest(game, kills, animals) {
   const { chapter, weapon } = game.campaign;
-  const route = CHAPTERS[chapter];
+  const chapters = chaptersFor(game.small);
+  const route = chapters[chapter];
   const hides = game.reports.flatMap(report => report.shots).filter(shot => shot.kill);
   const success = game.trophyEarned;
-  if (success) finishChapter(chapter);
+  if (success) finishChapter(chapter, game.small);
   const profile = progress();
-  const final = chapter === CHAPTERS.length - 1;
+  const final = chapter === chapters.length - 1;
   ui("result-mode").textContent = route.title + " · " + weapon.name;
   ui("result-title").textContent = success ? (final ? "Campaign complete" : "Chapter complete") : "Trophy escaped";
   ui("total").textContent = "+" + money(game.cash);
@@ -139,10 +163,10 @@ function showHarvest(game, kills, animals) {
   const grades = new Map();
   for (const shot of hides) grades.set(shot.grade, (grades.get(shot.grade) ?? 0) + 1);
   const totals = [...grades].map(([grade, count]) => count + " " + grade.toLowerCase());
-  const messages = [totals.join(" · ") || "No hides sold"];
+  const messages = [totals.join(" · ") || "No kills this hunt"];
   if (!success) messages.push("Retry for the " + game.objective.animal.toLowerCase() + ".");
   const available = Object.entries(GEAR).filter(([id, item]) =>
-    !profile.owned.includes(id) && hides.some(shot => shot.target.sprite === item.requires));
+    !profile.owned.includes(id) && hides.some(shot => item.requires?.includes(shot.target.sprite)));
   if (available.length) messages.push("At the outfitter · " + available.map(([, item]) => item.name).join(", "));
   if (sessionOnly()) messages.push("Storage unavailable. Progress lasts until you refresh or close this page.");
   ui("harvest").replaceChildren(...messages.map(message => {
@@ -167,7 +191,7 @@ function showShare(state, parent) {
   sharedTurn = state;
   const last = state.games.at(-1);
   const name = state.p[last.by].n;
-  const text = name + " scored " + last.s.toLocaleString() + " in Ridgeline Hunt. Your turn!";
+  const text = name + " scored " + last.s.toLocaleString() + " in Ridgeline Hunt · " + modeName() + ". Your turn!";
   parent.append(send);
   send.hidden = false;
   ui("sms").href = match.smsUrl(state, text);
@@ -196,21 +220,25 @@ ui("copy").addEventListener("click", async () => {
 // A campaign challenge lends both players the same equipment. Links carry
 // the course and scores only. Money and purchases stay on the player's device.
 function courseCode(completed) {
-  if (!completed) return "s" + randomSeed();
-  if (!completed.campaign) return (completed.daily ? "d" : "s") + completed.seed;
+  // Keep existing Big Game links valid. Prefix only Small Game courses.
+  const prefix = small ? "x" : "";
+  if (!completed) return prefix + "s" + randomSeed();
+  if (!completed.campaign) return prefix + (completed.daily ? "d" : "s") + completed.seed;
   const { chapter, weapon } = completed.campaign;
-  return "c" + chapter + "-" + weapon.code + "-" + completed.seed;
+  return prefix + "c" + chapter + "-" + weapon.code + "-" + completed.seed;
 }
 
 function readCourse(code) {
+  const small = code.startsWith("x");
+  if (small) code = code.slice(1);
   const fields = /^(?:([sd])|c(\d+)-([a-z0-9+]+)-)(\d{1,10})$/.exec(code);
   if (!fields || Number(fields[4]) > 0xffffffff) return null;
   const seed = Number(fields[4]);
-  if (fields[1]) return { seed, daily: fields[1] === "d" };
+  if (fields[1]) return { seed, small, daily: fields[1] === "d" };
   const chapter = Number(fields[2]);
   const weapon = sharedWeapon(fields[3]);
-  if (!CHAPTERS[chapter] || !weapon) return null;
-  return { seed, campaign: { chapter, weapon } };
+  if (!chaptersFor(small)[chapter] || !weapon) return null;
+  return { seed, small, campaign: { chapter, weapon } };
 }
 
 function validMatch(state) {
@@ -220,7 +248,7 @@ function validMatch(state) {
 function savedGames() {
   return Object.values(match.readInbox())
     .map(entry => entry.state)
-    .filter(validMatch);
+    .filter(state => validMatch(state) && readCourse(state.t).small === small);
 }
 
 function turns(state) {
@@ -238,9 +266,9 @@ function mostRecent(incoming) {
 function playTurn(state) {
   remember(state);
   const round = Math.floor(turns(state) / 2);
-  const { seed, daily, campaign } = readCourse(state.t);
+  const { seed, daily, campaign, small } = readCourse(state.t);
   const target = match.nextPlayer(state) === 1 ? state.games.at(-1).s : null;
-  play({ state, seed, round, target, campaign, daily: daily && round === 0 }, showResults, refreshHome);
+  play({ state, seed, round, target, campaign, small, daily: daily && round === 0 }, showResults, refreshHome);
 }
 
 function playerName() {
@@ -251,6 +279,7 @@ function playerName() {
 
 function openLobby(title, summary) {
   if (inbox.open) inbox.close();
+  ui("lobby-mode").textContent = modeName() + " · Play a friend";
   ui("lobby-title").textContent = title;
   ui("lobby-summary").textContent = summary;
   ui("rounds").replaceChildren();
@@ -275,7 +304,7 @@ function askName(button, onSubmit, showName = true) {
 function newMatch(completed = null) {
   const title = completed ? "Send your score" : "Play a friend";
   const course = completed?.campaign;
-  const challenge = course ? CHAPTERS[course.chapter].title + " with the " + course.weapon.name : "the same " + AREAS_PER_HUNT + " areas";
+  const challenge = course ? chaptersFor(small)[course.chapter].title + " with the " + course.weapon.name : "the same " + AREAS_PER_HUNT + " areas";
   const summary = completed
     ? "Challenge a friend to beat " + completed.score.toLocaleString() + " in " + challenge + "."
     : "Hit every animal in " + AREA_SECONDS + " seconds per area, then text your score. Your friend gets the same animals, wind and distances.";
@@ -297,6 +326,7 @@ function newMatch(completed = null) {
 }
 
 function viewMatch(incoming) {
+  selectMode(readCourse(incoming.t).small);
   const state = mostRecent(incoming);
   const status = match.status(state);
   const last = state.games.at(-1);
@@ -322,7 +352,7 @@ function viewMatch(incoming) {
     }
     const { campaign } = readCourse(state.t);
     const course = campaign
-      ? CHAPTERS[campaign.chapter].title + " with the " + campaign.weapon.name
+      ? chaptersFor(small)[campaign.chapter].title + " with the " + campaign.weapon.name
       : "the same " + AREAS_PER_HUNT + " areas";
     openLobby(title, "You get " + course + " and " + AREA_SECONDS + " seconds in each area. Take your turn, then send the result back.");
     askName("Play my turn", () => {
@@ -361,6 +391,7 @@ function viewMatch(incoming) {
 }
 
 function showInbox() {
+  ui("inbox-mode").textContent = modeName();
   const list = ui("history-list");
   list.replaceChildren();
   for (const state of savedGames()) {
@@ -383,7 +414,7 @@ function showInbox() {
 }
 
 ui("start").onclick = () => startSolo();
-ui("campaign").onclick = () => openCamp(startCampaign);
+ui("campaign").onclick = () => openCamp(startCampaign, small);
 ui("return-camp").onclick = () => results.close("camp");
 ui("daily").onclick = () => startSolo(true);
 ui("friend").onclick = ui("new-game").onclick = () => newMatch();
@@ -393,7 +424,7 @@ ui("again").onclick = () => results.close("retry");
 results.addEventListener("close", () => {
   leave();
   if (results.returnValue === "retry") startSolo(soloResult.daily);
-  if (results.returnValue === "camp") openCamp(startCampaign);
+  if (results.returnValue === "camp") openCamp(startCampaign, small);
 });
 lobby.addEventListener("close", () => {
   if (!results.open && !ui("loading").open && ui("field").hidden) refreshHome();
@@ -401,20 +432,28 @@ lobby.addEventListener("close", () => {
 for (const button of document.querySelectorAll("[data-close]")) {
   button.onclick = () => button.closest("dialog").close();
 }
-ui("open-guide").onclick = () => openGuide();
+ui("open-guide").onclick = () => openGuide(speciesFor(small)[0]);
+ui("change-mode").onclick = () => selectMode(null);
 
 function enterGame() {
-  ui("home-tools").hidden = false;
-  ui("hunt-menu").hidden = false;
   const params = new URLSearchParams(location.search);
   const incoming = match.fromSearch();
-  if (params.has("m") || params.has("c")) {
-    if (validMatch(incoming)) viewMatch(incoming);
-    else openLobby("Incomplete link", "Ask your friend to resend the full link from My games.");
-  } else {
-    refreshHome();
-    if (params.get("friend") === "1") newMatch();
+  let friend = params.get("friend") === "1";
+  function choose(smallGame) {
+    selectMode(smallGame);
+    if (friend) newMatch();
+    friend = false;
   }
+  ui("choose-big").onclick = () => choose(false);
+  ui("choose-small").onclick = () => choose(true);
+  if (params.has("m") || params.has("c")) {
+    friend = false;
+    if (validMatch(incoming)) viewMatch(incoming);
+    else {
+      refreshHome();
+      openLobby("Incomplete link", "Ask your friend to resend the full link from My games.");
+    }
+  } else refreshHome();
 }
 
 if (!window.BigSkyGate(enterGame)) enterGame();

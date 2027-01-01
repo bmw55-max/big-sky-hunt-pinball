@@ -150,6 +150,30 @@ h1 img { width: 100%; display: block; filter: drop-shadow(0 5px 6px #040e0c91); 
 .action svg { width: 1.05em; height: 1.05em; stroke-width: 2.1; }
 .choices .action svg { position: absolute; left: 7%; }
 .choices .action svg:last-child { left: auto; right: 6%; width: 0.8em; opacity: 0.77; }
+#mode-picker .action {
+  min-height: clamp(90px, 14vh, 136px);
+  justify-content: flex-start;
+  padding-left: 7%;
+  text-align: left;
+  font-size: clamp(28px, 3vw, 40px);
+  text-shadow: 0 2px 7px #040e0c;
+}
+#mode-picker .action::before {
+  background: linear-gradient(90deg, #081511f7, #081511bf 39%, transparent 64%, #0a100f75),
+    var(--scene) center 38% / cover;
+}
+#choose-big { --scene: url("art/chapter-buck.webp"); }
+#choose-small { --scene: url("art/chapter-pheasant.webp"); }
+#mode-picker small {
+  display: block;
+  margin-top: 4px;
+  font: 600 clamp(13px, 1.1vw, 16px)/1.15 Barlow, sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+}
+#mode-picker .action svg:last-child { color: var(--orange); opacity: 1; filter: drop-shadow(0 1px 3px #000); }
+#change-mode { gap: 6px; padding: 0 15px 0 10px; }
+#change-mode svg { transform: rotate(180deg); color: var(--orange); width: 17px; }
 #password-gate { max-width: 365px; }
 #password-gate label {
   text-align: left;
@@ -160,7 +184,7 @@ h1 img { width: 100%; display: block; filter: drop-shadow(0 5px 6px #040e0c91); 
 #password-gate-input {
   width: 100%;
   height: 54px;
-  margin-top: 8px;
+  margin: 8px 0 0;
   padding: 0 16px;
   background: #0a1815eb;
   border: 1px solid #fff6de99;
@@ -524,6 +548,7 @@ input:focus { outline: 2px solid var(--orange); }
 @media (max-aspect-ratio: 1/1) {
   #home { align-items: flex-end; justify-content: center; }
   .cover img { height: 90%; object-position: 74% 19%; }
+  #home.small-game .cover img { object-position: 18% 12%; }
   #home::after { background: linear-gradient(#0310107a, transparent 20%, transparent 34%, #06110f52 51%, #061310ef 86%, #061310 90%); }
   .menu { width: min(88vw, 58vh, 530px); padding-top: 0; margin: 0 0 max(7vh, calc(var(--bottom) + 31px)); }
   .choices { width: min(100%, 420px); margin-top: clamp(24px, 4.5vh, 42px); }
@@ -548,6 +573,7 @@ input:focus { outline: 2px solid var(--orange); }
 }
 @media (max-width: 375px) {
   .brand { font-size: 15px; letter-spacing: .045em; }
+  #change-mode { padding: 0 9px 0 5px; font-size: 15px; }
   #open-guide svg { display: none; }
   .zones button { padding: 0 5px; gap: 4px; }
   .feedback strong, .feedback > span { font-size: 31px; }
@@ -568,7 +594,7 @@ input:focus { outline: 2px solid var(--orange); }
   .breakdown { margin: 9px 0 15px; }
   .row { padding: 4px 0; }
   .breakdown .row { min-height: 33px; }
-  .readout { bottom: calc(var(--bottom) + 30px); }
+  .readout { bottom: calc(var(--bottom) + 42px); }
 }
 @media (max-height: 675px) and (orientation: landscape) {
   .timer { position: absolute; top: 3px; width: 45%; left: 27.5%; margin: 0; }
@@ -584,11 +610,15 @@ input:focus { outline: 2px solid var(--orange); }
   .menu { width: min(46vw, 77vh); padding-top: 13vh; }
   .action { min-height: 42px; font-size: 19px; }
   .choices { margin-top: 13px; }
+  #mode-picker .action { min-height: 18vh; font-size: 24px; }
+  #mode-picker small { margin-top: 1px; font-size: 12px; }
+  #password-gate-input { height: 42px; margin-top: 4px; }
+  #password-gate-error { min-height: 22px; }
   .minor { margin-top: 0; }
   .minor button { font-size: 15px; }
   .hud { top: 8px; }
   .hunt-info { padding-top: 0; }
-  .readout { bottom: calc(var(--bottom) + 12px); }
+  .readout { bottom: calc(var(--bottom) + 22px); }
   .target strong, .conditions strong { font-size: 23px; }
   .target > span, .conditions span { font-size: 13px; margin-bottom: 2px; }
   #tip { font-size: 14px; }

@@ -1,5 +1,5 @@
-import { courseFor, FOCUS_SECONDS, frameAt, scoreShot, SPECIES, ZONES } from "./course.js";
-import { CHAPTERS, hideValue, money, sellHide } from "./campaign.js";
+import { courseFor, FOCUS_SECONDS, frameAt, scoreShot, speciesFor, zoneLabel } from "./course.js";
+import { chaptersFor, hideValue, money, sellHide } from "./campaign.js";
 import { loadStand, Scene } from "./scene.js";
 import { playSound, unlockAudio } from "./sound.js";
 import { openGuide, reviewShots } from "./guide.js";
@@ -15,14 +15,14 @@ let lastFrame;
 
 export async function play(options, onFinish, onLeave) {
   unlockAudio();
-  const course = courseFor(options.seed, options.round, options.campaign);
+  const course = courseFor(options.seed, options.round, options.campaign, options.small);
   const weapon = options.campaign?.weapon;
-  const chapter = options.campaign && CHAPTERS[options.campaign.chapter];
+  const chapter = options.campaign && chaptersFor(options.small)[options.campaign.chapter];
   const game = {
     ...options, course, onFinish, onLeave,
     weapon, maxFocus: FOCUS_SECONDS + (weapon?.extraFocus ?? 0),
     earning: Boolean(chapter && !options.state),
-    objective: chapter && SPECIES.find(animal => animal.sprite === chapter.trophy),
+    objective: chapter && speciesFor(options.small).find(animal => animal.sprite === chapter.trophy),
     trophyEarned: false, cash: 0,
     reports: [], score: 0, streak: 0, phase: "loading",
   };
@@ -30,7 +30,8 @@ export async function play(options, onFinish, onLeave) {
   ui("load-progress").max = course.length;
   ui("load-progress").value = 0;
   ui("loading-title").textContent = "Scouting the trail";
-  ui("loading-message").textContent = course.length + " locations. Hit every animal in " + course[0].duration + " seconds per area.";
+  ui("loading-message").textContent = course.length + " locations. Hit every animal in " + course[0].duration + " seconds per area."
+    + (options.small ? " Birds take flight after the first shot." : "");
   loading.showModal();
   try {
     const art = await Promise.all(course.map(async stand => {
@@ -58,6 +59,7 @@ export function leave() {
   cancelAnimationFrame(frameId);
   const current = run;
   run = null;
+  scene.release();
   loading.close();
   paused.close();
   ui("field").hidden = true;
@@ -82,6 +84,7 @@ function nextStand() {
   run.time = 0;
   run.motionTime = 0;
   run.speed = 1;
+  run.flushAt = undefined;
   run.focus = run.maxFocus;
   run.frame = frameAt(stand, 0);
   run.sight = null;
@@ -124,13 +127,13 @@ function showTarget(target) {
     }
   } else {
     if (far.rangeBonus) notes.push((target ? "Kill +" : "Far kill +") + far.rangeBonus);
-    if (far.multiplier > 1) notes.push("Elk ×2");
+    if (far.multiplier > 1) notes.push(run.small ? "Grouse ×2" : "Elk ×2");
     if (run.target != null) notes.push("Beat " + run.target.toLocaleString());
     else if (run.streak) notes.push(run.streak + " kill streak");
     else if (run.daily) notes.push("Daily hunt");
   }
   ui("goal").textContent = notes.join(" · ");
-  ui("left").textContent = targets.length + (run.speed > 1 ? " running" : " left");
+  ui("left").textContent = targets.length + (run.speed > 1 ? (run.small ? " spooked" : " running") : " left");
 }
 
 function showTip() {
@@ -212,7 +215,7 @@ function finishArea() {
   ui("detail").replaceChildren(...outcomes.map(result => {
     const line = document.createElement("div");
     const award = result.cash ? result.grade + " +" + money(result.cash) : "+" + result.points.toLocaleString() + " pts";
-    line.textContent = result.target.animal + " · " + ZONES[result.zone].label + " · " + award;
+    line.textContent = result.target.animal + " · " + zoneLabel(result.target, result.zone) + " · " + award;
     return line;
   }));
   run.frame = frameAt(run.stand, run.time, run);
@@ -226,12 +229,13 @@ function landShot() {
   // Each animal can score once. A miss or a shot into cover costs time and
   // startles the animals, but leaves the player a chance to try again.
   if (result.points) run.active = run.active.filter(animal => animal !== target);
+  run.flushAt ??= run.motionTime;
   run.speed = Math.min(3.25, run.speed + 0.9);
   run.tracking = null;
   updateScore();
   if (result.zone === "heart") playSound("heart");
   else if (result.points) playSound(result.kill ? "kill" : "hit");
-  const message = [target.animal, ZONES[result.zone].label, "+" + result.points.toLocaleString()];
+  const message = [target.animal, zoneLabel(target, result.zone), "+" + result.points.toLocaleString()];
   if (entry.cash) message.push(entry.grade + " +" + money(entry.cash));
   if (result.points && !result.kill) message.push("Escaped");
   ui("tip").textContent = message.join(" · ");

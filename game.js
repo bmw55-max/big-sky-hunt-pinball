@@ -120,7 +120,9 @@
       bossName: "GRIZZLY",
       spinnerNames: ["GRIZZLY SPINNER", "RAPIDS SPINNER"],
       shotLabels: { leftLoop: "LEFT LOOP", rightSpiral: "RIGHT SPIRAL", cabin: "TROPHY CABIN" },
-      rolloverLetters: ["M", "O", "N", "T"],
+      rolloverLetters: ["E", "L", "K", "S"],
+      rolloverGoalHint: "Roll ELKS for a 30s 2X Elk Bugle",
+      rolloverHowTo: "Complete ELKS for ELK BUGLE — 30 seconds of 2X scoring.",
       puzzleHeading: "HUNTING PUZZLES & GUIDE",
       callouts: {
         newGame: "HOLD LAUNCH — TAP LEFT / RIGHT HALF FOR FLIPPERS (C = CAMERA)",
@@ -165,6 +167,8 @@
       spinnerNames: ["LASER SPINNER", "ENGINE SPINNER"],
       shotLabels: { leftLoop: "HYPERSPACE LOOP", rightSpiral: "ION SPIRAL", cabin: "HANGAR BAY" },
       rolloverLetters: ["W", "A", "R", "P"],
+      rolloverGoalHint: "Roll WARP for an extra ball",
+      rolloverHowTo: "Complete WARP for an extra ball, once per ball.",
       puzzleHeading: "RAIDER SQUADRON FLIGHT LOG",
       callouts: {
         newGame: "RAIDER SQUADRON, LAUNCH!",
@@ -203,6 +207,8 @@
       spinnerNames: ["RAPIDS SPINNER", "REEL SPINNER"],
       shotLabels: { leftLoop: "RIVER LOOP", rightSpiral: "WHIRLPOOL", cabin: "BOAT DOCK" },
       rolloverLetters: ["F", "I", "S", "H"],
+      rolloverGoalHint: "Roll FISH for LIMIT OUT +25K",
+      rolloverHowTo: "Complete FISH for LIMIT OUT and a 25,000-point bonus.",
       puzzleHeading: "TROPHY WATERS TACKLE BOX",
       callouts: {
         newGame: "TIGHT LINES — LAUNCH TO START FISHING",
@@ -241,6 +247,8 @@
       spinnerNames: ["ARCANE GEAR", "STAR ORRERY"],
       shotLabels: { leftLoop: "AURORA LOOP", rightSpiral: "STAR ORRERY", cabin: "LANTERN TOWER" },
       rolloverLetters: ["L", "U", "N", "A"],
+      rolloverGoalHint: "Roll LUNA for a 30s 2X Full Moon",
+      rolloverHowTo: "Complete LUNA for FULL MOON — 30 seconds of 2X scoring.",
       puzzleHeading: "STARFALL CONSERVATORY",
       callouts: {
         newGame: "STARFALL CONSERVATORY — LANTERN RITE AWAITS",
@@ -351,6 +359,8 @@
   let highScoreFlashUntil = 0;
   let ballNum = 1;
   const TOTAL_BALLS = 3;
+  let extraBalls = 0;
+  const totalBallCount = () => TOTAL_BALLS + extraBalls;
   let multiplier = 1;
   let loopsRidden = 0;
   let fishCaught = 0;
@@ -415,10 +425,14 @@
   let finalModeJackpot = 250000;
   const finalModeShots = ["leftLoop", "rightSpiral", "cabin", "center"];
   let frenzyRemaining = 0;
+  let frenzyLabel = "FRENZY";
   let frenzyStartsTotal = 0;
+  let rolloverSetsCompleted = 0;
+  let hyperspaceFlashFrames = 0;
   let ballSerial = 0;
   const centerHitCounts = new Map();
   const frenzyTriggeredBallIds = new Set();
+  const extraBallAwardedBallIds = new Set();
 
   // Interactive Puzzles
   const puzzles = {
@@ -482,7 +496,7 @@
   addPolyWalls([[58, 586], [58, 670], [156, 738]], 0.45);
   addPolyWalls([[450, 586], [450, 670], [352, 738]], 0.45);
 
-  // Top M-O-N-T rollover lane dividers
+  // Themed top-lane rollover inserts and dividers
   addPolyWalls([[184, 58], [184, 108]], 0.6);
   addPolyWalls([[250, 58], [250, 108]], 0.6);
   addPolyWalls([[316, 58], [316, 108]], 0.6);
@@ -495,7 +509,7 @@
   addPolyWalls([[98, 564], [98, 646], [162, 662]], 0.5);
   addPolyWalls([[410, 564], [410, 646], [346, 662]], 0.5);
 
-  // Top M-O-N-T Rollovers
+  // Themed top-lane rollover inserts
   const rollovers = [
     { x: 152, y: 88, r: 15, label: "M", lit: false, cooldown: 0 },
     { x: 217, y: 88, r: 15, label: "O", lit: false, cooldown: 0 },
@@ -1422,6 +1436,95 @@
     g.shadowBlur = 0;
   }
 
+  function drawRolloverInsert(g, x, y, index, lit, radius = 15) {
+    const color = colorHex(activeTheme.palette[index % activeTheme.palette.length]);
+    const scale = radius / 15;
+    const face = lit ? color : "#0b1518";
+    const ink = lit ? "#fff4cf" : "#82909a";
+    g.save();
+    g.translate(x, y);
+    g.scale(scale, scale);
+    g.shadowColor = color;
+    g.shadowBlur = lit ? 15 : 2;
+    g.beginPath();
+    g.arc(0, 0, 15, 0, Math.PI * 2);
+    g.fillStyle = face;
+    g.fill();
+    g.shadowBlur = 0;
+    g.strokeStyle = lit ? "#fff0c5" : `${color}99`;
+    g.lineWidth = 1.4;
+    g.stroke();
+
+    g.save();
+    g.translate(0, -3.5);
+    g.fillStyle = ink;
+    g.strokeStyle = ink;
+    g.lineWidth = 1.5;
+    if (activeThemeId === "hunting") {
+      g.beginPath();
+      g.ellipse(-3.1, -0.8, 2.1, 3.7, -0.2, 0, Math.PI * 2);
+      g.ellipse(3.1, -0.8, 2.1, 3.7, 0.2, 0, Math.PI * 2);
+      g.ellipse(0, 4.5, 2.3, 1.5, 0, 0, Math.PI * 2);
+      g.fill();
+    } else if (activeThemeId === "fishing") {
+      g.beginPath();
+      if (index === 0) {
+        g.moveTo(-1, -5); g.lineTo(2, 1); g.ellipse(4, -2, 2.1, 3.2, 0.55, 0, Math.PI * 2); g.moveTo(2, 1); g.lineTo(3, 5);
+      } else if (index === 1) {
+        g.moveTo(0, -5); g.lineTo(0, 2); g.moveTo(-4, -4); g.lineTo(0, -1); g.lineTo(4, -4); g.moveTo(-4, 1); g.lineTo(0, 3); g.lineTo(4, 1);
+      } else if (index === 2) {
+        g.moveTo(0, -5); g.lineTo(0, 1); g.arc(0, 3, 2.3, Math.PI, Math.PI * 0.05, true); g.arc(2.5, 1.7, 1.8, Math.PI * 0.1, Math.PI * 0.85);
+        g.arc(0, -1, 2.1, 0, Math.PI * 2); g.fill();
+      } else {
+        g.ellipse(0, -1.4, 3.2, 4.5, 0.25, 0, Math.PI * 2); g.moveTo(0, 2); g.lineTo(0, 5);
+      }
+      g.stroke();
+      if (index === 0 || index === 1 || index === 3) g.fill();
+    } else if (activeThemeId === "space") {
+      const rays = 6 + (index % 3);
+      for (let ray = 0; ray < rays; ray++) {
+        const angle = (Math.PI * 2 * ray) / rays;
+        g.beginPath();
+        g.moveTo(Math.cos(angle) * 2.2, Math.sin(angle) * 2.2);
+        g.lineTo(Math.cos(angle) * (ray % 2 ? 5 : 6.5), Math.sin(angle) * (ray % 2 ? 5 : 6.5));
+        g.stroke();
+      }
+      g.beginPath(); g.arc(0, 0, 2.8, 0, Math.PI * 2); g.fill();
+    } else {
+      const phase = index;
+      g.beginPath(); g.arc(0, 0, 5.7, 0, Math.PI * 2); g.fill();
+      g.save();
+      g.beginPath(); g.arc(0, 0, 5.7, 0, Math.PI * 2); g.clip();
+      g.fillStyle = face;
+      if (phase === 0) {
+        g.beginPath(); g.arc(-2.7, 0, 4.9, 0, Math.PI * 2); g.fill();
+      } else if (phase === 1) {
+        g.fillRect(-6, -6, 6, 12);
+      } else if (phase === 2) {
+        g.beginPath(); g.arc(-4.6, 0, 4.9, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    }
+    g.restore();
+
+    g.fillStyle = lit ? "#18130a" : "#f0e7d6";
+    g.font = "700 7px Georgia, serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(activeTheme.rolloverLetters[index], 0, 9.3);
+    g.restore();
+  }
+
+  function makeRolloverTexture(index, lit) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 128;
+    drawRolloverInsert(canvas.getContext("2d"), 64, 64, index, lit, 56);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.encoding = THREE.sRGBEncoding;
+    return texture;
+  }
+
   function createPlayfieldTexture() {
     const texCanvas = document.createElement("canvas");
     const textureHeight = isPhoneViewport() ? 1536 : 2048;
@@ -1556,24 +1659,9 @@
       drawShotInsert(404, 350, 0.18, colorHex(progressionColor(bankProgressionLevel("right"), activeTheme.palette[0])), activeTheme.shotLabels.rightSpiral);
       drawShotInsert(254, 438, Math.PI / 2, missionReady ? colorHex(progressionColor(spinnerLevel, activeTheme.palette[0])) : "#dcae68", activeTheme.shotLabels.cabin);
 
-      for (const rollover of rollovers) {
-        g.save();
-        g.shadowColor = "rgba(234, 197, 128, 0.72)";
-        g.shadowBlur = rollover.lit ? 12 : 4;
-        g.beginPath();
-        g.arc(rollover.x, rollover.y, 15, 0, Math.PI * 2);
-        g.fillStyle = rollover.lit ? "rgba(236, 193, 112, 0.9)" : "rgba(22, 27, 22, 0.88)";
-        g.fill();
-        g.strokeStyle = rollover.lit ? "#fff0c7" : "rgba(199, 166, 111, 0.9)";
-        g.lineWidth = 1.4;
-        g.stroke();
-        g.fillStyle = rollover.lit ? "#292017" : "#efe2c5";
-        g.font = "700 12px Georgia, serif";
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        g.fillText(rollover.label, rollover.x, rollover.y + 0.5);
-        g.restore();
-      }
+      rollovers.forEach((rollover, index) => {
+        drawRolloverInsert(g, rollover.x, rollover.y, index, rollover.lit);
+      });
 
       if (activeThemeId === "space") {
         drawSpaceInsert(g, grizzlyBoss.x, grizzlyBoss.y, 74, 52, "fortress", "FORTRESS");
@@ -1913,10 +2001,10 @@
     const displayHighScore = Math.max(score, highScore);
     const flashVisible = now < highScoreFlashUntil && Math.floor(now / 260) % 2 === 0;
     const panelStatus = frenzyRemaining > 0
-      ? `FRENZY ${Math.ceil(frenzyRemaining / 60)}S`
+      ? `${frenzyLabel} ${Math.ceil(frenzyRemaining / 60)}S`
       : finalModeActive
         ? `${activeTheme.finalModeName} ${Math.ceil(finalModeRemaining / 60)}S`
-        : `BALL ${Math.min(ballNum, TOTAL_BALLS)} / ${TOTAL_BALLS}`;
+        : `BALL ${Math.min(ballNum, totalBallCount())} / ${totalBallCount()}`;
     const key = `${score}|${displayHighScore}|${ballNum}|${flashVisible}|${panelStatus}`;
     if (key === scorePanelLastKey || now - scorePanelLastUpdate < 100) return;
     scorePanelLastKey = key;
@@ -3025,7 +3113,7 @@
     decorativeCreatures.push(createPhotoStandee(tableGroup, [toWX(421), 0.925, toWZ(860) + 0.3], "largemouth_bass", 2.65, 6.0, { bankSide: "right", fish: true, flip: true, tiltX: -0.3, landscapeTiltX: 0 }));
   }
 
-  // 11. 3D Standup Targets (W-T-M & R-A-M) + M-O-N-T Rollover Inserts
+  // 11. 3D Standup Targets and themed top-lane rollover inserts
   const targetMeshes = [];
   const makeTargetTexture = (label) => {
     const c = document.createElement("canvas");
@@ -3073,20 +3161,24 @@
   buildTargets(rightTargets, 0x9d8356);
 
   const rolloverMeshes = [];
-  for (const r of rollovers) {
+  for (const [index, r] of rollovers.entries()) {
+    const color = activeTheme.palette[index % activeTheme.palette.length];
+    const unlitMap = makeRolloverTexture(index, false);
+    const litMap = makeRolloverTexture(index, true);
     const mat = new THREE.MeshStandardMaterial({
-      color: 0xffd15c,
-      emissive: 0xffa82b,
-      emissiveIntensity: 0.25,
-      roughness: 0.2,
+      map: unlitMap,
+      color: 0xffffff,
+      emissive: color,
+      emissiveIntensity: 0.12,
+      roughness: 0.28,
     });
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r.r * SCALE, r.r * SCALE, 0.08, 20), mat);
     m.position.set(toWX(r.x), 0.04, toWZ(r.y));
     tableGroup.add(m);
-    const glow = makeGlowSprite(0xffbe5e, 0.72, 0.08);
+    const glow = makeGlowSprite(color, 0.72, 0.04);
     glow.sprite.position.set(toWX(r.x), 0.18, toWZ(r.y));
     tableGroup.add(glow.sprite);
-    rolloverMeshes.push({ r, mat, glow });
+    rolloverMeshes.push({ r, mat, glow, unlitMap, litMap, lastLit: r.lit });
   }
 
   // 12. Theme-specific center target on the shared fishingSpot sensor
@@ -4313,9 +4405,8 @@
   }
 
   function addScore(pts, msg = null) {
-    const wizardMult = puzzles.grandActive ? 2 : 1;
-    const frenzyMult = frenzyRemaining > 0 ? 2 : 1;
-    score += Math.round(pts * multiplier * wizardMult * frenzyMult);
+    const scoreModeMult = puzzles.grandActive || frenzyRemaining > 0 ? 2 : 1;
+    score += Math.round(pts * multiplier * scoreModeMult);
     if (score > highScore) {
       highScore = score;
       highScoreFlashUntil = performance.now() + 2400;
@@ -4568,14 +4659,65 @@
         : activeThemeId === "space" ? "BEACON" : "MOON BREW";
   }
 
-  function startFrenzy() {
-    frenzyRemaining = 20 * 60;
+  function startFrenzy(durationSeconds = 20, label = "FRENZY", soundCue = "fanfare") {
+    const wasActive = frenzyRemaining > 0;
+    frenzyRemaining += Math.max(1, Math.floor(durationSeconds * 60));
+    if (!wasActive || label !== "FRENZY") frenzyLabel = label;
     frenzyStartsTotal++;
     triggerCameraShake(0.12, 20);
-    setCallout(`FRENZY! 20 SECONDS — 2X SCORING`);
-    showAward("FRENZY! 20s · 2X SCORING");
-    sound.fanfare();
+    setCallout(`${label} ${durationSeconds}s — 2X SCORING`);
+    showAward(`${label} ${durationSeconds}s · 2X SCORING`);
+    if (soundCue === "elkBugle") sound.elkBugle();
+    else sound.fanfare();
     updateHUD();
+  }
+
+  function awardExtraBall(ball) {
+    if (!ball || extraBallAwardedBallIds.has(ball.id)) return false;
+    extraBallAwardedBallIds.add(ball.id);
+    extraBalls++;
+    sound.fanfare();
+    setCallout("EXTRA BALL!");
+    showAward("EXTRA BALL!");
+    updateHUD();
+    return true;
+  }
+
+  function completeRolloverSet(ball) {
+    rolloverSetsCompleted++;
+    multiplier = Math.min(5, multiplier + 1);
+    rollovers.forEach((rollover) => { rollover.lit = false; });
+    refreshPlayfieldTexture();
+    sound.fanfare();
+    addScore(1500, `★ ${activeTheme.title} MULTIPLIER NOW ${multiplier}X! ★`);
+    if (activeThemeId === "hunting") {
+      startFrenzy(30, "ELK BUGLE!", "elkBugle");
+    } else if (activeThemeId === "fishing") {
+      const scoreBeforeReward = score;
+      addScore(25000, "LIMIT OUT! +25,000");
+      showAward("LIMIT OUT!", score - scoreBeforeReward);
+    } else if (activeThemeId === "space") {
+      triggerHyperspaceFlash();
+      awardExtraBall(ball);
+    } else {
+      startFrenzy(30, "FULL MOON!");
+    }
+  }
+
+  function hitRollover(ball, index, force = false) {
+    const rollover = rollovers[index];
+    if (!ball || !rollover || (!force && rollover.cooldown > 0)) return false;
+    rollover.cooldown = 28;
+    rollover.lit = true;
+    refreshPlayfieldTexture();
+    sound.rollover(index);
+    addScore(300, `${activeTheme.rolloverLetters.join("")} LANE ${rollover.label}!`);
+    if (rollovers.every((item) => item.lit)) completeRolloverSet(ball);
+    return true;
+  }
+
+  function triggerHyperspaceFlash() {
+    hyperspaceFlashFrames = 72;
   }
 
   function recordCenterTargetHit(ball) {
@@ -4700,13 +4842,15 @@
     let secondary;
     let state;
     if (frenzyRemaining > 0) {
-      primary = `FRENZY ${Math.ceil(frenzyRemaining / 60)}s — 2X SCORING`;
+      primary = `${frenzyLabel} ${Math.ceil(frenzyRemaining / 60)}s — 2X SCORING`;
       if (finalModeActive) {
         const nextShot = finalModeShots[finalModeShotIndex];
         const shotName = nextShot === "center" ? centerTargetLabel() : activeTheme.shotLabels[nextShot];
         secondary = `${activeTheme.finalModeName} · NEXT ${shotName} · ${finalModeJackpot.toLocaleString()}`;
       } else {
-        secondary = `Keep the ball alive · center target starts FRENZY again`;
+        secondary = frenzyLabel === "FRENZY"
+          ? "Keep the ball alive · center target starts FRENZY again"
+          : `${activeTheme.rolloverGoalHint} · 2X MODE LIVE`;
       }
       state = `frenzy:${Math.ceil(frenzyRemaining / 60)}:${finalModeShotIndex}`;
     } else if (finalModeActive) {
@@ -4730,10 +4874,8 @@
     } else {
       const leftDots = deerTargets.map((target) => target.hit ? "●" : "○").join("");
       const rightDots = rightTargets.map((target) => target.hit ? "●" : "○").join("");
-      const leftBonus = (5000 * bankLevels.left).toLocaleString();
-      const rightBonus = (5000 * bankLevels.right).toLocaleString();
       primary = `Hit all 3 ${activeTheme.bankNames.left} or ${activeTheme.bankNames.right} pads`;
-      secondary = `L ${leftDots}  R ${rightDots} · BANK +${leftBonus}/+${rightBonus} → ${completedMissions.size < activeTheme.missions.length ? "MISSION" : "BONUS"}`;
+      secondary = `L ${leftDots} R ${rightDots} · ${activeTheme.rolloverGoalHint}`;
       state = `banks:${leftDots}:${rightDots}:${completedMissions.size}`;
     }
     goalPrimaryEl.textContent = primary;
@@ -4758,7 +4900,7 @@
     const missionGuide = `Clear either bank to light MISSION READY, then shoot the ${activeTheme.shotLabels.cabin}. Finish Step 1 and Step 2 within 45 seconds.`;
     howToMissionsIntroEl.textContent = activeTheme.story ? `${activeTheme.story} ${missionGuide}` : missionGuide;
     const grandSlamText = activeTheme.grandSlamText || "GRAND SLAM";
-    howToExtrasEl.textContent = `Bumpers level up every 25 hits; spinners level up every 40 spins. Complete all 4 missions on one ball for ${grandSlamText} +250,000 and ${activeTheme.finalModeName}: 60 seconds of 2-ball multiball, with lit shots starting at 250,000 and growing by 50,000. Hit the center target 5 times on one ball for a 20-second FRENZY; all scoring doubles.`;
+    howToExtrasEl.textContent = `Bumpers level up every 25 hits; spinners level up every 40 spins. Roll the top-lane ${activeTheme.rolloverLetters.join("")} inserts: ${activeTheme.rolloverHowTo} Complete all 4 missions on one ball for ${grandSlamText} +250,000 and ${activeTheme.finalModeName}: 60 seconds of 2-ball multiball, with lit shots starting at 250,000 and growing by 50,000. Hit the center target 5 times on one ball for a 20-second FRENZY; all scoring doubles.`;
     howToMissionListEl.replaceChildren();
     activeTheme.missions.forEach((mission) => {
       const row = document.createElement("li");
@@ -4838,8 +4980,8 @@
     document.title = `${activeTheme.title} — ${activeTheme.subtitle}`;
     if (scoreEl) scoreEl.textContent = String(score).padStart(6, "0");
     if (highScoreEl) highScoreEl.textContent = String(highScore).padStart(6, "0");
-    if (ballEl) ballEl.textContent = `${Math.min(ballNum, TOTAL_BALLS)} / ${TOTAL_BALLS}`;
-    if (multEl) multEl.textContent = `${multiplier * (puzzles.grandActive ? 2 : 1) * (frenzyRemaining > 0 ? 2 : 1)}X`;
+    if (ballEl) ballEl.textContent = `${Math.min(ballNum, totalBallCount())} / ${totalBallCount()}`;
+    if (multEl) multEl.textContent = `${multiplier * (puzzles.grandActive || frenzyRemaining > 0 ? 2 : 1)}X`;
     if (lockEl) lockEl.textContent = `LOCK ${cabinLocks}/3`;
     const levelsEl = document.getElementById("level-display");
     if (levelsEl) {
@@ -5064,8 +5206,8 @@
     if (frenzyRemaining > 0) {
       frenzyRemaining--;
       if (frenzyRemaining === 0) {
-        setCallout("FRENZY OVER — KEEP THE BALL ALIVE!");
-        showAward("FRENZY OVER");
+        setCallout(`${frenzyLabel} OVER — KEEP THE BALL ALIVE!`);
+        showAward(`${frenzyLabel} OVER`);
         updateHUD();
       } else if (frenzyRemaining % 60 === 0) {
         updateHUD();
@@ -5307,19 +5449,10 @@
 
       // --- Sensors & Special Mechanisms (once per frame) ---
 
-      // 1. M-O-N-T Top Rollovers
+      // 1. Themed top-lane rollover inserts
       rollovers.forEach((r, idx) => {
-        if (r.cooldown === 0 && Math.hypot(ball.x - r.x, ball.y - r.y) < r.r + BALL_R) {
-          r.cooldown = 28;
-          r.lit = true;
-          sound.rollover(idx);
-          addScore(300, `${activeTheme.rolloverLetters.join("")} LANE ${r.label}!`);
-          if (rollovers.every((x) => x.lit)) {
-            multiplier = Math.min(5, multiplier + 1);
-            rollovers.forEach((x) => (x.lit = false));
-            sound.fanfare();
-            addScore(1500, `★ ${activeTheme.title} MULTIPLIER NOW ${multiplier}X! ★`);
-          }
+        if (Math.hypot(ball.x - r.x, ball.y - r.y) < r.r + BALL_R) {
+          hitRollover(ball, idx);
         }
       });
 
@@ -5466,7 +5599,7 @@
             ballNum++;
             ballSaveArmed = true;
             autoLaunchTimer = 0;
-            if (ballNum > TOTAL_BALLS) {
+            if (ballNum > totalBallCount()) {
               gameOver = true;
               const beaten = [puzzles.deerBeaten, puzzles.elkBeaten, puzzles.bearBeaten, puzzles.fishBeaten, puzzles.grandBeaten].filter(Boolean).length;
               finalScoreEl.textContent = score.toLocaleString();
@@ -5478,7 +5611,7 @@
             } else {
               spawnBall();
               setCallout(`BALL ${ballNum} READY — HOLD TO LAUNCH!`);
-              showDrainBanner(`BALL LOST — BALL ${ballNum} OF ${TOTAL_BALLS}`);
+              showDrainBanner(`BALL LOST — BALL ${ballNum} OF ${totalBallCount()}`);
             }
             updateHUD();
           }
@@ -5656,6 +5789,49 @@
     }
   }
 
+  function renderHyperspaceFlash() {
+    const canvas = document.getElementById("hyperspace-flash");
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.max(1, Math.round(rect.width * pixelRatio));
+    const height = Math.max(1, Math.round(rect.height * pixelRatio));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const g = canvas.getContext("2d");
+    g.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    g.clearRect(0, 0, rect.width, rect.height);
+    if (hyperspaceFlashFrames <= 0) return;
+    const progress = 1 - hyperspaceFlashFrames / 72;
+    const alpha = 0.6 * (1 - progress);
+    const centerX = rect.width * 0.5;
+    const centerY = rect.height * 0.23;
+    const flash = g.createRadialGradient(centerX, centerY, 2, centerX, centerY, rect.width * 0.62);
+    flash.addColorStop(0, `rgba(214, 248, 255, ${alpha * 0.72})`);
+    flash.addColorStop(0.24, `rgba(57, 177, 255, ${alpha * 0.38})`);
+    flash.addColorStop(1, "rgba(10, 44, 103, 0)");
+    g.fillStyle = flash;
+    g.fillRect(0, 0, rect.width, rect.height);
+    g.lineCap = "round";
+    for (let i = 0; i < 28; i++) {
+      const angle = (i / 28) * Math.PI * 2 + (i % 3) * 0.09;
+      const travel = 0.18 + progress * (0.62 + (i % 5) * 0.08);
+      const startRadius = 8 + (i % 6) * 5;
+      const endRadius = Math.min(rect.width * 0.83, rect.height * 0.82) * travel;
+      g.strokeStyle = i % 4 === 0 ? "#fff8d8" : "#7de3ff";
+      g.globalAlpha = alpha * (i % 4 === 0 ? 0.95 : 0.62);
+      g.lineWidth = i % 4 === 0 ? 2.2 : 1.15;
+      g.beginPath();
+      g.moveTo(centerX + Math.cos(angle) * startRadius, centerY + Math.sin(angle) * startRadius);
+      g.lineTo(centerX + Math.cos(angle) * endRadius, centerY + Math.sin(angle) * endRadius);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    hyperspaceFlashFrames--;
+  }
+
   function sync3DScene() {
     frameCount++;
     updateBackglassScorePanel();
@@ -5790,8 +5966,13 @@
         : tm.target.hit ? 1.5 : padHint ? (hintPulse ? 1.7 : 0.2) : 0.45;
     }
     for (const rm of rolloverMeshes) {
+      if (rm.lastLit !== rm.r.lit) {
+        rm.lastLit = rm.r.lit;
+        rm.mat.map = rm.r.lit ? rm.litMap : rm.unlitMap;
+        rm.mat.needsUpdate = true;
+      }
       rm.mat.emissiveIntensity = rm.r.lit ? 2.2 : 0.22;
-      rm.glow.material.opacity = rm.r.lit ? 0.8 : 0.08;
+      rm.glow.material.opacity = rm.r.lit ? 0.88 : 0.025;
     }
 
     if (activeThemeId === "fishing") {
@@ -5947,6 +6128,7 @@
 
     updateCamera();
     updateMessageBandLayout();
+    renderHyperspaceFlash();
   }
 
   // =========================================================================
@@ -5961,7 +6143,7 @@
     }
     const power = Math.max(0.32, plungerCharge);
     sb.inShooter = false;
-    // Tuned launch velocity so ball clears top arch cleanly and drops right into center M-O-N-T, PIKE/BASS, & Grizzly!
+    // Tuned launch velocity so the ball clears the top arch and enters the back playfield.
     sb.vy = -(19.6 + power * 1.9);
     sb.vx = -0.35 - Math.random() * 0.3;
     if (ballSaveArmed) {
@@ -6050,7 +6232,13 @@
     finalModeShotIndex = 0;
     finalModeJackpot = 250000;
     frenzyRemaining = 0;
+    frenzyLabel = "FRENZY";
     frenzyStartsTotal = 0;
+    extraBalls = 0;
+    rolloverSetsCompleted = 0;
+    extraBallAwardedBallIds.clear();
+    hyperspaceFlashFrames = 0;
+    rollovers.forEach((rollover) => { rollover.cooldown = 0; rollover.lit = false; });
     centerHitCounts.clear();
     frenzyTriggeredBallIds.clear();
     shakeTimer = 0;
@@ -6366,10 +6554,15 @@
   window.__bigSky = {
     get balls() { return balls; },
     get ballNum() { return ballNum; },
+    get totalBalls() { return totalBallCount(); },
+    get extraBalls() { return extraBalls; },
     get ballSaveArmed() { return ballSaveArmed; },
     get ballSaveTimer() { return ballSaveTimer; },
     get autoLaunchTimer() { return autoLaunchTimer; },
     get score() { return score; },
+    get rolloverLights() { return rollovers.map((rollover) => rollover.lit); },
+    get rolloverSetsCompleted() { return rolloverSetsCompleted; },
+    get hyperspaceFlashFrames() { return hyperspaceFlashFrames; },
     get gameOver() { return gameOver; },
     get theme() { return activeThemeId; },
     get matchState() { return activeMatchState; },
@@ -6417,6 +6610,7 @@
       };
     },
     get frenzyRemaining() { return frenzyRemaining; },
+    get frenzyLabel() { return frenzyLabel; },
     get frenzyStartsTotal() { return frenzyStartsTotal; },
     get centerHitsOnActiveBall() { return balls[0] ? (centerHitCounts.get(balls[0].id) || 0) : 0; },
     get dailyChallenge() {
@@ -6445,6 +6639,20 @@
       startFinalWizardMode,
       recordFinalModeShot,
       hitCenterTarget() { return recordCenterTargetHit(balls[0]); },
+      hitRollover(index, ballIndex = 0) {
+        return hitRollover(balls[ballIndex], index, true);
+      },
+      completeRollovers(ballIndex = 0) {
+        for (let index = 0; index < rollovers.length; index++) hitRollover(balls[ballIndex], index, true);
+        return rolloverSetsCompleted;
+      },
+      startFrenzy(durationSeconds = 20, label = "FRENZY") {
+        startFrenzy(durationSeconds, label);
+        return frenzyRemaining;
+      },
+      awardExtraBall(ballIndex = 0) {
+        return awardExtraBall(balls[ballIndex]);
+      },
       completeDailyGoal() {
         if (!dailyChallenge) return false;
         if (dailyChallenge.kind === "score") {

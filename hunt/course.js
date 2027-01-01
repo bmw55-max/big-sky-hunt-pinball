@@ -1,39 +1,71 @@
-// All distances on the shooting lane are fractions of one field width. Keep
-// the course and shot simulation independent of screen size and frame rate.
+import { HABITATS, elevation } from "./terrain.js";
+
 export const FOCUS_SECONDS = 2;
 export const ART_WIDTH = 900;
+export const AREAS_PER_HUNT = 8;
+export const AREA_SECONDS = 15;
 
 // Each wildlife atlas has a torso above "cut" and four equal leg strips
 // below it. The landing zones and the hip anchors use the original art pixels.
-export const STANDS = [
+export const SPECIES = [
   {
-    animal: "Whitetail buck", sprite: "buck", location: "Bitterroot Valley", scene: "valley",
-    height: 700, cut: 454, hips: [232, 374, 646, 746],
+    animal: "Whitetail buck", sprite: "buck",
+    height: 700, cut: 454, hips: [232, 374, 646, 746], antlers: 163,
     heart: [336, 371], lungs: [380, 330, 126, 86], head: [112, 193, 104, 64],
   },
   {
-    animal: "Pronghorn", sprite: "pronghorn", location: "Missouri Breaks", scene: "flats",
-    height: 739, cut: 470, hips: [259, 323, 636, 763],
+    animal: "Pronghorn", sprite: "pronghorn",
+    height: 739, cut: 470, hips: [259, 323, 636, 763], antlers: 157,
     heart: [324, 373], lungs: [379, 318, 117, 86], head: [103, 187, 105, 76],
   },
   {
-    animal: "Bull moose", sprite: "moose", location: "Swan Lake", scene: "marsh",
-    height: 627, cut: 395, hips: [252, 405, 668, 793],
+    animal: "Bull moose", sprite: "moose",
+    height: 627, cut: 395, hips: [252, 405, 668, 793], antlers: 172,
     heart: [367, 306], lungs: [423, 259, 132, 88], head: [131, 202, 120, 69],
   },
   {
-    animal: "Bighorn ram", sprite: "ram", location: "Logan Pass", scene: "pass",
-    height: 662, cut: 431, hips: [242, 349, 648, 773],
+    animal: "Bighorn ram", sprite: "ram",
+    height: 662, cut: 431, hips: [242, 349, 648, 773], antlers: 117,
     heart: [315, 331], lungs: [370, 276, 128, 96], head: [100, 147, 98, 64],
   },
   {
-    animal: "Mule deer", sprite: "mule", location: "Glacier Pines", scene: "pines",
-    height: 725, cut: 478, hips: [275, 381, 646, 752],
+    animal: "Mule deer", sprite: "mule",
+    height: 725, cut: 478, hips: [275, 381, 646, 752], antlers: 194,
     heart: [339, 396], lungs: [395, 347, 117, 89], head: [117, 224, 102, 65],
   },
   {
-    animal: "Bull elk", sprite: "elk", location: "Sentinel Ridge", scene: "ridge",
-    height: 736, cut: 513, hips: [236, 381, 699, 791],
+    animal: "Black bear", sprite: "bear",
+    height: 491, cut: 334, hips: [185, 405, 655, 798],
+    heart: [348, 233], lungs: [408, 176, 139, 93], head: [88, 151, 90, 68],
+  },
+  {
+    animal: "Plains bison", sprite: "bison",
+    height: 562, cut: 399, hips: [265, 433, 731, 843], rear: 630, tail: 850,
+    heart: [415, 291], lungs: [478, 214, 142, 103], head: [87, 219, 101, 88],
+  },
+  {
+    animal: "Mountain goat", sprite: "goat",
+    height: 638, cut: 425, hips: [251, 386, 652, 783], antlers: 98,
+    heart: [323, 326], lungs: [383, 271, 134, 93], head: [71, 171, 84, 78],
+  },
+  {
+    animal: "Coyote", sprite: "coyote",
+    height: 529, cut: 352, hips: [216, 338, 594, 711], rear: 514, tail: 735,
+    heart: [283, 249, 41, 39], lungs: [332, 202, 98, 70], head: [89, 139, 90, 55],
+  },
+  {
+    animal: "Mountain lion", sprite: "cougar",
+    height: 513, cut: 333, hips: [163, 287, 568, 703], rear: 510, tail: 762,
+    heart: [282, 278, 46, 42], lungs: [342, 228, 108, 72], head: [69, 171, 82, 65],
+  },
+  {
+    animal: "Gray wolf", sprite: "wolf",
+    height: 495, cut: 307, hips: [209, 355, 589, 696], rear: 525, tail: 747,
+    heart: [290, 216, 45, 42], lungs: [347, 162, 106, 76], head: [84, 134, 84, 65],
+  },
+  {
+    animal: "Bull elk", sprite: "elk",
+    height: 736, cut: 513, hips: [236, 381, 699, 791], antlers: 193,
     heart: [354, 413], lungs: [422, 362, 140, 100], head: [112, 223, 111, 64],
   },
 ];
@@ -45,6 +77,7 @@ export const ZONES = {
   body: { label: "Body", points: 250 },
   rear: { label: "Hindquarters", points: 100 },
   leg: { label: "Leg", points: 50 },
+  cover: { label: "Blocked", points: 0 },
   miss: { label: "Miss", points: 0 },
   timeout: { label: "Got away", points: 0 },
 };
@@ -58,84 +91,138 @@ export function courseFor(seed, round = 0) {
     return state / 4294967296;
   }
 
-  const order = STANDS.slice();
-  // Open on a close whitetail and save the trophy elk for last.
-  for (let i = order.length - 2; i > 1; i--) {
-    const j = 1 + Math.floor(random() * i);
-    [order[i], order[j]] = [order[j], order[i]];
+  // Include at least one alpine traverse, open range, shoreline and forest.
+  const pick = values => values[Math.floor(random() * values.length)];
+  const middle = [
+    pick(["pass", "summit"]),
+    pick(["flats", "prairie"]),
+    pick(["marsh", "river"]),
+    pick(["timber", "aspen", "pines"]),
+  ];
+  const pool = Object.keys(HABITATS).filter(scene =>
+    scene !== "valley" && scene !== "ridge" && !middle.includes(scene));
+  while (middle.length < AREAS_PER_HUNT - 2) {
+    middle.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
   }
-  return order.map((stand, i) => {
-    const range = 85 + 22 * i + Math.round(random() * 16);
+  for (let i = middle.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [middle[i], middle[j]] = [middle[j], middle[i]];
+  }
+
+  return ["valley", ...middle, "ridge"].map((scene, index) => {
+    const habitat = HABITATS[scene];
+    const difficulty = index / (AREAS_PER_HUNT - 1);
+    const duration = AREA_SECONDS;
+    const direction = random() < 0.5 ? -1 : 1;
+    const nearRange = 80 + Math.round(54 * difficulty + random() * 12);
+    const targets = habitat.trails.map(({ species, heights }, layer) => {
+      const depth = layer / (habitat.trails.length - 1);
+      const sprite = pick(species);
+      const animal = SPECIES.find(entry => entry.sprite === sprite);
+      const range = nearRange + Math.round(depth * (74 + random() * 14));
+      const size = { bison: 1.1, moose: 1.1, elk: 1.15, coyote: 0.8, wolf: 0.9 }[sprite] ?? 1;
+      return {
+        ...animal, scene, heights, layer, range, duration,
+        width: size * 186 / (1 + (range - 70) / 104),
+        direction: layer === 1 || scene === "prairie" && layer === 2 ? -direction : direction,
+        phase: random() * Math.PI * 2,
+        rangeBonus: depth * 200,
+        multiplier: sprite === "elk" ? 2 : 1,
+      };
+    });
     return {
-      ...stand, range,
-      duration: [11, 10, 9, 8, 7, 7][i],
-      width: 0.59 - (range - 85) * 0.0018 + (stand.sprite === "elk" ? 0.06 : 0),
-      direction: random() < 0.5 ? -1 : 1,
-      wind: (random() < 0.5 ? -1 : 1) * (3 + 1.8 * i + random() * 3),
-      gust: 0.2 + 0.05 * i,
-      phase: random() * 2 * Math.PI,
-      multiplier: i === order.length - 1 ? 2 : 1,
+      scene, targets, duration, location: habitat.location,
+      wind: (random() < 0.5 ? -1 : 1) * (3 + 9 * difficulty + random() * 3),
+      gust: 0.2 + 0.25 * difficulty,
+      phase: random() * Math.PI * 2,
     };
   });
 }
 
-export function poseAt(stand, time) {
-  const progress = time / stand.duration;
-  const angle = stand.phase + progress * Math.PI * 2;
-  // A walking animal slows to look around, then picks up speed again.
-  const travel = progress + 0.13 * (Math.sin(angle) - Math.sin(stand.phase));
-  const x = stand.direction * (travel - 0.5) * 0.72;
-  const stride = travel * 0.72 / (stand.width * 0.52) * 2 * Math.PI;
-  const scale = stand.width / ART_WIDTH;
-  const bob = 5 * Math.sin(2 * stride) + 2.5 * Math.sin(time * 3);
+// The field, motion and shot all use the same scene coordinates, including
+// after an orientation change. The screen camera only scales and translates.
+export function poseAt(target, motionTime) {
+  const progress = motionTime / target.duration;
+  const phase = target.phase + progress * Math.PI * 2;
+  const travel = progress + 0.035 * (Math.sin(phase) - Math.sin(target.phase));
+  // A spooked animal can traverse the same ledge several times. Reverse its
+  // facing at each end so it stays on the visible trail for the whole area.
+  const crossing = Math.floor(travel);
+  const direction = crossing % 2 ? -target.direction : target.direction;
+  const span = 294 - target.width * 0.65;
+  const x = 420 + direction * (travel - crossing - 0.5) * span;
+  const y = elevation(target.heights, x);
+  // Average the slope between the feet so the torso eases over changes of grade.
+  const half = target.width * 0.23;
+  const rise = elevation(target.heights, x + half) - elevation(target.heights, x - half);
+  const angle = Math.atan2(rise, 2 * half);
+  const stride = travel * span / (target.width * 0.48) * 2 * Math.PI + target.phase;
+  const scale = target.width / ART_WIDTH;
+  const bob = 5 * Math.sin(2 * stride) + 2.5 * Math.sin(motionTime * 3);
+  return { x, y, angle, direction, top: (bob - target.height) * scale, scale, stride };
+}
+
+export function frameAt(stand, time, { active = stand.targets, motionTime = time, speed = 1 } = {}) {
   const wind = stand.wind * (1 + stand.gust * Math.sin(1.9 * time + stand.phase));
-  return { x, top: (bob - stand.height) * scale, scale, stride, wind, time };
+  const poses = stand.targets.map(target => active.includes(target) ? poseAt(target, motionTime) : null);
+  return { time, motionTime, speed, wind, poses };
 }
 
-export function drift(stand, wind) {
-  // Exaggerated arcade ballistics. The scope and the projectile use the
-  // same wind sample at release. Target movement continues during flight.
-  const distance = stand.range / 140;
+export function drift(target, wind) {
+  const distance = target.range / 140;
   return {
-    x: wind * 0.0036 * distance ** 1.45,
-    y: (stand.scene === "marsh" ? 0.018 : 0.013) * distance ** 2,
-    flight: 0.12 * distance,
+    x: wind * 1.15 * distance ** 1.45,
+    y: (target.scene === "marsh" ? 5.8 : 4.2) * distance ** 2,
+    flight: 0.1 + 0.12 * distance,
   };
 }
 
-export function planShot(stand, pose, aim) {
-  const offset = drift(stand, pose.wind);
+// Invert the rotation and facing used to draw the animal. Review uses these
+// same two points, even when the shot was taken on a steep, moving slope.
+function onSprite(pose, point) {
+  const dx = point.x - pose.x;
+  const dy = point.y - pose.y;
+  const cos = Math.cos(pose.angle);
+  const sin = Math.sin(pose.angle);
+  return {
+    x: ART_WIDTH / 2 - pose.direction * (dx * cos + dy * sin) / pose.scale,
+    y: (dy * cos - dx * sin - pose.top) / pose.scale,
+  };
+}
+
+export function planShot(target, frame, aim) {
+  const offset = drift(target, frame.wind);
   const impact = { x: aim.x + offset.x, y: aim.y + offset.y };
-  const arrival = poseAt(stand, pose.time + offset.flight);
-  const local = {
-    x: ART_WIDTH / 2 - stand.direction * (impact.x - arrival.x) / arrival.scale,
-    y: (impact.y - arrival.top) / arrival.scale,
-  };
-  return { aim, impact, local, arrival, offset };
+  const arrival = poseAt(target, frame.motionTime + frame.speed * offset.flight);
+  const local = onSprite(arrival, impact);
+  const localAim = onSprite(arrival, aim);
+  return { target, aim, impact, local, localAim, arrival, offset };
 }
 
-function inside(point, [x, y, rx, ry]) {
+function inside(point, [x, y, rx = 53, ry = 48]) {
   return ((point.x - x) / rx) ** 2 + ((point.y - y) / ry) ** 2 <= 1;
 }
 
-export function zoneAt(stand, point, onAnimal) {
+export function zoneAt(target, point, onAnimal) {
   if (!onAnimal) return "miss";
-  if (inside(point, [...stand.heart, 53, 48])) return "heart";
-  if (inside(point, stand.lungs)) return "lungs";
-  if (inside(point, stand.head)) return "head";
-  if (point.y < stand.head[1] - 30) return "miss"; // Antlers
-  if (point.y >= stand.cut) return "leg";
-  if (point.x > 580) return "rear";
+  if (inside(point, target.heart)) return "heart";
+  if (inside(point, target.lungs)) return "lungs";
+  if (inside(point, target.head)) return "head";
+  if (point.y < target.antlers) return "miss";
+  if (point.y >= target.cut) return "leg";
+  if (point.x > target.tail) return "miss";
+  if (point.x > (target.rear ?? 580)) return "rear";
   return "body";
 }
 
-export function scoreShot(stand, zone, previousStreak) {
+export function scoreShot(target, zone, previousStreak) {
   const hit = ZONES[zone];
   const streak = hit.kill ? previousStreak + 1 : 0;
   const bonus = Math.min(3, Math.max(0, streak - 1)) * 100;
+  const rangeBonus = hit.kill ? target.rangeBonus : 0;
   return {
-    zone, streak, bonus,
+    zone, streak, bonus, rangeBonus,
     kill: Boolean(hit.kill),
-    points: (hit.points + bonus) * stand.multiplier,
+    points: (hit.points + bonus + rangeBonus) * target.multiplier,
   };
 }

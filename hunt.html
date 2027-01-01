@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1512">
+  <meta name="referrer" content="no-referrer">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Ridgeline Hunt · Big Sky Arcade</title>
+  <meta name="description" content="Hunt eight locations across Montana. Read the wind, hit every moving animal in 15 seconds per area, and text a challenge to a friend.">
+  <meta property="og:title" content="Ridgeline Hunt · Big Sky Arcade">
+  <meta property="og:description" content="Eight Montana locations. Fifteen seconds each. Can you beat my score?">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://raw.githubusercontent.com/bmw55-max/big-sky-hunt-pinball/dd504e81b83fc88133e8179e50c3cf2335144cff/assets/og/ridgeline.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Ridgeline Hunt with a bull elk in the Montana mountains at sunset">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/bmw55-max/big-sky-hunt-pinball/dd504e81b83fc88133e8179e50c3cf2335144cff/assets/og/ridgeline.jpg">
+  <link rel="icon" href="hunt/art/icon.png">
+  <link rel="apple-touch-icon" href="hunt/art/icon.png">
+  <link rel="stylesheet" href="hunt/hunt.css">
+  <script defer src="match.js?v=42"></script>
+  <script type="module" src="hunt/app.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="mountain" viewBox="0 0 52 32"><path d="M1 29 18 6l5 7L31 2l20 27H37L26 16l5-7 3 7 4-1 7 10m-36 1 9-13 3 5 3-1-8 12Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="sight" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.1"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></symbol>
+    <symbol id="friends" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-15a3.4 3.4 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M3 4q5-1 9 2 4-3 9-2v15q-5-1-9 2-4-3-9-2ZM12 6v15"/></symbol>
+    <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13 0 6 6m0-6-6 6"/></symbol>
+    <symbol id="sunrise" viewBox="0 0 24 24"><path d="M1 17h22M5 21h14M7 17a5 5 0 0 1 10 0M12 3v5m-8 1 2.5 2m13.5-2-2.5 2M9 6l3-3 3 3"/></symbol>
+    <symbol id="history" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1.3 7M3 4v6h5m4-3v6l3.5 2"/></symbol>
+    <symbol id="cup" viewBox="0 0 24 24"><path d="M7 3h10v5c0 10-10 10-10 0V3Zm0 2H3c0 5 2 7 5 7m9-7h4c0 5-2 7-5 7m-4 4v5m-5 0h10"/></symbol>
+    <symbol id="pause-icon" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="wind" viewBox="0 0 24 24"><path d="M2 8h9a2.6 2.6 0 1 0-2-4M2 12h17a2.6 2.6 0 1 0-2-4M5 16h9a2.6 2.6 0 1 1-2 4"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><circle cx="12" cy="10" r="2.4"/><path d="M12 22s8-7.5 8-12a8 8 0 1 0-16 0c0 4.5 8 12 8 12Z"/></symbol>
+    <symbol id="message" viewBox="0 0 24 24"><path d="M21 11c0 5-4 8-9 8-1.2 0-2.6-.2-3.6-.6L3 21l1.7-5A7 7 0 0 1 3 11c0-4.5 4-8 9-8s9 3.5 9 8ZM8 11h.1m4 0h.1m4 0h.1"/></symbol>
+    <symbol id="share-icon" viewBox="0 0 24 24"><path d="M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2"/></symbol>
+    <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 4V3H3v12h1"/></symbol>
+  </svg>
+
+  <main id="home">
+    <picture class="cover">
+      <source media="(max-aspect-ratio: 1/1)" srcset="hunt/art/mobile.webp">
+      <img src="hunt/art/cover.webp" alt="" fetchpriority="high">
+    </picture>
+    <header class="brandbar">
+      <div class="brand"><svg><use href="#mountain"/></svg>Big Sky Arcade</div>
+      <div class="tools">
+        <button class="tool" id="open-guide" aria-label="Shot guide and how to play"><svg><use href="#book"/></svg><span>Shot guide</span></button>
+        <button class="tool" data-sound aria-label="Mute sound"><svg><use href="#volume"/></svg></button>
+      </div>
+    </header>
+    <div class="menu">
+      <h1><img src="hunt/art/wordmark.webp" alt="Ridgeline Hunt" fetchpriority="high"></h1>
+      <div class="choices">
+        <button class="action primary" id="start"><svg><use href="#sight"/></svg>Start hunt<svg><use href="#chevron"/></svg></button>
+        <button class="action" id="friend"><svg><use href="#friends"/></svg>Play a friend<svg><use href="#chevron"/></svg></button>
+        <div class="minor">
+          <button id="daily"><svg><use href="#sunrise"/></svg>Daily hunt</button>
+          <button id="games"><svg><use href="#history"/></svg>My games</button>
+        </div>
+      </div>
+    </div>
+    <div class="best" id="personal" hidden><svg><use href="#cup"/></svg>Personal best <strong id="best"></strong></div>
+  </main>
+
+  <main id="field" hidden>
+    <canvas id="range" aria-label="Hunting field. Tap to shoot, or hold to focus and release to fire."></canvas>
+    <header class="hud">
+      <div class="score"><span>Score</span><strong id="points">0</strong></div>
+      <div class="counter"><span id="area-number"></span><strong id="remaining"></strong></div>
+      <div class="tools">
+        <button class="tool" data-sound aria-label="Mute sound"><svg><use href="#volume"/></svg></button>
+        <button class="tool" id="pause" aria-label="Pause"><svg><use href="#pause-icon"/></svg></button>
+      </div>
+      <div class="timer"><div id="time-left"></div></div>
+      <div class="hunt-info"><span id="goal"></span><span id="left"></span></div>
+    </header>
+    <div class="readout" id="readout">
+      <div class="target">
+        <span><svg><use href="#pin"/></svg><span id="place"></span></span>
+        <strong id="animal"></strong>
+      </div>
+      <div class="conditions">
+        <div><span><svg><use href="#wind"/></svg>Wind</span><strong id="breeze"></strong></div>
+        <div><span>Range</span><strong id="distance"></strong></div>
+      </div>
+    </div>
+    <div id="tip"></div>
+    <div class="feedback" id="feedback" role="status" hidden>
+      <strong id="verdict"></strong><span id="awarded"></span>
+      <div id="detail"></div>
+      <button id="review-shot"><svg><use href="#sight"/></svg>Review shots</button>
+    </div>
+  </main>
+
+  <dialog id="guide" aria-labelledby="guide-heading">
+    <button class="tool close" data-close aria-label="Close"><svg><use href="#close"/></svg></button>
+    <div id="guide-mode" class="eyebrow">Field guide</div>
+    <h2 id="guide-heading">Shot guide</h2>
+    <details id="instructions">
+      <summary>How to play</summary>
+      <p>Hit every animal in each of eight areas. You have <b>15 seconds per area</b>. Every shot makes the others run faster. Missed or blocked shots can be retried until time runs out.</p>
+      <p>Tap to shoot, or hold and drag to see the animal and its range. Your first two seconds in the scope slow the animals while the clock keeps ticking. Release to fire or slide to the bottom to cancel.</p>
+      <p>Wind pushes the shot sideways. Distance and rain add drop. The <b>orange dot</b> shows where the shot will land. Aim ahead of a running animal and wait for a gap in the trees or rocks.</p>
+      <p>Each animal scores once. Heart, lung and head shots count as kills. Other hits earn fewer points and the animal escapes.</p>
+      <p>A kill on the farthest animal adds <b>200 points</b>. The middle animal adds 100 when there are three. Consecutive kills add 100 more each, up to 300. The final area's elk doubles the shot and all bonuses.</p>
+    </details>
+    <select id="guide-animal" aria-label="Choose an animal"></select>
+    <select id="guide-shot" aria-label="Choose a shot to review" hidden></select>
+    <p id="shot-math" hidden></p>
+    <canvas id="diagram" width="864" height="576" aria-label="Hit zones and shot placement"></canvas>
+    <div id="guide-status" role="status"></div>
+    <div class="zones" id="zones"></div>
+    <p id="guide-hint"></p>
+    <button class="action primary" data-close id="guide-done">Got it</button>
+  </dialog>
+
+  <dialog id="loading" aria-labelledby="loading-title">
+    <div class="eyebrow">Ridgeline Hunt</div>
+    <h2 id="loading-title">Scouting the trail</h2>
+    <p id="loading-message"></p>
+    <progress id="load-progress" value="0"></progress>
+    <button class="action" id="load-cancel">Back to menu</button>
+  </dialog>
+
+  <dialog id="paused" aria-labelledby="pause-heading">
+    <div class="eyebrow">Ridgeline Hunt</div>
+    <h2 id="pause-heading">Hunt paused</h2>
+    <button class="action primary" data-close>Resume</button>
+    <button class="action" id="pause-guide">Shot guide</button>
+    <button class="link" id="quit">Leave hunt</button>
+  </dialog>
+
+  <dialog id="results" aria-labelledby="result-title">
+    <button class="tool close" data-close aria-label="Main menu"><svg><use href="#close"/></svg></button>
+    <div class="eyebrow" id="result-mode"></div>
+    <h2 id="result-title">Hunt complete</h2>
+    <div id="total"></div>
+    <div class="statline" id="stats"></div>
+    <p id="series-result" hidden></p>
+    <div class="eyebrow review-label">Tap an area to review every shot</div>
+    <div class="breakdown" id="breakdown"></div>
+    <div id="result-actions">
+      <button class="action primary" id="challenge"><svg><use href="#friends"/></svg>Challenge a friend</button>
+      <button class="action" id="again">Hunt again</button>
+    </div>
+    <div id="result-share"></div>
+    <button class="link" data-close>Main menu</button>
+  </dialog>
+
+  <dialog id="lobby" aria-labelledby="lobby-title">
+    <button class="tool close" data-close aria-label="Close"><svg><use href="#close"/></svg></button>
+    <div class="eyebrow">Ridgeline Hunt · Play a friend</div>
+    <h2 id="lobby-title"></h2>
+    <p id="lobby-summary"></p>
+    <div id="rounds"></div>
+    <form id="player-form">
+      <label for="player-name">Your name</label>
+      <input type="text" id="player-name" maxlength="16" placeholder="Hunter" autocomplete="nickname" enterkeyhint="go">
+      <button class="action primary" id="submit-turn"></button>
+    </form>
+    <div id="seats" hidden></div>
+    <div id="lobby-share"></div>
+    <button class="link" data-close>Back</button>
+  </dialog>
+
+  <dialog id="inbox" aria-labelledby="games-title">
+    <button class="tool close" data-close aria-label="Close"><svg><use href="#close"/></svg></button>
+    <div class="eyebrow">Ridgeline Hunt</div>
+    <h2 id="games-title">My games</h2>
+    <div id="history-list"></div>
+    <button class="action primary" id="new-game">Play a friend</button>
+  </dialog>
+
+  <div id="send" hidden>
+    <a id="sms" class="action primary"><svg><use href="#message"/></svg>Text your turn</a>
+    <div class="minor">
+      <button id="share"><svg><use href="#share-icon"/></svg>Share</button>
+      <button id="copy"><svg><use href="#copy-icon"/></svg>Copy link</button>
+    </div>
+    <input type="text" id="turn-url" aria-label="Your turn link" readonly hidden>
+    <div id="copy-status" role="status"></div>
+  </div>
+  <noscript>Turn on JavaScript to play Ridgeline Hunt.</noscript>
+</body>
+</html>

@@ -4078,7 +4078,7 @@
   function renderMatchInbox() {
     if (!myGamesListEl) return;
     myGamesListEl.replaceChildren();
-    const entries = Object.values(window.BigSkyMatch.readInbox());
+    const entries = Object.values(window.BigSkyMatch.readInbox()).filter(entry => entry.state.g === "pinball");
     if (entries.length === 0) {
       const empty = document.createElement("p");
       empty.className = "match-inbox-empty";

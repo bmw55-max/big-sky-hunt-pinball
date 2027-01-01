@@ -9,6 +9,7 @@
   const SALT = "big-sky-static-match-v1";
   const MAX_PAYLOAD_LENGTH = 8192;
   const MAX_GAMES = 40;
+  const INBOX_LIMIT_PER_GAME = 30;
   const deviceStorageKey = "bsh-device-id";
   const seatStorageKey = "bsh-match-seats";
   const seatOrderStorageKey = "bsh-match-seat-order";
@@ -316,10 +317,10 @@
     return target.toString();
   }
 
-  function readInbox() {
+  function inboxEntries() {
     try {
       const raw = JSON.parse(getStored("bsh-matches") || "{}");
-      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
       const entries = [];
       for (const [id, entry] of Object.entries(raw)) {
         const state = cleanState(entry?.state);
@@ -330,22 +331,33 @@
           updatedAt: Number(entry.updatedAt) || 0,
         }]);
       }
-      return Object.fromEntries(entries.sort((first, second) => second[1].updatedAt - first[1].updatedAt).slice(0, 30));
+      return entries;
     } catch {
-      return {};
+      return [];
     }
+  }
+
+  function recentInbox(entries) {
+    entries.sort((first, second) => second[1].updatedAt - first[1].updatedAt);
+    const counts = new Map();
+    return Object.fromEntries(entries.filter(([, { state }]) => {
+      const count = counts.get(state.g) ?? 0;
+      if (count >= INBOX_LIMIT_PER_GAME) return false;
+      counts.set(state.g, count + 1);
+      return true;
+    }));
+  }
+
+  function readInbox() {
+    return recentInbox(inboxEntries());
   }
 
   function saveInbox(state, url = matchUrl(state)) {
     const clean = cleanState(state);
     if (!clean) return null;
-    const inbox = readInbox();
-    inbox[clean.id] = { state: clean, url, updatedAt: Date.now() };
-    const limited = Object.fromEntries(
-      Object.entries(inbox)
-        .sort((first, second) => second[1].updatedAt - first[1].updatedAt)
-        .slice(0, 30),
-    );
+    const entries = inboxEntries().filter(([id]) => id !== clean.id);
+    entries.unshift([clean.id, { state: clean, url, updatedAt: Date.now() }]);
+    const limited = recentInbox(entries);
     setStored("bsh-matches", JSON.stringify(limited));
     return limited[clean.id];
   }

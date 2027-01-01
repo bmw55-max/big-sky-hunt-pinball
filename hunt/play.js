@@ -1,5 +1,5 @@
 import { courseFor, FOCUS_SECONDS, frameAt, scoreShot, speciesFor, zoneLabel } from "./course.js";
-import { chaptersFor, hideValue, money, sellHide } from "./campaign.js";
+import { chaptersFor, finishChapter, hideValue, money, sellHide } from "./campaign.js";
 import { loadStand, Scene } from "./scene.js";
 import { playSound, unlockAudio } from "./sound.js";
 import { openGuide, reviewShots } from "./guide.js";
@@ -203,6 +203,9 @@ function finishArea() {
   const points = run.shots.reduce((total, result) => total + result.points, 0);
   const cash = run.shots.reduce((total, result) => total + (result.cash ?? 0), 0);
   run.reports.push({ stand: run.stand, shots: run.shots, points, cash, kills });
+  if (run.earning && run.trophyEarned && run.reports.length === run.course.length) {
+    finishChapter(run.campaign.chapter, run.small);
+  }
   run.feedbackTime = 0;
   run.revealAt = timedOut ? 0 : escaped ? 0.9 : 0.45;
   run.sight = null;

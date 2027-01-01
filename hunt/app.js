@@ -1,7 +1,7 @@
 import { AREAS_PER_HUNT, AREA_SECONDS, speciesFor } from "./course.js";
 import { play, leave } from "./play.js";
 import { openGuide, reviewShots } from "./guide.js";
-import { chaptersFor, GEAR, finishChapter, money, progress, sessionOnly, sharedWeapon } from "./campaign.js";
+import { chaptersFor, GEAR, money, progress, sessionOnly, sharedWeapon } from "./campaign.js";
 import { openCamp } from "./camp.js";
 
 const match = window.BigSkyMatch;
@@ -153,7 +153,6 @@ function showHarvest(game, kills, animals) {
   const route = chapters[chapter];
   const hides = game.reports.flatMap(report => report.shots).filter(shot => shot.kill);
   const success = game.trophyEarned;
-  if (success) finishChapter(chapter, game.small);
   const profile = progress();
   const final = chapter === chapters.length - 1;
   ui("result-mode").textContent = route.title + " · " + weapon.name;

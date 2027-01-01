@@ -1,6 +1,8 @@
 import { AREAS_PER_HUNT, AREA_SECONDS } from "./course.js";
 import { play, leave } from "./play.js";
 import { openGuide, reviewShots } from "./guide.js";
+import { CHAPTERS, GEAR, finishChapter, money, progress, sessionOnly, sharedWeapon } from "./campaign.js";
+import { openCamp } from "./camp.js";
 
 const match = window.BigSkyMatch;
 const ui = id => document.getElementById(id);
@@ -52,6 +54,10 @@ function startSolo(daily = false) {
   play({ seed, daily }, showResults, refreshHome);
 }
 
+function startCampaign(campaign) {
+  play({ seed: randomSeed(), campaign }, showResults, refreshHome);
+}
+
 function row(tag, ...values) {
   const line = document.createElement(tag);
   line.className = "row";
@@ -67,9 +73,10 @@ function showResults(game) {
   const animals = game.course.reduce((total, stand) => total + stand.targets.length, 0);
   const kills = game.reports.reduce((total, report) => total + report.kills, 0);
   const hearts = game.reports.flatMap(report => report.shots).filter(shot => shot.zone === "heart").length;
+  const campaign = game.earning;
   const best = Math.max(Number(read(bestKey)) || 0, game.score);
-  save(bestKey, best);
-  let record = "Best " + best.toLocaleString();
+  if (!game.campaign) save(bestKey, best);
+  let record = game.campaign ? game.weapon.name : "Best " + best.toLocaleString();
   if (game.daily && game.seed === todaySeed()) {
     const last = read("ridgeline-daily")?.split(":");
     const previous = Number(last?.[0]) === game.seed ? Number(last[1]) : 0;
@@ -82,10 +89,15 @@ function showResults(game) {
   ui("result-title").textContent = kills === animals ? "Clean sweep" : "Hunt complete";
   ui("total").textContent = game.score.toLocaleString();
   ui("stats").textContent = [kills + "/" + animals + " kills", hearts + (hearts === 1 ? " heart" : " hearts"), record].join(" · ");
+  ui("harvest").hidden = !campaign;
+  ui("return-camp").hidden = !campaign;
+  ui("again").hidden = Boolean(campaign);
+  ui("challenge").classList.toggle("primary", !campaign);
+  if (campaign) showHarvest(game, kills, animals);
   ui("breakdown").replaceChildren(...game.reports.map(report => {
     const { stand, kills, points, shots } = report;
     const label = kills + "/" + stand.targets.length + " kills";
-    const button = row("button", stand.location, label, points.toLocaleString());
+    const button = row("button", stand.location, label, campaign ? money(report.cash) : points.toLocaleString());
     if (kills === stand.targets.length) button.children[1].className = "win";
     button.onclick = () => reviewShots(shots);
     return button;
@@ -105,11 +117,39 @@ function showResults(game) {
     }
     showShare(state, ui("result-share"));
   } else {
-    soloResult = { seed: game.seed, daily: game.daily, score: game.score };
+    soloResult = { seed: game.seed, daily: game.daily, score: game.score, campaign: game.campaign };
     ui("again").textContent = game.daily ? "Retry daily hunt" : "Hunt again";
   }
   results.returnValue = "";
   results.showModal();
+}
+
+function showHarvest(game, kills, animals) {
+  const { chapter, weapon } = game.campaign;
+  const route = CHAPTERS[chapter];
+  const hides = game.reports.flatMap(report => report.shots).filter(shot => shot.kill);
+  const success = game.trophyEarned;
+  if (success) finishChapter(chapter);
+  const profile = progress();
+  const final = chapter === CHAPTERS.length - 1;
+  ui("result-mode").textContent = route.title + " · " + weapon.name;
+  ui("result-title").textContent = success ? (final ? "Campaign complete" : "Chapter complete") : "Trophy escaped";
+  ui("total").textContent = "+" + money(game.cash);
+  ui("stats").textContent = [kills + "/" + animals + " kills", game.score.toLocaleString() + " pts", money(profile.cash) + " balance"].join(" · ");
+  const grades = new Map();
+  for (const shot of hides) grades.set(shot.grade, (grades.get(shot.grade) ?? 0) + 1);
+  const totals = [...grades].map(([grade, count]) => count + " " + grade.toLowerCase());
+  const messages = [totals.join(" · ") || "No hides sold"];
+  if (!success) messages.push("Retry for the " + game.objective.animal.toLowerCase() + ".");
+  const available = Object.entries(GEAR).filter(([id, item]) =>
+    !profile.owned.includes(id) && hides.some(shot => shot.target.sprite === item.requires));
+  if (available.length) messages.push("At the outfitter · " + available.map(([, item]) => item.name).join(", "));
+  if (sessionOnly()) messages.push("Storage unavailable. Progress lasts until you refresh or close this page.");
+  ui("harvest").replaceChildren(...messages.map(message => {
+    const line = document.createElement("span");
+    line.textContent = message;
+    return line;
+  }));
 }
 
 function tally(state) {
@@ -153,8 +193,28 @@ ui("copy").addEventListener("click", async () => {
   }
 });
 
+// A campaign challenge lends both players the same equipment. Links carry
+// the course and scores only. Money and purchases stay on the player's device.
+function courseCode(completed) {
+  if (!completed) return "s" + randomSeed();
+  if (!completed.campaign) return (completed.daily ? "d" : "s") + completed.seed;
+  const { chapter, weapon } = completed.campaign;
+  return "c" + chapter + "-" + weapon.code + "-" + completed.seed;
+}
+
+function readCourse(code) {
+  const fields = /^(?:([sd])|c(\d+)-([a-z0-9+]+)-)(\d{1,10})$/.exec(code);
+  if (!fields || Number(fields[4]) > 0xffffffff) return null;
+  const seed = Number(fields[4]);
+  if (fields[1]) return { seed, daily: fields[1] === "d" };
+  const chapter = Number(fields[2]);
+  const weapon = sharedWeapon(fields[3]);
+  if (!CHAPTERS[chapter] || !weapon) return null;
+  return { seed, campaign: { chapter, weapon } };
+}
+
 function validMatch(state) {
-  return state?.g === "ridgeline" && /^[sd]\d{1,10}$/.test(state.t) && Number(state.t.slice(1)) <= 0xffffffff;
+  return state?.g === "ridgeline" && Boolean(readCourse(state.t));
 }
 
 function savedGames() {
@@ -178,10 +238,9 @@ function mostRecent(incoming) {
 function playTurn(state) {
   remember(state);
   const round = Math.floor(turns(state) / 2);
-  const seed = Number(state.t.slice(1));
+  const { seed, daily, campaign } = readCourse(state.t);
   const target = match.nextPlayer(state) === 1 ? state.games.at(-1).s : null;
-  const daily = state.t.startsWith("d") && round === 0;
-  play({ state, seed, round, target, daily }, showResults, refreshHome);
+  play({ state, seed, round, target, campaign, daily: daily && round === 0 }, showResults, refreshHome);
 }
 
 function playerName() {
@@ -215,12 +274,14 @@ function askName(button, onSubmit, showName = true) {
 
 function newMatch(completed = null) {
   const title = completed ? "Send your score" : "Play a friend";
+  const course = completed?.campaign;
+  const challenge = course ? CHAPTERS[course.chapter].title + " with the " + course.weapon.name : "the same " + AREAS_PER_HUNT + " areas";
   const summary = completed
-    ? "Challenge a friend to beat " + completed.score.toLocaleString() + " in the same " + AREAS_PER_HUNT + " areas."
+    ? "Challenge a friend to beat " + completed.score.toLocaleString() + " in " + challenge + "."
     : "Hit every animal in " + AREA_SECONDS + " seconds per area, then text your score. Your friend gets the same animals, wind and distances.";
   openLobby(title, summary);
   askName(completed ? "Create challenge" : "Start my turn", () => {
-    const theme = (completed?.daily ? "d" : "s") + (completed?.seed ?? randomSeed());
+    const theme = courseCode(completed);
     const state = match.create(theme, playerName(), "ridgeline");
     if (completed) {
       const recorded = match.record(state, completed.score);
@@ -259,7 +320,11 @@ function viewMatch(incoming) {
       openLobby("Waiting for a score", "Ask your friend to send the link after finishing their turn.");
       return;
     }
-    openLobby(title, "You get the same " + AREAS_PER_HUNT + " areas and " + AREA_SECONDS + " seconds in each. Take your turn, then send the result back.");
+    const { campaign } = readCourse(state.t);
+    const course = campaign
+      ? CHAPTERS[campaign.chapter].title + " with the " + campaign.weapon.name
+      : "the same " + AREAS_PER_HUNT + " areas";
+    openLobby(title, "You get " + course + " and " + AREA_SECONDS + " seconds in each area. Take your turn, then send the result back.");
     askName("Play my turn", () => {
       const joined = match.join(state, playerName());
       if (!joined) return;
@@ -318,6 +383,8 @@ function showInbox() {
 }
 
 ui("start").onclick = () => startSolo();
+ui("campaign").onclick = () => openCamp(startCampaign);
+ui("return-camp").onclick = () => results.close("camp");
 ui("daily").onclick = () => startSolo(true);
 ui("friend").onclick = ui("new-game").onclick = () => newMatch();
 ui("games").onclick = showInbox;
@@ -326,6 +393,7 @@ ui("again").onclick = () => results.close("retry");
 results.addEventListener("close", () => {
   leave();
   if (results.returnValue === "retry") startSolo(soloResult.daily);
+  if (results.returnValue === "camp") openCamp(startCampaign);
 });
 lobby.addEventListener("close", () => {
   if (!results.open && !ui("loading").open && ui("field").hidden) refreshHome();

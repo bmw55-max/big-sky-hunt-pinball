@@ -1,4 +1,5 @@
-import { courseFor, FOCUS_SECONDS, frameAt, scoreShot, ZONES } from "./course.js";
+import { courseFor, FOCUS_SECONDS, frameAt, scoreShot, SPECIES, ZONES } from "./course.js";
+import { CHAPTERS, hideValue, money, sellHide } from "./campaign.js";
 import { loadStand, Scene } from "./scene.js";
 import { playSound, unlockAudio } from "./sound.js";
 import { openGuide, reviewShots } from "./guide.js";
@@ -14,9 +15,15 @@ let lastFrame;
 
 export async function play(options, onFinish, onLeave) {
   unlockAudio();
-  const course = courseFor(options.seed, options.round);
+  const course = courseFor(options.seed, options.round, options.campaign);
+  const weapon = options.campaign?.weapon;
+  const chapter = options.campaign && CHAPTERS[options.campaign.chapter];
   const game = {
     ...options, course, onFinish, onLeave,
+    weapon, maxFocus: FOCUS_SECONDS + (weapon?.extraFocus ?? 0),
+    earning: Boolean(chapter && !options.state),
+    objective: chapter && SPECIES.find(animal => animal.sprite === chapter.trophy),
+    trophyEarned: false, cash: 0,
     reports: [], score: 0, streak: 0, phase: "loading",
   };
   run = game;
@@ -75,7 +82,7 @@ function nextStand() {
   run.time = 0;
   run.motionTime = 0;
   run.speed = 1;
-  run.focus = FOCUS_SECONDS;
+  run.focus = run.maxFocus;
   run.frame = frameAt(stand, 0);
   run.sight = null;
   run.tracking = null;
@@ -83,16 +90,21 @@ function nextStand() {
   run.effect = null;
   run.feedbackTime = null;
   run.noticeUntil = 0;
-  ui("points").textContent = run.score.toLocaleString();
+  updateScore();
   ui("area-number").textContent = "Area " + (i + 1) + " / " + run.course.length;
   ui("place").textContent = stand.location;
   ui("readout").hidden = false;
   ui("feedback").hidden = true;
   showTip();
   draw();
-  playSound("load");
+  playSound(run.weapon?.draw ? "nock" : "load");
   lastFrame = performance.now();
   run.startedAt = lastFrame;
+}
+
+function updateScore() {
+  ui("score-label").textContent = run.earning ? "Score · " + money(run.cash) : "Score";
+  ui("points").textContent = run.score.toLocaleString();
 }
 
 function showTarget(target) {
@@ -104,11 +116,19 @@ function showTarget(target) {
   ui("distance").textContent = range + " yd";
   const notes = [];
   const far = target ?? targets.at(-1);
-  if (far.rangeBonus) notes.push((target ? "Kill +" : "Far kill +") + far.rangeBonus);
-  if (far.multiplier > 1) notes.push("Elk ×2");
-  if (run.target != null) notes.push("Beat " + run.target.toLocaleString());
-  else if (run.streak) notes.push(run.streak + " kill streak");
-  else if (run.daily) notes.push("Daily hunt");
+  if (run.earning) {
+    if (target) {
+      notes.push(target.rarity.name, money(hideValue(target, "heart").cash) + " pristine");
+    } else {
+      notes.push(run.objective.animal, run.trophyEarned ? "Taken" : "Chapter goal");
+    }
+  } else {
+    if (far.rangeBonus) notes.push((target ? "Kill +" : "Far kill +") + far.rangeBonus);
+    if (far.multiplier > 1) notes.push("Elk ×2");
+    if (run.target != null) notes.push("Beat " + run.target.toLocaleString());
+    else if (run.streak) notes.push(run.streak + " kill streak");
+    else if (run.daily) notes.push("Daily hunt");
+  }
   ui("goal").textContent = notes.join(" · ");
   ui("left").textContent = targets.length + (run.speed > 1 ? " running" : " left");
 }
@@ -117,12 +137,23 @@ function showTip() {
   const tip = ui("tip");
   tip.hidden = false;
   tip.classList.remove("cancel");
-  tip.textContent = "Hit every animal · Tap to fire or hold to aim";
+  if (run.weapon?.draw) {
+    tip.textContent = "Hold " + run.weapon.draw + "s to draw · Lead the animal and release";
+  } else {
+    const label = run.weapon ? run.weapon.name + " · " + run.weapon.zoom + "×" : "Hit every animal";
+    tip.textContent = label + " · Tap to fire or hold to aim";
+  }
 }
 
 function draw() {
   const { stand, images, frame, sight, shot } = run;
-  if (sight) sight.projection = scene.project(stand, images, frame, sight.aim);
+  if (sight) {
+    sight.projection = scene.project(stand, images, frame, sight.aim);
+    if (sight.held && run.weapon?.draw) {
+      sight.draw = Math.min(1, (performance.now() - sight.began) / (1000 * run.weapon.draw));
+      if (sight.draw === 1 && !canceled(sight.aim)) ui("tip").textContent = "Full draw · Release to shoot";
+    }
+  }
   if (run.feedbackTime === null) {
     const only = run.active.length === 1 ? run.active[0] : undefined;
     showTarget(shot?.target ?? sight?.projection.target ?? only);
@@ -146,9 +177,16 @@ function record(target, result, shot = null) {
   if (result.points || result.zone === "timeout") {
     run.reactions[target.layer] = { target, pose, kill: result.kill, start: run.time };
   }
-  run.shots.push({ ...result, target, pose, shot });
+  const entry = { ...result, target, pose, shot };
+  if (run.earning) {
+    Object.assign(entry, sellHide(target, result.zone));
+    run.cash += entry.cash;
+    if (result.kill && target.sprite === run.objective.sprite) run.trophyEarned = true;
+  }
+  run.shots.push(entry);
   run.score += result.points;
   run.streak = result.streak;
+  return entry;
 }
 
 function finishArea() {
@@ -160,7 +198,8 @@ function finishArea() {
   const kills = run.shots.filter(result => result.kill).length;
   const escaped = run.stand.targets.length - kills;
   const points = run.shots.reduce((total, result) => total + result.points, 0);
-  run.reports.push({ stand: run.stand, shots: run.shots, points, kills });
+  const cash = run.shots.reduce((total, result) => total + (result.cash ?? 0), 0);
+  run.reports.push({ stand: run.stand, shots: run.shots, points, cash, kills });
   run.feedbackTime = 0;
   run.revealAt = timedOut ? 0 : escaped ? 0.9 : 0.45;
   run.sight = null;
@@ -168,11 +207,12 @@ function finishArea() {
   ui("left").textContent = "";
   ui("readout").hidden = true;
   ui("verdict").textContent = timedOut ? "Time’s up" : escaped ? escaped + " escaped" : "Area cleared";
-  ui("awarded").textContent = "+" + points.toLocaleString();
+  ui("awarded").textContent = "+" + (run.earning ? money(cash) : points.toLocaleString());
   const outcomes = run.shots.filter(result => result.points || result.zone === "timeout");
   ui("detail").replaceChildren(...outcomes.map(result => {
     const line = document.createElement("div");
-    line.textContent = result.target.animal + " · " + ZONES[result.zone].label + " +" + result.points.toLocaleString();
+    const award = result.cash ? result.grade + " +" + money(result.cash) : "+" + result.points.toLocaleString() + " pts";
+    line.textContent = result.target.animal + " · " + ZONES[result.zone].label + " · " + award;
     return line;
   }));
   run.frame = frameAt(run.stand, run.time, run);
@@ -180,7 +220,7 @@ function finishArea() {
 
 function landShot() {
   const { target, result } = run.shot;
-  record(target, result, run.shot);
+  const entry = record(target, result, run.shot);
   run.effect = run.shot;
   run.shot = null;
   // Each animal can score once. A miss or a shot into cover costs time and
@@ -188,10 +228,11 @@ function landShot() {
   if (result.points) run.active = run.active.filter(animal => animal !== target);
   run.speed = Math.min(3.25, run.speed + 0.9);
   run.tracking = null;
-  ui("points").textContent = run.score.toLocaleString();
+  updateScore();
   if (result.zone === "heart") playSound("heart");
   else if (result.points) playSound(result.kill ? "kill" : "hit");
   const message = [target.animal, ZONES[result.zone].label, "+" + result.points.toLocaleString()];
+  if (entry.cash) message.push(entry.grade + " +" + money(entry.cash));
   if (result.points && !result.kill) message.push("Escaped");
   ui("tip").textContent = message.join(" · ");
   ui("tip").hidden = false;
@@ -286,9 +327,11 @@ function updateAim(event) {
   const cancel = canceled(aim);
   const tip = ui("tip");
   tip.classList.toggle("cancel", cancel);
-  tip.textContent = cancel ? "Release to cancel" : "Release to fire at the dot · Slide down to cancel";
+  const action = run.weapon?.draw ? "Draw until the ring fills" : "Release to fire at the dot";
+  tip.textContent = cancel ? "Release to cancel" : action + " · Slide down to cancel";
   run.effect = null;
-  run.sight = { aim, held: true, focus: run.focus, pointerId: event.pointerId };
+  const began = run.sight?.began ?? performance.now();
+  run.sight = { aim, held: true, focus: run.focus, pointerId: event.pointerId, began };
 }
 
 canvas.addEventListener("pointerdown", event => {
@@ -319,9 +362,15 @@ canvas.addEventListener("pointerup", event => {
     return;
   }
   const aim = scene.fromPointer(event);
+  const held = (now - run.sight.began) / 1000;
   run.sight = null;
   if (canceled(aim)) {
     showTip();
+    return;
+  }
+  if (run.weapon?.draw && held < run.weapon.draw) {
+    ui("tip").textContent = "Too soon · Hold for " + run.weapon.draw + "s to draw";
+    run.noticeUntil = run.time + 1.4;
     return;
   }
   ui("tip").hidden = true;
@@ -332,7 +381,7 @@ canvas.addEventListener("pointerup", event => {
     ...shot, elapsed: 0, travelTime: shot.offset.flight, landsAt: run.time + shot.offset.flight,
     result: scoreShot(shot.target, zone, run.streak),
   };
-  playSound("fire");
+  playSound(run.weapon?.draw ? "arrow" : "fire");
 });
 
 canvas.addEventListener("lostpointercapture", event => {

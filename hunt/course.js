@@ -1,4 +1,5 @@
 import { HABITATS, elevation } from "./terrain.js";
+import { CHAPTERS, RARITY, campaignTarget } from "./campaign.js";
 
 export const FOCUS_SECONDS = 2;
 export const ART_WIDTH = 900;
@@ -83,17 +84,8 @@ export const ZONES = {
   timeout: { label: "Got away", points: 0 },
 };
 
-export function courseFor(seed, round = 0) {
-  // A return link carries the seed and the turn count. Pair up consecutive
-  // turns before advancing the generator to the next round.
-  let state = seed + round * 2654435761;
-  function random() {
-    state = (Math.imul(1664525, state) + 1013904223) >>> 0;
-    return state / 4294967296;
-  }
-
+function fullRoute(pick, random) {
   // Include at least one alpine traverse, open range, shoreline and forest.
-  const pick = values => values[Math.floor(random() * values.length)];
   const middle = [
     pick(["pass", "summit"]),
     pick(["flats", "prairie"]),
@@ -110,19 +102,36 @@ export function courseFor(seed, round = 0) {
     [middle[i], middle[j]] = [middle[j], middle[i]];
   }
 
-  return ["valley", ...middle, "ridge"].map((scene, index) => {
+  return ["valley", ...middle, "ridge"];
+}
+
+export function courseFor(seed, round = 0, campaign) {
+  // Both players use the same seed and round, including the chapter route
+  // and equipped weapon when a campaign score is challenged.
+  let state = seed + round * 2654435761;
+  function random() {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+    return state / 4294967296;
+  }
+  const pick = values => values[Math.floor(random() * values.length)];
+  const route = campaign ? CHAPTERS[campaign.chapter].scenes : fullRoute(pick, random);
+  return route.map((scene, index) => {
     const habitat = HABITATS[scene];
-    const difficulty = index / (AREAS_PER_HUNT - 1);
+    const progress = index / (route.length - 1);
+    const difficulty = campaign ? (campaign.chapter + progress) / CHAPTERS.length : progress;
     const duration = AREA_SECONDS;
     const direction = random() < 0.5 ? -1 : 1;
     const nearRange = 80 + Math.round(54 * difficulty + random() * 12);
     const targets = habitat.trails.map(({ species, heights }, layer) => {
       const depth = layer / (habitat.trails.length - 1);
-      const sprite = pick(species);
+      // On shared trails favor the more common of the local species.
+      const sprite = campaign && species.length > 1 && random() < 0.5
+        ? species.reduce((a, b) => RARITY[a].price < RARITY[b].price ? a : b)
+        : pick(species);
       const animal = SPECIES.find(entry => entry.sprite === sprite);
       const range = nearRange + Math.round(depth * (74 + random() * 14));
       const size = { bison: 1.1, moose: 1.1, elk: 1.15, coyote: 0.8, wolf: 0.9 }[sprite] ?? 1;
-      return {
+      const target = {
         ...animal, scene, heights, layer, range, duration,
         width: size * 186 / (1 + (range - 70) / 104),
         direction: layer === 1 || scene === "prairie" && layer === 2 ? -direction : direction,
@@ -130,6 +139,7 @@ export function courseFor(seed, round = 0) {
         rangeBonus: depth * 200,
         multiplier: sprite === "elk" ? 2 : 1,
       };
+      return campaign ? campaignTarget(target, campaign.weapon) : target;
     });
     return {
       scene, targets, duration, location: habitat.location,
@@ -206,11 +216,15 @@ export function frameAt(stand, time, { active = stand.targets, motionTime = time
 }
 
 export function drift(target, wind) {
-  const distance = target.range / 140;
+  const weapon = target.weapon;
+  const bow = weapon?.draw;
+  const distance = target.range / (bow ? 28 : 140);
+  const flight = bow ? 0.23 + 0.23 * distance : 0.1 + 0.12 * distance;
+  const drop = target.scene === "marsh" ? 5.8 : 4.2;
   return {
-    x: wind * 1.15 * distance ** 1.45,
-    y: (target.scene === "marsh" ? 5.8 : 4.2) * distance ** 2,
-    flight: 0.1 + 0.12 * distance,
+    x: wind * 1.15 * distance ** 1.45 * (weapon?.wind ?? 1),
+    y: drop * distance ** 2 * (bow ? 2.4 : 1) * (weapon?.drop ?? 1),
+    flight: flight * (weapon?.flight ?? 1),
   };
 }
 
@@ -236,16 +250,16 @@ export function planShot(target, frame, aim) {
   return { target, aim, impact, local, localAim, arrival, offset };
 }
 
-function inside(point, [x, y, rx = 53, ry = 48]) {
-  return ((point.x - x) / rx) ** 2 + ((point.y - y) / ry) ** 2 <= 1;
+function inside(point, [x, y, rx = 53, ry = 48], scale = 1) {
+  return ((point.x - x) / rx) ** 2 + ((point.y - y) / ry) ** 2 <= scale ** 2;
 }
 
 export function zoneAt(target, point, onAnimal, pose) {
   if (!onAnimal) return "miss";
   if (pose) point = { x: point.x, y: point.y - bodyShift(target, pose, point.x) };
-  if (inside(point, target.heart)) return "heart";
-  if (inside(point, target.lungs)) return "lungs";
-  if (inside(point, target.head)) return "head";
+  if (inside(point, target.heart, target.vitalScale)) return "heart";
+  if (inside(point, target.lungs, target.vitalScale)) return "lungs";
+  if (inside(point, target.head, target.vitalScale)) return "head";
   if (point.y < target.antlers) return "miss";
   if (point.y >= target.cut) return "leg";
   if (point.x > target.tail) return "miss";

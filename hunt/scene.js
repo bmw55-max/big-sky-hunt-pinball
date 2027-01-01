@@ -176,7 +176,9 @@ function dot(ctx, x, y) {
 
 // Place the magnified view away from the finger. Centre the glass on the
 // wind-corrected dot so a strong crosswind cannot push it outside the lens.
-function scope(ctx, w, h, aim, projected, focus) {
+function scope(ctx, w, h, aim, projected, sight, drawField) {
+  const weapon = sight.projection.target.weapon;
+  const zoom = weapon?.zoom ?? 2.8;
   const radius = Math.min(116, Math.min(w, h) * 0.205);
   const margin = radius + 10;
   const clamp = (value, edge) => Math.max(margin, Math.min(edge - margin, value));
@@ -191,28 +193,64 @@ function scope(ctx, w, h, aim, projected, focus) {
   ctx.save();
   circle(ctx, x, y, radius);
   ctx.clip();
-  const zoom = 2.8;
-  ctx.drawImage(ctx.canvas, x - projected.x * zoom, y - projected.y * zoom, w * zoom, h * zoom);
+  // Draw from the source art so stronger scopes reveal fine details.
+  ctx.save();
+  ctx.translate(x - projected.x * zoom, y - projected.y * zoom);
+  ctx.scale(zoom, zoom);
+  drawField();
+  ctx.restore();
   const glass = ctx.createRadialGradient(x, y, radius * 0.58, x, y, radius);
   glass.addColorStop(0, "#00151100");
   glass.addColorStop(1, "#081310aa");
   ctx.fillStyle = glass;
   ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
-  reticle(ctx, x, y, radius, true);
+  if (weapon?.draw) {
+    ctx.strokeStyle = "#161b12";
+    ctx.lineWidth = 3;
+    for (const dy of [0, 14, 28]) {
+      ctx.beginPath();
+      ctx.moveTo(x - radius, y + dy);
+      ctx.lineTo(x, y + dy);
+      ctx.stroke();
+    }
+  } else if (weapon?.spread) {
+    ctx.strokeStyle = "#fff7dd";
+    ctx.lineWidth = 2;
+    circle(ctx, x, y, radius * 0.32);
+    ctx.stroke();
+  } else {
+    reticle(ctx, x, y, radius, true);
+  }
   dot(ctx, x, y);
+  if (weapon) {
+    ctx.fillStyle = "#061510ca";
+    ctx.fillRect(x - 25, y - radius + 7, 50, 18);
+    ctx.fillStyle = "#fff7dd";
+    ctx.font = "600 13px Barlow, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(zoom + "×", x, y - radius + 20);
+  }
   ctx.restore();
   circle(ctx, x, y, radius);
   ctx.strokeStyle = "#101715";
   ctx.lineWidth = 8;
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(x, y, radius + 1, -Math.PI / 2, -Math.PI / 2 + TAU * focus / FOCUS_SECONDS);
+  const focus = sight.focus / (FOCUS_SECONDS + (weapon?.extraFocus ?? 0));
+  ctx.arc(x, y, radius + 1, -Math.PI / 2, -Math.PI / 2 + TAU * focus);
   ctx.strokeStyle = amber;
   ctx.lineWidth = 3;
   ctx.stroke();
+  if (weapon?.draw) {
+    ctx.beginPath();
+    ctx.arc(x, y, radius - 4, -Math.PI / 2, -Math.PI / 2 + TAU * sight.draw);
+    ctx.strokeStyle = sight.draw === 1 ? "#acff8c" : "#fff7dd";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
 }
 
-export function shotEffect(ctx, aim, impact, elapsed, travelTime, w, h, hit) {
+export function shotEffect(ctx, aim, impact, elapsed, travelTime, w, h, hit, arrow = false) {
   const t = Math.min(1, elapsed / travelTime);
   ctx.save();
   ctx.strokeStyle = "#ffffffc9";
@@ -226,18 +264,19 @@ export function shotEffect(ctx, aim, impact, elapsed, travelTime, w, h, hit) {
   reticle(ctx, aim.x, aim.y, 15, false);
   if (t < 1) {
     const flash = 1 - t;
-    ctx.globalAlpha = flash * 0.22;
+    ctx.globalAlpha = arrow ? 0 : flash * 0.22;
     ctx.fillStyle = "#ffefd1";
     ctx.fillRect(0, 0, w, h);
     ctx.globalAlpha = 0.9;
     ctx.shadowColor = amber;
     ctx.shadowBlur = 12;
-    ctx.strokeStyle = "#ffedb4";
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = arrow ? "#ffe2a3" : "#ffedb4";
+    ctx.lineWidth = arrow ? 2.5 : 3;
     ctx.beginPath();
-    for (const step of [Math.max(0, t - 0.18), t]) {
+    for (const step of [Math.max(0, t - (arrow ? 0.09 : 0.18)), t]) {
       const x = (1 - step) * w / 2 + aim.x * step + (impact.x - aim.x) * step ** 2;
-      const y = (1 - step) * h + impact.y * step;
+      const arc = arrow ? h * 0.58 * step * (1 - step) : 0;
+      const y = (1 - step) * h + impact.y * step - arc;
       ctx.lineTo(x, y);
     }
     ctx.stroke();
@@ -419,14 +458,8 @@ export class Scene {
     }
   }
 
-  draw(stand, art, frame, sight, shot) {
-    const { ctx, w, h, unit } = this;
-    if (this.art !== art) {
-      this.art = art;
-      const { light } = HABITATS[stand.scene];
-      this.animals = art.animals.map(image => lightAnimal(image, light));
-      this.down = art.down.map(image => lightAnimal(image, light));
-    }
+  drawField(stand, art, frame) {
+    const { ctx, unit } = this;
     ctx.save();
     ctx.translate(this.left, this.top);
     ctx.scale(unit, unit);
@@ -442,16 +475,27 @@ export class Scene {
       drawCover(ctx, art, i);
     }
     ctx.restore();
+  }
+
+  draw(stand, art, frame, sight, shot) {
+    const { ctx, w, h } = this;
+    if (this.art !== art) {
+      this.art = art;
+      const { light } = HABITATS[stand.scene];
+      this.animals = art.animals.map(image => lightAnimal(image, light));
+      this.down = art.down.map(image => lightAnimal(image, light));
+    }
+    this.drawField(stand, art, frame);
     drawWeather(ctx, stand.scene, frame, w, h);
 
     if (shot) {
       shotEffect(ctx, this.screen(shot.aim), this.screen(shot.impact), shot.elapsed,
-        shot.travelTime, w, h, shot.result.points > 0);
+        shot.travelTime, w, h, shot.result.points > 0, Boolean(shot.target.weapon?.draw));
     } else if (sight) {
       const aim = this.screen(sight.aim);
       if (sight.held) {
         const projected = this.screen(sight.projection.impact);
-        scope(ctx, w, h, aim, projected, sight.focus);
+        scope(ctx, w, h, aim, projected, sight, () => this.drawField(stand, art, frame));
         dot(ctx, projected.x, projected.y);
       }
       reticle(ctx, aim.x, aim.y, 24, false);

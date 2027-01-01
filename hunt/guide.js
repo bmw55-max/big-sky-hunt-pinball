@@ -1,5 +1,6 @@
 import { ART_WIDTH, SPECIES, ZONES, zoneAt } from "./course.js";
 import { drawAnimal, loadAnimal, shotEffect } from "./scene.js";
+import { hideValue, money } from "./campaign.js";
 
 const ui = id => document.getElementById(id);
 const guide = ui("guide");
@@ -72,7 +73,7 @@ function markShot(frame, elapsed, hit) {
   const point = p => ({ x: p.x / pixel, y: p.y / pixel });
   ctx.save();
   ctx.scale(pixel, pixel);
-  shotEffect(ctx, point(frame.aim), point(frame.impact), elapsed, 0.45, 360, 240, hit);
+  shotEffect(ctx, point(frame.aim), point(frame.impact), elapsed, 0.45, 360, 240, hit, Boolean(view.target.weapon?.draw));
   ctx.restore();
 }
 
@@ -96,7 +97,12 @@ function highlight(zone, animate = false) {
   const hit = ZONES[zone];
   const points = (hit.points * multiplier).toLocaleString();
   const outcome = hit.kill ? "Kill" : hit.points ? "Escaped" : "No hit";
-  ui("guide-status").textContent = [hit.label, points + " pts", outcome].join(" · ");
+  const description = [hit.label, points + " pts", outcome];
+  if (target.rarity && hit.kill && (!result || result.cash !== undefined)) {
+    const hide = hideValue(target, zone);
+    description.push(hide.grade + " " + money(hide.cash));
+  }
+  ui("guide-status").textContent = description.join(" · ");
   canvas.setAttribute("aria-label", target.animal + " · " + ui("guide-status").textContent);
   const start = performance.now();
   function draw(now) {
@@ -155,7 +161,8 @@ function breakdown(target, result) {
   if (result.bonus) parts.push(result.bonus + " streak");
   const subtotal = parts.join(" + ");
   const total = target.multiplier === 2 ? "(" + subtotal + ") × 2" : subtotal;
-  return total + " = " + result.points.toLocaleString() + " pts";
+  const reward = result.cash ? " · " + result.grade + " +" + money(result.cash) : "";
+  return total + " = " + result.points.toLocaleString() + " pts" + reward;
 }
 
 function showGuide(reviewing, onClose) {

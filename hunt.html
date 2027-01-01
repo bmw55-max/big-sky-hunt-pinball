@@ -60,6 +60,7 @@
       <h1><img src="hunt/art/wordmark.webp" alt="Ridgeline Hunt" fetchpriority="high"></h1>
       <div class="choices">
         <button class="action primary" id="start"><svg><use href="#sight"/></svg>Start hunt<svg><use href="#chevron"/></svg></button>
+        <button class="action" id="campaign"><svg><use href="#mountain"/></svg>Campaign<svg><use href="#chevron"/></svg></button>
         <button class="action" id="friend"><svg><use href="#friends"/></svg>Play a friend<svg><use href="#chevron"/></svg></button>
         <div class="minor">
           <button id="daily"><svg><use href="#sunrise"/></svg>Daily hunt</button>
@@ -70,10 +71,61 @@
     <div class="best" id="personal" hidden><svg><use href="#cup"/></svg>Personal best <strong id="best"></strong></div>
   </main>
 
+  <dialog id="camp" aria-label="Campaign">
+    <header class="camp-header">
+      <span class="eyebrow">Campaign</span>
+      <strong id="wallet" aria-live="polite"></strong>
+      <button class="tool close" data-close aria-label="Close"><svg><use href="#close"/></svg></button>
+    </header>
+    <section id="trail">
+      <div class="chapter-art">
+        <img id="chapter-photo" alt="">
+        <div>
+          <div class="eyebrow" id="chapter-number"></div>
+          <h2 id="chapter-title"></h2>
+        </div>
+      </div>
+      <nav class="chapter-nav" aria-label="Chapters">
+        <button id="previous" aria-label="Previous chapter"><svg><use href="#chevron"/></svg></button>
+        <div id="chapters"></div>
+        <button id="next" aria-label="Next chapter"><svg><use href="#chevron"/></svg></button>
+      </nav>
+      <div class="camp-body">
+        <h3 id="objective"></h3>
+        <p id="prize"></p>
+        <button id="outfitter">
+          <svg><use href="#sight"/></svg>
+          <span>Outfitter<small id="loadout"></small></span>
+          <svg><use href="#chevron"/></svg>
+        </button>
+        <button class="action primary" id="hunt-chapter"></button>
+        <details id="campaign-rules">
+          <summary>How to earn cash</summary>
+          <p>Kill the featured animal and finish three areas to advance. Replay any unlocked chapter to earn more cash.</p>
+          <p>Rarer animals move faster and have smaller scoring zones. Their hides sell for more. A heart hit earns the full price, lungs earn 75% and a head hit earns 50%. Escaped animals earn no cash.</p>
+          <p>Visit the outfitter after a kill to see what you can buy. Bows pay 25% extra. Hold to draw, lead the animal and release when the ring fills.</p>
+          <p>Cash and gear are saved in this browser. Friend challenges use the same gear for both players and award points only.</p>
+        </details>
+      </div>
+    </section>
+    <section id="shop" class="camp-body" hidden>
+      <button id="to-trail"><svg><use href="#chevron"/></svg>Back to camp</button>
+      <h2>Outfitter</h2>
+      <div id="shop-tabs" role="group" aria-label="Browse equipment">
+        <button id="weapons" aria-pressed="true">Weapons</button>
+        <button id="upgrades" aria-pressed="false">Upgrades</button>
+      </div>
+      <p id="equipped" role="status"></p>
+      <div id="gear"></div>
+      <button class="action primary" id="return-equipped">Return to camp</button>
+    </section>
+    <p id="save-warning" hidden>Storage is unavailable. Your progress lasts until you close or refresh this page.</p>
+  </dialog>
+
   <main id="field" hidden>
     <canvas id="range" aria-label="Hunting field. Tap to shoot, or hold to focus and release to fire."></canvas>
     <header class="hud">
-      <div class="score"><span>Score</span><strong id="points">0</strong></div>
+      <div class="score"><span id="score-label">Score</span><strong id="points">0</strong></div>
       <div class="counter"><span id="area-number"></span><strong id="remaining"></strong></div>
       <div class="tools">
         <button class="tool" data-sound aria-label="Mute sound"><svg><use href="#volume"/></svg></button>
@@ -144,10 +196,12 @@
     <h2 id="result-title">Hunt complete</h2>
     <div id="total"></div>
     <div class="statline" id="stats"></div>
+    <p id="harvest" hidden></p>
     <p id="series-result" hidden></p>
     <div class="eyebrow review-label">Tap an area to review every shot</div>
     <div class="breakdown" id="breakdown"></div>
     <div id="result-actions">
+      <button class="action primary" id="return-camp" hidden>Back to camp</button>
       <button class="action primary" id="challenge"><svg><use href="#friends"/></svg>Challenge a friend</button>
       <button class="action" id="again">Hunt again</button>
     </div>

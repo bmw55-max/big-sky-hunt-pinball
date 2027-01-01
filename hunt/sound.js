@@ -67,6 +67,13 @@ export function playSound(effect) {
     tone(now, 155, 35, 0.34, 0.86);
     burst(now + 0.13, 1.3, 1200, 0.31);
     burst(now + 0.37, 1.25, 850, 0.15);
+  } else if (effect === "arrow") {
+    tone(now, 265, 78, 0.18, 0.53, "triangle");
+    burst(now, 0.14, 4600, 0.4);
+    burst(now + 0.06, 0.3, 1300, 0.18);
+  } else if (effect === "nock") {
+    burst(now, 0.08, 2900, 0.3);
+    tone(now, 420, 230, 0.11, 0.09, "triangle");
   } else if (effect === "load") {
     burst(now, 0.12, 3600, 0.32);
     burst(now + 0.13, 0.15, 2100, 0.41);

@@ -3,7 +3,12 @@
 
   const GAMES = Object.freeze({
     pinball: Object.freeze({ title: "Big Sky Pinball", path: "./" }),
-    ridgeline: Object.freeze({ title: "Ridgeline Hunt", path: "./hunt.html" }),
+    ridgeline: Object.freeze({
+      title: "Ridgeline Hunt",
+      path: "./hunt.html",
+      // Preview recipients need a public build while GitHub Pages is disabled.
+      publicBase: "https://rawcdn.githack.com/bmw55-max/big-sky-hunt-pinball/3228cdb1e2e76c453b791c324a5fb57f0e0df89b/",
+    }),
   });
   const PUBLIC_BASE = "https://bmw55-max.github.io/big-sky-hunt-pinball/";
   const SALT = "big-sky-static-match-v1";
@@ -293,7 +298,8 @@
   }
 
   function matchUrl(state, base = window.location.href) {
-    return buildMatchUrl(state, usesPublicBase() ? PUBLIC_BASE : base);
+    const publicBase = GAMES[state.g].publicBase ?? PUBLIC_BASE;
+    return buildMatchUrl(state, usesPublicBase() ? publicBase : base);
   }
 
   function localMatchUrl(state, base = window.location.href) {

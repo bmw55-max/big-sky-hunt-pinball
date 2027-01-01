@@ -804,6 +804,12 @@ html, body {
   font-size: 10px;
 }
 
+.theme-choice .theme-rollover-hint {
+  margin: 4px 5px 0;
+  color: #f0d79e;
+  font: 600 9px/1.2 "Trebuchet MS", sans-serif;
+}
+
 .daily-choice {
   display: block;
   width: 100%;

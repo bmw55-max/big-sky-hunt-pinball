@@ -20,7 +20,8 @@
   <link rel="icon" href="hunt/art/icon.png">
   <link rel="apple-touch-icon" href="hunt/art/icon.png">
   <link rel="stylesheet" href="hunt/hunt.css">
-  <script defer src="match.js?v=42"></script>
+  <script defer src="gate.js?v=44"></script>
+  <script defer src="match.js?v=44"></script>
   <script type="module" src="hunt/app.js"></script>
 </head>
 <body>
@@ -51,14 +52,22 @@
     </picture>
     <header class="brandbar">
       <div class="brand"><svg><use href="#mountain"/></svg>Big Sky Arcade</div>
-      <div class="tools">
+      <div class="tools" id="home-tools" hidden>
         <button class="tool" id="open-guide" aria-label="Shot guide and how to play"><svg><use href="#book"/></svg><span>Shot guide</span></button>
         <button class="tool" data-sound aria-label="Mute sound"><svg><use href="#volume"/></svg></button>
       </div>
     </header>
     <div class="menu">
       <h1><img src="hunt/art/wordmark.webp" alt="Ridgeline Hunt" fetchpriority="high"></h1>
-      <div class="choices">
+      <div class="choices" id="password-gate">
+        <form id="password-gate-form">
+          <label for="password-gate-input">Big Sky password</label>
+          <input id="password-gate-input" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
+          <p id="password-gate-error" role="alert"></p>
+          <button class="action primary" type="submit">Enter</button>
+        </form>
+      </div>
+      <div class="choices" id="hunt-menu" hidden>
         <button class="action primary" id="start"><svg><use href="#sight"/></svg>Start hunt<svg><use href="#chevron"/></svg></button>
         <button class="action" id="campaign"><svg><use href="#mountain"/></svg>Campaign<svg><use href="#chevron"/></svg></button>
         <button class="action" id="friend"><svg><use href="#friends"/></svg>Play a friend<svg><use href="#chevron"/></svg></button>

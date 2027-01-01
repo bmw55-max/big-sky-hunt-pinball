@@ -403,12 +403,18 @@ for (const button of document.querySelectorAll("[data-close]")) {
 }
 ui("open-guide").onclick = () => openGuide();
 
-const params = new URLSearchParams(location.search);
-const incoming = match.fromSearch();
-if (params.has("m") || params.has("c")) {
-  if (validMatch(incoming)) viewMatch(incoming);
-  else openLobby("Incomplete link", "Ask your friend to resend the full link from My games.");
-} else {
-  refreshHome();
-  if (params.get("friend") === "1") newMatch();
+function enterGame() {
+  ui("home-tools").hidden = false;
+  ui("hunt-menu").hidden = false;
+  const params = new URLSearchParams(location.search);
+  const incoming = match.fromSearch();
+  if (params.has("m") || params.has("c")) {
+    if (validMatch(incoming)) viewMatch(incoming);
+    else openLobby("Incomplete link", "Ask your friend to resend the full link from My games.");
+  } else {
+    refreshHome();
+    if (params.get("friend") === "1") newMatch();
+  }
 }
+
+if (!window.BigSkyGate(enterGame)) enterGame();

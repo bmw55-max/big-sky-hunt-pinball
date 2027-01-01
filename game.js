@@ -121,8 +121,8 @@
       spinnerNames: ["GRIZZLY SPINNER", "RAPIDS SPINNER"],
       shotLabels: { leftLoop: "LEFT LOOP", rightSpiral: "RIGHT SPIRAL", cabin: "TROPHY CABIN" },
       rolloverLetters: ["E", "L", "K", "S"],
-      rolloverGoalHint: "Roll ELKS for a 30s 2X Elk Bugle",
-      rolloverHowTo: "Complete ELKS for ELK BUGLE — 30 seconds of 2X scoring.",
+      rolloverGoalHint: "ELKS · Tap a flipper to move the lit lanes.",
+      rolloverHowTo: "ELKS: 30s 2X scoring. Tap a flipper to move the lit lanes.",
       puzzleHeading: "HUNTING PUZZLES & GUIDE",
       callouts: {
         newGame: "HOLD LAUNCH — TAP LEFT / RIGHT HALF FOR FLIPPERS (C = CAMERA)",
@@ -167,8 +167,8 @@
       spinnerNames: ["LASER SPINNER", "ENGINE SPINNER"],
       shotLabels: { leftLoop: "HYPERSPACE LOOP", rightSpiral: "ION SPIRAL", cabin: "HANGAR BAY" },
       rolloverLetters: ["W", "A", "R", "P"],
-      rolloverGoalHint: "Roll WARP for an extra ball",
-      rolloverHowTo: "Complete WARP for an extra ball, once per ball.",
+      rolloverGoalHint: "WARP · Tap a flipper to move the lit lanes.",
+      rolloverHowTo: "WARP adds an extra ball. Tap a flipper to move the lit lanes.",
       puzzleHeading: "RAIDER SQUADRON FLIGHT LOG",
       callouts: {
         newGame: "RAIDER SQUADRON, LAUNCH!",
@@ -207,8 +207,8 @@
       spinnerNames: ["RAPIDS SPINNER", "REEL SPINNER"],
       shotLabels: { leftLoop: "RIVER LOOP", rightSpiral: "WHIRLPOOL", cabin: "BOAT DOCK" },
       rolloverLetters: ["F", "I", "S", "H"],
-      rolloverGoalHint: "Roll FISH for LIMIT OUT +25K",
-      rolloverHowTo: "Complete FISH for LIMIT OUT and a 25,000-point bonus.",
+      rolloverGoalHint: "FISH · Tap a flipper to move the lit lanes.",
+      rolloverHowTo: "FISH earns LIMIT OUT +25K. Tap a flipper to move the lit lanes.",
       puzzleHeading: "TROPHY WATERS TACKLE BOX",
       callouts: {
         newGame: "TIGHT LINES — LAUNCH TO START FISHING",
@@ -247,8 +247,8 @@
       spinnerNames: ["ARCANE GEAR", "STAR ORRERY"],
       shotLabels: { leftLoop: "AURORA LOOP", rightSpiral: "STAR ORRERY", cabin: "LANTERN TOWER" },
       rolloverLetters: ["L", "U", "N", "A"],
-      rolloverGoalHint: "Roll LUNA for a 30s 2X Full Moon",
-      rolloverHowTo: "Complete LUNA for FULL MOON — 30 seconds of 2X scoring.",
+      rolloverGoalHint: "LUNA · Tap a flipper to move the lit lanes.",
+      rolloverHowTo: "LUNA earns 30s 2X Full Moon. Tap a flipper to move the lit lanes.",
       puzzleHeading: "STARFALL CONSERVATORY",
       callouts: {
         newGame: "STARFALL CONSERVATORY — LANTERN RITE AWAITS",
@@ -428,6 +428,7 @@
   let frenzyLabel = "FRENZY";
   let frenzyStartsTotal = 0;
   let rolloverSetsCompleted = 0;
+  const rolloverHitCounts = [0, 0, 0, 0];
   let hyperspaceFlashFrames = 0;
   let ballSerial = 0;
   const centerHitCounts = new Map();
@@ -4707,12 +4708,37 @@
   function hitRollover(ball, index, force = false) {
     const rollover = rollovers[index];
     if (!ball || !rollover || (!force && rollover.cooldown > 0)) return false;
+    rolloverHitCounts[index]++;
     rollover.cooldown = 28;
     rollover.lit = true;
     refreshPlayfieldTexture();
     sound.rollover(index);
     addScore(300, `${activeTheme.rolloverLetters.join("")} LANE ${rollover.label}!`);
     if (rollovers.every((item) => item.lit)) completeRolloverSet(ball);
+    return true;
+  }
+
+  function syncRolloverVisuals() {
+    for (const rolloverMesh of rolloverMeshes) {
+      if (rolloverMesh.lastLit !== rolloverMesh.r.lit) {
+        rolloverMesh.lastLit = rolloverMesh.r.lit;
+        rolloverMesh.mat.map = rolloverMesh.r.lit ? rolloverMesh.litMap : rolloverMesh.unlitMap;
+        rolloverMesh.mat.needsUpdate = true;
+      }
+      rolloverMesh.mat.emissiveIntensity = rolloverMesh.r.lit ? 2.2 : 0.22;
+      rolloverMesh.glow.material.opacity = rolloverMesh.r.lit ? 0.88 : 0.025;
+    }
+  }
+
+  function rotateRolloverLanes(side) {
+    if (passwordGateActive || gameOver || (side !== "left" && side !== "right")) return false;
+    const previous = rollovers.map((rollover) => rollover.lit);
+    const offset = side === "left" ? 1 : -1;
+    rollovers.forEach((rollover, index) => {
+      rollover.lit = previous[(index + offset + rollovers.length) % rollovers.length];
+    });
+    refreshPlayfieldTexture();
+    syncRolloverVisuals();
     return true;
   }
 
@@ -5965,15 +5991,7 @@
         ? 2.8
         : tm.target.hit ? 1.5 : padHint ? (hintPulse ? 1.7 : 0.2) : 0.45;
     }
-    for (const rm of rolloverMeshes) {
-      if (rm.lastLit !== rm.r.lit) {
-        rm.lastLit = rm.r.lit;
-        rm.mat.map = rm.r.lit ? rm.litMap : rm.unlitMap;
-        rm.mat.needsUpdate = true;
-      }
-      rm.mat.emissiveIntensity = rm.r.lit ? 2.2 : 0.22;
-      rm.glow.material.opacity = rm.r.lit ? 0.88 : 0.025;
-    }
+    syncRolloverVisuals();
 
     if (activeThemeId === "fishing") {
       const bobSpeed = puzzles.fishStep === 2 ? 0.38 : 0.09;
@@ -6236,6 +6254,7 @@
     frenzyStartsTotal = 0;
     extraBalls = 0;
     rolloverSetsCompleted = 0;
+    rolloverHitCounts.fill(0);
     extraBallAwardedBallIds.clear();
     hyperspaceFlashFrames = 0;
     rollovers.forEach((rollover) => { rollover.cooldown = 0; rollover.lit = false; });
@@ -6300,16 +6319,24 @@
   window.addEventListener("resize", handleResize);
   handleResize();
 
+  function setFlipperPressed(side, pressed) {
+    if (side !== "left" && side !== "right") return false;
+    if (pressed && !keys[side]) {
+      sound.flipper();
+      rotateRolloverLanes(side);
+    }
+    keys[side] = pressed;
+    return true;
+  }
+
   // Keyboard controls (Modern Laptop)
   window.addEventListener("keydown", (e) => {
     if (passwordGateActive || e.repeat) return;
     const k = e.key.toLowerCase();
     if (k === "z" || k === "arrowleft" || e.code === "ShiftLeft") {
-      if (!keys.left) sound.flipper();
-      keys.left = true;
+      setFlipperPressed("left", true);
     } else if (k === "/" || k === "arrowright" || e.code === "ShiftRight") {
-      if (!keys.right) sound.flipper();
-      keys.right = true;
+      setFlipperPressed("right", true);
     } else if (e.code === "Space" || k === "arrowdown") {
       e.preventDefault();
       plungerCharging = true;
@@ -6327,8 +6354,8 @@
   window.addEventListener("keyup", (e) => {
     if (passwordGateActive) return;
     const k = e.key.toLowerCase();
-    if (k === "z" || k === "arrowleft" || e.code === "ShiftLeft") keys.left = false;
-    else if (k === "/" || k === "arrowright" || e.code === "ShiftRight") keys.right = false;
+    if (k === "z" || k === "arrowleft" || e.code === "ShiftLeft") setFlipperPressed("left", false);
+    else if (k === "/" || k === "arrowright" || e.code === "ShiftRight") setFlipperPressed("right", false);
     else if (e.code === "Space" || k === "arrowdown") releasePlunger();
   });
 
@@ -6340,10 +6367,8 @@
       if (side === "left") l = true;
       if (side === "right") r = true;
     }
-    if (l && !keys.left) sound.flipper();
-    if (r && !keys.right) sound.flipper();
-    keys.left = l;
-    keys.right = r;
+    setFlipperPressed("left", l);
+    setFlipperPressed("right", r);
   }
 
   canvas.addEventListener("pointerdown", (e) => {
@@ -6562,6 +6587,7 @@
     get score() { return score; },
     get rolloverLights() { return rollovers.map((rollover) => rollover.lit); },
     get rolloverSetsCompleted() { return rolloverSetsCompleted; },
+    get rolloverHitCounts() { return rolloverHitCounts.slice(); },
     get hyperspaceFlashFrames() { return hyperspaceFlashFrames; },
     get gameOver() { return gameOver; },
     get theme() { return activeThemeId; },
@@ -6641,6 +6667,12 @@
       hitCenterTarget() { return recordCenterTargetHit(balls[0]); },
       hitRollover(index, ballIndex = 0) {
         return hitRollover(balls[ballIndex], index, true);
+      },
+      pressFlipper(side) {
+        const wasPressed = keys[side];
+        const accepted = setFlipperPressed(side, true);
+        setFlipperPressed(side, false);
+        return accepted && !wasPressed;
       },
       completeRollovers(ballIndex = 0) {
         for (let index = 0; index < rollovers.length; index++) hitRollover(balls[ballIndex], index, true);

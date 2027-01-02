@@ -3,14 +3,43 @@
 
   const GAMES = Object.freeze({
     pinball: Object.freeze({ title: "Big Sky Pinball", path: "./" }),
+    ridgeline: Object.freeze({
+      title: "Ridgeline Hunt",
+      path: "./hunt.html",
+      // Preview recipients need a public build while GitHub Pages is disabled.
+      publicBase: "https://rawcdn.githack.com/bmw55-max/big-sky-hunt-pinball/7c598a650b028ec8edffd7655cc45bbd3240f063/",
+    }),
   });
   const PUBLIC_BASE = "https://bmw55-max.github.io/big-sky-hunt-pinball/";
   const SALT = "big-sky-static-match-v1";
   const MAX_PAYLOAD_LENGTH = 8192;
   const MAX_GAMES = 40;
+  const INBOX_LIMIT_PER_GAME = 30;
   const deviceStorageKey = "bsh-device-id";
   const seatStorageKey = "bsh-match-seats";
   const seatOrderStorageKey = "bsh-match-seat-order";
+
+  // Some in-app browsers block or limit storage. The current turn can still
+  // be played and sent using the link alone.
+  const temporary = new Map();
+
+  function getStored(key) {
+    if (temporary.has(key)) return temporary.get(key);
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  function setStored(key, value) {
+    try {
+      localStorage.setItem(key, value);
+      temporary.delete(key);
+    } catch {
+      temporary.set(key, value);
+    }
+  }
 
   function randomId(length = 8) {
     const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -32,10 +61,10 @@
   }
 
   function deviceId() {
-    let id = localStorage.getItem(deviceStorageKey);
+    let id = getStored(deviceStorageKey);
     if (!/^[a-z0-9]{8,32}$/.test(id || "")) {
       id = randomId(16);
-      localStorage.setItem(deviceStorageKey, id);
+      setStored(deviceStorageKey, id);
     }
     return id;
   }
@@ -85,13 +114,19 @@
       if (!game || game.by !== index % 2 || game.by >= players.length || !Number.isInteger(game.s) || game.s < 0 || game.s > 1_000_000_000) return null;
       games.push({ by: game.by, s: game.s });
     }
-    return { v: 1, g: raw.g, id: raw.id, t: raw.t, p: players, games };
+    const state = { v: 1, g: raw.g, id: raw.id, t: raw.t, p: players, games };
+    if (raw.g === "ridgeline" && raw.r !== undefined) {
+      if (!Number.isInteger(raw.r) || raw.r < 0 || raw.r > 1_000_000) return null;
+      state.r = raw.r;
+    }
+    return state;
   }
 
-  function create(themeId, name) {
+  function create(themeId, name, game = "pinball") {
+    if (!Object.hasOwn(GAMES, game)) throw new TypeError("Unknown game");
     return {
       v: 1,
-      g: "pinball",
+      g: game,
       id: randomId(8),
       t: String(themeId),
       p: [{ id: deviceId(), n: safeName(name) }],
@@ -139,7 +174,7 @@
 
   function readSeats() {
     try {
-      const rawSeats = JSON.parse(localStorage.getItem(seatStorageKey) || "{}");
+      const rawSeats = JSON.parse(getStored(seatStorageKey) || "{}");
       if (!rawSeats || typeof rawSeats !== "object" || Array.isArray(rawSeats)) return { seats: {}, order: [] };
       const seats = Object.fromEntries(
         Object.entries(rawSeats).filter(([id, index]) =>
@@ -147,7 +182,7 @@
       );
       let storedOrder = [];
       try {
-        storedOrder = JSON.parse(localStorage.getItem(seatOrderStorageKey) || "[]");
+        storedOrder = JSON.parse(getStored(seatOrderStorageKey) || "[]");
       } catch {
         storedOrder = [];
       }
@@ -181,8 +216,8 @@
     while (order.length > 30) {
       delete seats[order.shift()];
     }
-    localStorage.setItem(seatStorageKey, JSON.stringify(seats));
-    localStorage.setItem(seatOrderStorageKey, JSON.stringify(order));
+    setStored(seatStorageKey, JSON.stringify(seats));
+    setStored(seatOrderStorageKey, JSON.stringify(order));
     return true;
   }
 
@@ -205,7 +240,7 @@
   }
 
   function compareScores(first, second) {
-    if (first.s === second.s) return 0;
+    if (first.s === second.s) return -1;
     return first.s > second.s ? first.by : second.by;
   }
 
@@ -241,7 +276,11 @@
     const index = clean ? playerIndex(clean) : -1;
     if (index < 0 || nextPlayer(clean) !== index || !Number.isInteger(score) || score < 0 || score > 1_000_000_000) return null;
     clean.games.push({ by: index, s: score });
-    while (clean.games.length > MAX_GAMES) clean.games.splice(0, 2);
+    if (clean.games.length > MAX_GAMES) {
+      clean.games.splice(0, 2);
+      // Preserve the course number when the oldest round rolls off the link.
+      if (clean.g === "ridgeline") clean.r = (clean.r || 0) + 1;
+    }
     return clean;
   }
 
@@ -259,7 +298,8 @@
   }
 
   function matchUrl(state, base = window.location.href) {
-    return buildMatchUrl(state, usesPublicBase() ? PUBLIC_BASE : base);
+    const publicBase = GAMES[state.g].publicBase ?? PUBLIC_BASE;
+    return buildMatchUrl(state, usesPublicBase() ? publicBase : base);
   }
 
   function localMatchUrl(state, base = window.location.href) {
@@ -283,10 +323,10 @@
     return target.toString();
   }
 
-  function readInbox() {
+  function inboxEntries() {
     try {
-      const raw = JSON.parse(localStorage.getItem("bsh-matches") || "{}");
-      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+      const raw = JSON.parse(getStored("bsh-matches") || "{}");
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
       const entries = [];
       for (const [id, entry] of Object.entries(raw)) {
         const state = cleanState(entry?.state);
@@ -297,23 +337,34 @@
           updatedAt: Number(entry.updatedAt) || 0,
         }]);
       }
-      return Object.fromEntries(entries.sort((first, second) => second[1].updatedAt - first[1].updatedAt).slice(0, 30));
+      return entries;
     } catch {
-      return {};
+      return [];
     }
+  }
+
+  function recentInbox(entries) {
+    entries.sort((first, second) => second[1].updatedAt - first[1].updatedAt);
+    const counts = new Map();
+    return Object.fromEntries(entries.filter(([, { state }]) => {
+      const count = counts.get(state.g) ?? 0;
+      if (count >= INBOX_LIMIT_PER_GAME) return false;
+      counts.set(state.g, count + 1);
+      return true;
+    }));
+  }
+
+  function readInbox() {
+    return recentInbox(inboxEntries());
   }
 
   function saveInbox(state, url = matchUrl(state)) {
     const clean = cleanState(state);
     if (!clean) return null;
-    const inbox = readInbox();
-    inbox[clean.id] = { state: clean, url, updatedAt: Date.now() };
-    const limited = Object.fromEntries(
-      Object.entries(inbox)
-        .sort((first, second) => second[1].updatedAt - first[1].updatedAt)
-        .slice(0, 30),
-    );
-    localStorage.setItem("bsh-matches", JSON.stringify(limited));
+    const entries = inboxEntries().filter(([id]) => id !== clean.id);
+    entries.unshift([clean.id, { state: clean, url, updatedAt: Date.now() }]);
+    const limited = recentInbox(entries);
+    setStored("bsh-matches", JSON.stringify(limited));
     return limited[clean.id];
   }
 

@@ -50,13 +50,10 @@
   const matchLobbyLinkBoxEl = document.getElementById("match-link-box");
   const matchLobbySmsButtonEl = document.getElementById("match-lobby-sms-button");
   const matchResendButtonEl = document.getElementById("match-resend-button");
-  const passwordGateEl = document.getElementById("password-gate");
-  const passwordGateFormEl = document.getElementById("password-gate-form");
-  const passwordGateInputEl = document.getElementById("password-gate-input");
-  const passwordGateErrorEl = document.getElementById("password-gate-error");
-  const passwordGateCardEl = document.querySelector(".password-gate-card");
-  let passwordGateActive = Boolean(passwordGateEl) && localStorage.getItem("bsh-unlocked") !== "1";
-  if (passwordGateEl && !passwordGateActive) passwordGateEl.classList.add("hidden");
+  let passwordGateActive = window.BigSkyGate(() => {
+    passwordGateActive = false;
+    handleIncomingMatch();
+  });
   const tiltOverlay = document.getElementById("tilt-overlay");
   const gameoverOverlay = document.getElementById("gameover-overlay");
   const gameoverTitleEl = document.getElementById("gameover-title");
@@ -4171,7 +4168,7 @@
   function renderMatchInbox() {
     if (!myGamesListEl) return;
     myGamesListEl.replaceChildren();
-    const entries = Object.values(window.BigSkyMatch.readInbox());
+    const entries = Object.values(window.BigSkyMatch.readInbox()).filter(entry => entry.state.g === "pinball");
     if (entries.length === 0) {
       const empty = document.createElement("p");
       empty.className = "match-inbox-empty";
@@ -6477,43 +6474,6 @@
     nextUrl.searchParams.set("theme", challenge.themeId);
     nextUrl.searchParams.set("play", "1");
     window.location.assign(nextUrl.toString());
-  }
-
-  if (passwordGateFormEl && passwordGateInputEl) {
-    passwordGateFormEl.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (!passwordGateActive) return;
-      passwordGateErrorEl.textContent = "";
-      try {
-        const normalized = passwordGateInputEl.value.trim().toLowerCase();
-        const digest = await window.crypto.subtle.digest(
-          "SHA-256",
-          new TextEncoder().encode(normalized),
-        );
-        const hash = [...new Uint8Array(digest)]
-          .map((byte) => byte.toString(16).padStart(2, "0"))
-          .join("");
-        if (hash === "27a0f645e20497a65f997aef769b2c72324d983a92faac73e9cd467173466641") {
-          localStorage.setItem("bsh-unlocked", "1");
-          passwordGateActive = false;
-          passwordGateEl.classList.add("hidden");
-          passwordGateInputEl.value = "";
-          handleIncomingMatch();
-          return;
-        }
-        passwordGateErrorEl.textContent = "Wrong password";
-        passwordGateInputEl.value = "";
-        passwordGateCardEl?.classList.remove("shake");
-        void passwordGateCardEl?.offsetWidth;
-        passwordGateCardEl?.classList.add("shake");
-      } catch {
-        passwordGateErrorEl.textContent = "Password verification unavailable";
-        passwordGateInputEl.value = "";
-      }
-    });
-    passwordGateInputEl.addEventListener("input", () => {
-      passwordGateErrorEl.textContent = "";
-    });
   }
 
   const themeButton = document.getElementById("btn-theme");

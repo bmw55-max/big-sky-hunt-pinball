@@ -7,7 +7,7 @@
       title: "Ridgeline Hunt",
       path: "./hunt.html",
       // Preview recipients need a public build while GitHub Pages is disabled.
-      publicBase: "https://rawcdn.githack.com/bmw55-max/big-sky-hunt-pinball/3228cdb1e2e76c453b791c324a5fb57f0e0df89b/",
+      publicBase: "https://rawcdn.githack.com/bmw55-max/big-sky-hunt-pinball/7c598a650b028ec8edffd7655cc45bbd3240f063/",
     }),
   });
   const PUBLIC_BASE = "https://bmw55-max.github.io/big-sky-hunt-pinball/";
